@@ -12,7 +12,7 @@ App({
     this.globalData.hasPhone = auth.hasPhone();
   },
 
-  // Called by pages/index after a successful login or profile authorization.
+  // Called by pages/index after a successful login.
   syncSession() {
     this.globalData.userInfo = auth.getStoredUser();
     this.globalData.hasPhone = auth.hasPhone();

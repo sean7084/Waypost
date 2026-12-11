@@ -200,7 +200,6 @@ class ApiContractTests(SimpleTestCase):
     def test_client_paths_match_backend_routes(self):
         cases = [
             ("hongwen-wx-login", {}, "'/auth/wx_login'"),
-            ("hongwen-update-wx-user", {}, "'/auth/update_wx_user'"),
             ("hongwen-get-phone", {}, "'/auth/get-phone'"),
             ("hongwen-chatbot", {}, "`/chatbot"),
             ("hongwen-chat-sessions", {}, "'/chat/sessions'"),
@@ -221,6 +220,15 @@ class ApiContractTests(SimpleTestCase):
                 f"{route_name} resolves to {expected}, but the client literal is {literal}",
             )
             self.assertTrue(literal in source, f"utils/api.js never calls {expected} ({route_name})")
+
+    def test_profile_authorization_endpoint_is_not_called_by_the_client(self):
+        # The MP review rejected forcing avatar/nickname authorization on entry,
+        # so the client dropped update_wx_user entirely. The backend route stays
+        # mounted for other clients; this client must not reference it.
+        reverse("hongwen-update-wx-user")
+        source = _read(API_JS)
+        self.assertNotIn("/auth/update_wx_user", source)
+        self.assertNotIn("updateWxUser", source)
 
     def test_session_detail_path_is_parameterized(self):
         expected = _namespace_path("hongwen-chat-session-detail", session_id="SID")
@@ -423,7 +431,7 @@ class CiScriptTests(SimpleTestCase):
 
     def test_ci_ignores_node_tooling(self):
         source = _read(CI_JS)
-        for entry in ("node_modules/**/*", "scripts/**/*", "package.json", "utils/*.test.js"):
+        for entry in ("node_modules/**/*", "scripts/**/*", "tests/**/*", "package.json", "**/*.test.js"):
             self.assertIn(entry, source)
 
     def test_npm_scripts_expose_preview_and_upload(self):

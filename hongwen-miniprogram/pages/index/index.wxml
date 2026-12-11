@@ -1,26 +1,55 @@
 <view class="page">
-  <view class="card login-card">
-    <text class="title brand">泓问</text>
-    <text class="muted brand-sub">设备排障 · 知识问答 · 语音助手</text>
+  <view class="home">
+    <view class="card home-hero">
+      <text class="title brand">泓问</text>
+      <text class="muted brand-sub">设备排障 · 知识问答 · 语音助手</text>
 
-    <view wx:if="{{loading}}" class="state-box">
-      <text class="muted">正在登录...</text>
+      <view class="notice notice-warning scope-notice">
+        <text class="notice-title scope-notice-title">{{scopeTitle}}</text>
+        <text class="notice-text scope-notice-sub">{{scopeSub}}</text>
+      </view>
     </view>
 
-    <view wx:elif="{{navigating}}" class="state-box">
-      <text class="muted">验证成功，正在进入聊天...</text>
+    <view class="card home-section">
+      <text class="section-title">功能介绍</text>
+      <view class="feature-item" wx:for="{{features}}" wx:key="title">
+        <text class="feature-item-title">{{item.title}}</text>
+        <text class="muted feature-item-desc">{{item.desc}}</text>
+      </view>
     </view>
 
-    <view wx:elif="{{isNewUser}}" class="state-box">
-      <text class="muted">欢迎使用泓问！请授权以继续。</text>
-      <text wx:if="{{statusError}}" class="error-text">{{statusError}}</text>
-      <button class="btn btn-block" hover-class="btn-hover" bindtap="handleAuthorize">授权登录</button>
+    <view class="card home-section">
+      <text class="section-title">示例问答</text>
+      <view class="notice notice-info home-ai-notice">
+        <text class="notice-text">{{aiNotice}}</text>
+      </view>
+      <message-list class="sample-messages" messages="{{sampleMessages}}" />
+      <text class="muted sample-hint">{{sampleHint}}</text>
     </view>
 
-    <view wx:else class="state-box">
-      <text class="muted">{{loginPrompt}}</text>
-      <text wx:if="{{statusError}}" class="error-text">{{statusError}}</text>
-      <button class="btn btn-block" hover-class="btn-hover" bindtap="doLogin">微信登录</button>
+    <view class="card home-section">
+      <view wx:if="{{loading}}" class="state-box">
+        <text class="muted">正在登录...</text>
+      </view>
+
+      <view wx:elif="{{navigating}}" class="state-box">
+        <text class="muted">验证成功，正在进入聊天...</text>
+      </view>
+
+      <view wx:else class="state-box">
+        <text class="muted">{{loginPrompt}}</text>
+        <text wx:if="{{statusError}}" class="error-text">{{statusError}}</text>
+        <view class="login-actions">
+          <button class="btn login-btn" size="block" hover-class="btn-hover" bindtap="doLogin">微信登录</button>
+          <button
+            class="btn btn-secondary phone-login-btn"
+            size="block"
+            hover-class="btn-secondary-hover"
+            open-type="getPhoneNumber"
+            bindgetphonenumber="onPhoneLogin"
+          >手机号登录</button>
+        </view>
+      </view>
     </view>
   </view>
 </view>

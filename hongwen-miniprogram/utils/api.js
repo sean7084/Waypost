@@ -7,7 +7,6 @@
 // Video is deliberately absent: the backend answers 422 for type=video because
 // WeChat's video moderation verdict arrives asynchronously, after the clip would
 // already have reached the agent (api/hongwen_views.py CHAT_UPLOAD_UNSUPPORTED_TYPES).
-const env = require('../config/env');
 const request = require('./request');
 const sse = require('./sse');
 
@@ -105,10 +104,6 @@ function wxLogin(code) {
     data: { code },
     auth: false,
   });
-}
-
-function updateWxUser(payload) {
-  return request.request('/auth/update_wx_user', { method: 'POST', data: payload });
 }
 
 function getPhone(payload) {
@@ -251,10 +246,8 @@ function synthesizeSpeechStream({ text, messageId, languageType }) {
 }
 
 module.exports = {
-  API_BASE: env.API_BASE,
   UPLOAD_TYPES,
   wxLogin,
-  updateWxUser,
   getPhone,
   createSession,
   listChatSessions,

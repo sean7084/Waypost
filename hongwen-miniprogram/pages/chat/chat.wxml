@@ -12,8 +12,8 @@
     <view class="chat-header-side"></view>
   </view>
 
-  <view wx:if="{{menuOpen}}" class="sidebar-mask" bindtap="closeMenu">
-    <view class="sidebar-drawer" style="padding-top:{{menuPanelTop}}px" catchtap="noop">
+  <view wx:if="{{menuOpen}}" class="sidebar-mask" style="top:{{menuPanelTop}}px" bindtap="closeMenu">
+    <view class="sidebar-drawer" style="top:{{menuPanelTop}}px" catchtap="noop">
       <view class="sidebar-shell">
         <scroll-view class="sidebar-scroll" scroll-y>
           <view class="sidebar-section sidebar-section-primary">
@@ -59,6 +59,16 @@
         </scroll-view>
 
         <view class="sidebar-footer">
+          <button
+            wx:if="{{!hasPhone}}"
+            class="sidebar-phone-btn"
+            size="block"
+            hover-class="sidebar-phone-btn-hover"
+            open-type="getPhoneNumber"
+            bindgetphonenumber="onGetPhoneNumber"
+          >
+            <text class="sidebar-phone-title">授权手机号</text>
+          </button>
           <view class="sidebar-footer-divider"></view>
           <view class="sidebar-logout" hover-class="sidebar-logout-hover" bindtap="handleLogout">
             <text class="sidebar-logout-label">退出登录</text>
@@ -68,10 +78,8 @@
     </view>
   </view>
 
-  <view class="banner" wx:if="{{!hasPhone}}">
-    <button class="phone-btn" open-type="getPhoneNumber" bindgetphonenumber="onGetPhoneNumber">
-      授权小程序取得手机号码，以便我们联系你
-    </button>
+  <view class="notice notice-info chat-ai-notice">
+    <text class="notice-text">本服务内容由 AI 生成，仅供参考</text>
   </view>
 
   <message-list

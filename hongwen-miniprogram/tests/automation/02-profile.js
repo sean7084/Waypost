@@ -1,46 +1,58 @@
-// Item 2 - avatar/nickname authorization: wx.getUserProfile -> /auth/update_wx_user.
-// The native profile popup is mocked (semi-automatic); we assert the backend
-// call persists the nickname. Real-device anonymous-profile behaviour is MANUAL.
+// Item 2 - avatar/nickname authorization is gone.
+//
+// Review rejection reason 1 named 头像/昵称 authorization on entry. The client
+// must contain no wx.getUserProfile / update_wx_user path at all, so this is
+// checked two ways: a static scan of the shipped source, and a runtime spy that
+// counts any getUserProfile call while a guest logs in.
+const fs = require('fs');
+const path = require('path');
 const lib = require('./lib');
 
-const NICKNAME = '泓问头像昵称测试';
-const AVATAR = 'https://waypost.istore-tech.cn/static/test-avatar.png';
+const MINI_DIR = path.resolve(__dirname, '..', '..');
+const SCANNED = [
+  'pages/index/index.js',
+  'pages/index/index.wxml',
+  'pages/chat/chat.wxml',
+  'utils/api.js',
+  'utils/auth.js',
+];
+const FORBIDDEN = /getUserProfile|update_wx_user|updateWxUser|handleAuthorize|chooseAvatar|open-type="getUserInfo"/;
 
 module.exports = {
   id: 2,
   key: '02-profile',
-  title: '头像昵称授权 (getUserProfile -> update_wx_user)',
-  mode: 'mock',
+  title: '头像昵称授权已移除 (无 getUserProfile)',
+  mode: 'auto',
   async run(mini) {
     const evidence = [];
     const notes = [];
 
-    lib.fixture('reset-user');
-    await lib.clearStorage(mini);
-    const index = await mini.reLaunch('/pages/index/index');
-    await lib.waitForData(index, (d) => d.isNewUser === true, { timeout: 30000, label: 'new_user state' });
-    evidence.push(await lib.shot(mini, '02-authorize-button'));
+    for (const rel of SCANNED) {
+      const text = fs.readFileSync(path.join(MINI_DIR, rel), 'utf-8');
+      lib.assert(!FORBIDDEN.test(text), `${rel} must not reference profile authorization`);
+    }
+    notes.push(`source scan clean: ${SCANNED.join(', ')}`);
 
-    await lib.mockUserProfile(mini, NICKNAME, AVATAR);
-    await lib.callPageMethod(mini, 'handleAuthorize');
-    const chat = await lib.waitFor(
-      async () => {
-        const c = await mini.currentPage();
-        return c && c.path === 'pages/chat/chat' ? c : null;
-      },
-      { timeout: 30000, label: 'redirect to chat after update_wx_user' }
-    );
-    await lib.waitForData(chat, (d) => Boolean(d.currentSessionId), { timeout: 20000, label: 'chat bootstrap' });
+    const apiHasUpdate = await mini.evaluate(() => {
+      const api = require('utils/api');
+      return api.updateWxUser === undefined;
+    });
+    lib.assert(apiHasUpdate, 'utils/api no longer exports updateWxUser');
+
+    lib.fixture('reset-user');
+    await lib.guestHome(mini);
+    await lib.installProfileSpy(mini);
+    const chat = await lib.gotoChat(mini);
+    lib.assert((await lib.profileCallCount(mini)) === 0, 'no getUserProfile call on the login path');
+    await mini.restoreWxMethod('getUserProfile');
 
     const snap = await lib.storageSnapshot(mini);
-    lib.assert(snap.nickname === NICKNAME, `nickname persisted to storage (got "${snap.nickname}")`);
-    const profile = lib.fixture('get-profile', snap.external_user_id);
-    lib.assert(profile.nickname === NICKNAME, `nickname persisted to DB (got "${profile.nickname}")`);
-    evidence.push(await lib.shot(mini, '02-chat-after-profile'));
-    notes.push(`update_wx_user persisted nickname="${NICKNAME}" to storage and HongwenProfile.nickname`);
-    notes.push('MANUAL(真机): 微信自 2022-10-25 起 getUserProfile 返回匿名资料(微信用户/灰色头像)，属预期；真机扫码验证授权弹窗与匿名资料展示。');
+    lib.assert(!snap.nickname, `nickname is not persisted (got "${snap.nickname}")`);
+    lib.assert(snap.external_user_id, 'login still yields a customer identity');
+    evidence.push(await lib.shot(mini, '02-no-profile-auth'));
+    notes.push('login path issues no profile authorization and stores no nickname/avatar');
+    notes.push(`chat bootstrap session_id=${await chat.data('currentSessionId')}`);
 
-    await mini.restoreWxMethod('getUserProfile');
-    return { status: 'PASS', evidence, notes, manual: ['真机授权弹窗 + 匿名资料展示（2022-10-25 起预期）'] };
+    return { status: 'PASS', evidence, notes };
   },
 };

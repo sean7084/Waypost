@@ -69,6 +69,10 @@ page {
   color: var(--wp-color-text);
 }
 
+.btn-secondary-hover {
+  background: var(--wp-color-surface-sunken);
+}
+
 .btn-disabled {
   background: var(--wp-color-neutral-200);
   border-color: var(--wp-color-neutral-200);
@@ -88,4 +92,39 @@ page {
   background: var(--wp-color-surface-sunken);
   color: var(--wp-color-text-muted);
   font-weight: var(--wp-font-weight-semibold);
+}
+
+/* --- Notices -------------------------------------------------------------
+   Standing statements the WeChat review requires to be prominent (usage scope,
+   AI-generated content). Not dismissible, so they survive scrolling. */
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wp-space-1);
+  padding: var(--wp-space-3) var(--wp-space-4);
+  border-radius: var(--wp-radius-md);
+  border: 1px solid transparent;
+}
+
+.notice-title {
+  font-size: var(--wp-font-size-base);
+  font-weight: var(--wp-font-weight-semibold);
+  line-height: var(--wp-font-line-base);
+}
+
+.notice-text {
+  font-size: var(--wp-font-size-sm);
+  line-height: var(--wp-font-line-relaxed);
+}
+
+.notice-warning {
+  background: var(--wp-color-warning-subtle);
+  border-color: var(--wp-color-warning);
+  color: var(--wp-color-warning);
+}
+
+.notice-info {
+  background: var(--wp-color-info-subtle);
+  border-color: var(--wp-color-info);
+  color: var(--wp-color-info);
 }

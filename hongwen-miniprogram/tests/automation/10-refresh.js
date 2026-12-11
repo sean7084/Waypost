@@ -53,6 +53,17 @@ module.exports = {
     evidence.push(await lib.shot(mini, '10-logged-out'));
     notes.push(`invalid refresh: 401 -> refresh fails -> clearTokens + reLaunch '?loggedOut=1', prompt="${prompt}"`);
 
+    // The bounce must land on a browseable homepage, not a login wall: the
+    // visitor can keep reading the intro/samples and decides whether to log in.
+    lib.assert(await indexPage.$('.scope-notice-title'), 'internal-use notice rendered after the bounce');
+    lib.assert(await indexPage.$('.sample-messages'), 'samples still browseable after the bounce');
+    await lib.sleep(1500);
+    lib.assert(
+      (await lib.currentPagePath(mini)) === 'pages/index/index',
+      'homepage does not auto re-login after a failed refresh'
+    );
+    notes.push('post-bounce homepage stays browseable (notice + samples) with no auto re-login');
+
     return { status: 'PASS', evidence, notes };
   },
 };

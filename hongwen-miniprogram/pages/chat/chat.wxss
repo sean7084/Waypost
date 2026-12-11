@@ -17,7 +17,9 @@
   align-items: center;
   justify-content: space-between;
   box-sizing: border-box;
-  padding: 0 var(--wp-space-3) var(--wp-space-1);
+  /* Symmetric: the content box then spans exactly [inset, inset + height], so
+     its centre can be put on the capsule centre (utils/header-metrics). */
+  padding: 0 var(--wp-space-3);
 }
 
 .chat-header-side {
@@ -35,10 +37,12 @@
 }
 
 .menu-trigger {
-  width: 68rpx;
-  height: 68rpx;
+  /* Sized to fit the capsule-derived header height (often 32-34px). The old
+     68rpx box with 16px side padding collapsed its content width to zero. */
+  width: 60rpx;
+  height: 60rpx;
   box-sizing: border-box;
-  padding: 0 var(--wp-space-4);
+  padding: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -68,7 +72,8 @@
 /* --- session drawer ------------------------------------------------------ */
 .sidebar-mask {
   position: fixed;
-  top: 0;
+  /* top comes from menuPanelTop inline, so the dimming never reaches the
+     custom header bar (the 泓问 title stays visible and undimmed). */
   right: 0;
   bottom: 0;
   left: 0;
@@ -78,7 +83,8 @@
 
 .sidebar-drawer {
   position: fixed;
-  top: 0;
+  /* Also inline: a fixed child is positioned against the viewport, not the
+     mask, so it needs its own top offset. */
   bottom: 0;
   left: 0;
   width: 560rpx;
@@ -275,27 +281,52 @@
   font-weight: var(--wp-font-weight-medium);
 }
 
-/* --- phone authorization banner ------------------------------------------ */
-.banner {
+/* --- AI-generated content notice ----------------------------------------- */
+.chat-ai-notice {
   flex: 0 0 auto;
-  padding: 0 var(--wp-space-3) var(--wp-space-2);
+  margin: 0 var(--wp-space-3) var(--wp-space-2);
 }
 
-.phone-btn {
-  margin: 0;
-  padding: 0 var(--wp-space-3);
-  min-height: var(--wp-control-height-sm);
-  line-height: var(--wp-control-height-sm);
-  font-size: var(--wp-font-size-xs);
-  font-weight: var(--wp-font-weight-medium);
-  color: var(--wp-color-warning);
+/* --- optional phone authorization (sidebar) ------------------------------
+   Same outer width, height and left inset family as .sidebar-action /
+   .session-item / .sidebar-logout. WeChat's button UA adds auto side margins,
+   18px font-size and a tall line-height, all of which must be neutralized or
+   the row reads narrower and taller than its siblings. */
+.sidebar-phone-btn {
+  /* WeChat's built-in button ships a fixed 184px width with auto side margins
+     from its own component stylesheet, which outranks this rule at equal
+     specificity. Without !important the row renders as a narrow centred chip
+     instead of a full-width drawer row. */
+  width: 100% !important;
+  margin: 0 0 var(--wp-space-2) !important;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--wp-space-3);
+  padding: var(--wp-space-2);
+  min-height: 78rpx;
+  font-size: var(--wp-font-size-base);
+  line-height: var(--wp-font-line-base);
+  text-align: left;
   background: var(--wp-color-warning-subtle);
   border: 1px solid var(--wp-color-warning-subtle);
   border-radius: var(--wp-radius-md);
 }
 
-.phone-btn::after {
+.sidebar-phone-btn::after {
   border: none;
+}
+
+.sidebar-phone-btn-hover {
+  border-color: var(--wp-color-warning);
+}
+
+.sidebar-phone-title {
+  font-size: var(--wp-font-size-base);
+  font-weight: var(--wp-font-weight-medium);
+  color: var(--wp-color-warning);
 }
 
 /* --- conversation -------------------------------------------------------- */
