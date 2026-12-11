@@ -28,6 +28,25 @@ DEVICE_CATEGORY_REPLACEMENTS = {
     'lineapro': 'AR_Device',
     'linea pro': 'AR_Device',
     'ups': 'Other',
+    # Identity-casing entries: normalize the canonical names written with the wrong
+    # case/spacing (iOS_Device, IPhone, laptop...). Casefold lookup makes these
+    # idempotent for values already spelled correctly. Without them a stored
+    # 'laptop' silently misses the exact-keyed CATEGORY_CAPTURE_FIELDS /
+    # CATEGORY_REQUIRED_FIELDS maps and device_photo_name would emit 'laptopSN-1'.
+    'ios_device': 'IOS_Device',
+    'iosdevice': 'IOS_Device',
+    'ios device': 'IOS_Device',
+    'ar_device': 'AR_Device',
+    'ardevice': 'AR_Device',
+    'ar device': 'AR_Device',
+    'desktop': 'Desktop',
+    'desktop pc': 'Desktop',
+    'desktoppc': 'Desktop',
+    'laptop': 'Laptop',
+    'monitor': 'Monitor',
+    'printer': 'Printer',
+    'scanner': 'Scanner',
+    'other': 'Other',
 }
 
 
@@ -43,6 +62,25 @@ def normalize_device_category(value):
     if not text:
         return text
     return DEVICE_CATEGORY_REPLACEMENTS.get(text.casefold(), text)
+
+
+# ---------------------------------------------------------------------------
+# Device status normalization (asset_list Status column)
+# ---------------------------------------------------------------------------
+# The Kering status cell is free text with casing variants; map it to the
+# InspectionDevice.Status DB literals ('in_store' / 'not_in_store'). Blank/unknown
+# default to in_store (matching the importer's previous hardcode) and are reported
+# separately by the import orchestrator, never silently turned into not_in_store.
+_STATUS_NOT_IN_STORE = {'not in store', 'notin store', 'notinst store', 'not_in_store', 'not in'}
+
+
+def normalize_device_status(value):
+    """Map a status cell to an ``InspectionDevice.Status`` literal."""
+    key = ' '.join(str(value or '').split()).casefold()
+    if key in _STATUS_NOT_IN_STORE:
+        return 'not_in_store'
+    return 'in_store'
+
 
 
 # ---------------------------------------------------------------------------

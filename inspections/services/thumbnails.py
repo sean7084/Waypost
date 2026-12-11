@@ -15,12 +15,12 @@ The cost is that every photo written before this change has no derivative, which
 is why ``thumbnail_url_for()`` falls back to the original and a backfill command
 exists.
 """
-import io
 import logging
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from PIL import Image, ImageOps
+
+from .image_compression import normalize_and_encode
 
 LOGGER = logging.getLogger(__name__)
 
@@ -39,25 +39,12 @@ def thumbnail_storage_name(photo):
 def render_thumbnail_bytes(f):
     """Return JPEG bytes for file-like ``f``: long edge <= 480, alpha on white.
 
-    Raises on undecodable input - callers in the write path must catch it (see
-    ``ensure_thumbnail``).
+    Delegates the EXIF/alpha/resize/encode recipe to the shared
+    :func:`image_compression.normalize_and_encode` so thumbnails and imported
+    originals never drift. Raises on undecodable input -- callers in the write
+    path must catch it (see :func:`ensure_thumbnail`).
     """
-    with Image.open(f) as image:
-        image = ImageOps.exif_transpose(image)
-        if image.mode in ('RGBA', 'LA') or (image.mode == 'P' and 'transparency' in image.info):
-            # JPEG has no alpha channel; compositing onto white beats PIL's
-            # default of dropping it to black on a transparent photo.
-            flattened = Image.new('RGB', image.size, (255, 255, 255))
-            rgba = image.convert('RGBA')
-            flattened.paste(rgba, mask=rgba.getchannel('A'))
-            image = flattened
-        elif image.mode != 'RGB':
-            image = image.convert('RGB')
-        # thumbnail() preserves aspect ratio and only ever shrinks.
-        image.thumbnail((THUMBNAIL_LONG_EDGE, THUMBNAIL_LONG_EDGE))
-        buffer = io.BytesIO()
-        image.save(buffer, format='JPEG', quality=THUMBNAIL_QUALITY, optimize=True)
-    return buffer.getvalue()
+    return normalize_and_encode(f, THUMBNAIL_LONG_EDGE, THUMBNAIL_QUALITY)
 
 
 def ensure_thumbnail(photo):
