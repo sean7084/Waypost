@@ -188,6 +188,20 @@ class EndToEndTests(TestCase):
         self.assertEqual(ipad.ios_version, '17.5')
         self.assertEqual(ipad.windows_version, '')
 
+    def test_leg_b_dry_run_writes_nothing(self):
+        self._stage_files()
+        with open(os.path.join(self.stage, 'manifest.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'stores': {'90001': {'jda': '90001', 'brand': 'Gucci',
+                                            'onsite_date': '2026-09-01', 'skipped': False,
+                                            'device_rows': 2, 'photo_winners': 0}}}, fh)
+        from django.core.management import call_command
+        before = Company.objects.count()
+        call_command('import_kering_healthcheck', '--from-stage',
+                     '--stage-dir', self.stage, '--dry-run')
+        self.assertFalse(Company.objects.filter(name='Kering').exists())
+        self.assertEqual(Company.objects.count(), before)
+        self.assertEqual(StoreInspection.objects.count(), 0)
+
     def test_leg_c_creates_photos_idempotent(self):
         self._stage_files()
         self._import_devices()

@@ -91,10 +91,6 @@ class Command(BaseCommand):
         if opts['limit']:
             stores = dict(list(stores.items())[:opts['limit']])
 
-        company, _ = Company.objects.get_or_create(
-            name=opts['company_name'],
-            defaults={'code': opts['company_code'], 'status': Company.CompanyStatus.ACTIVE},
-        )
         engineer = self._resolve_engineer(opts['engineer'])
 
         by_brand = {}
@@ -103,18 +99,23 @@ class Command(BaseCommand):
 
         grand = {'locations': 0, 'inspections': 0, 'assets': 0, 'devices': 0, 'skipped': 0}
         for brand, rows in by_brand.items():
-            per = self._import_brand(company, brand, rows, engineer, stage, opts)
+            per = self._import_brand(opts['company_name'], opts['company_code'],
+                                     brand, rows, engineer, stage, opts)
             for key in grand:
                 grand[key] += per.get(key, 0)
         prefix = '[DRY RUN] ' if opts['dry_run'] else ''
         self.stdout.write(f'{prefix}Leg B done (all brands): {grand}')
 
-    def _import_brand(self, company, brand, rows, engineer, stage, opts):
+    def _import_brand(self, company_name, company_code, brand, rows, engineer, stage, opts):
         dry = opts['dry_run']
         division = None
         batch = None
         run = None
         if not dry:
+            # Company is created here (not in _leg_b) so a --dry-run writes nothing at all.
+            company, _ = Company.objects.get_or_create(
+                name=company_name,
+                defaults={'code': company_code, 'status': Company.CompanyStatus.ACTIVE})
             division, _ = Division.objects.get_or_create(
                 company=company, name=brand, defaults={'code': brand[:20]})
             today = timezone.localdate()
@@ -137,7 +138,7 @@ class Command(BaseCommand):
             collected_at = self._collected_at(entry['onsite_date'])
             result = import_kering_master(
                 sched, assets,
-                company_name=company.name, company_code=company.code,
+                company_name=company_name, company_code=company_code,
                 engineer=engineer, batch=batch,
                 import_run=run, collected_at=collected_at, collected_by=engineer,
                 inspection_status=StoreInspection.Status.COMPLETED,
