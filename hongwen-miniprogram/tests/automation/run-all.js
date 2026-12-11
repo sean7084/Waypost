@@ -1,6 +1,6 @@
-// Orchestrator for the 11-item DevTools automator harness.
+// Orchestrator for the 12-item DevTools automator harness.
 //
-//   node tests/automation/run-all.js            # run all 11 items
+//   node tests/automation/run-all.js            # run all 12 items
 //   node tests/automation/run-all.js 05 08      # run a subset by key prefix
 //
 // Starts/reuses the harness Django server (:8001, Volcengine embed override),
@@ -25,6 +25,7 @@ const ITEMS = [
   require('./09-image'),
   require('./10-refresh'),
   require('./11-header'),
+  require('./12-compliance'),
 ];
 
 const MINI_DIR = path.resolve(__dirname, '..', '..');
@@ -130,20 +131,21 @@ function buildReport(results, preview, seedInfo) {
   lines.push('## 真机手测清单（preview QR）');
   lines.push('');
   lines.push(`- preview QR：${preview.ok ? '`hongwen-miniprogram/preview-qr.jpg`（已生成，微信扫码）' : `未生成 — ${preview.detail}`}`);
-  lines.push('- 生成命令：`cd hongwen-miniprogram && npm run preview`（需 CI 私钥 + 公网 IP 白名单）。');
+  lines.push('- 生成命令：`npm run preview` 走 miniprogram-ci，会被本 appid 的上传 IP 白名单挡下（errCode -10008）；改用 DevTools HTTP `/v2/preview`（详见 README 发布章节）。');
   lines.push('- 需真机配合的项：');
-  lines.push('  - [ ] 项 2：getUserProfile 授权弹窗 + 2022-10-25 起匿名资料展示（预期）。');
-  lines.push('  - [ ] 项 3：原生手机号授权弹窗 → 真实 code 换取手机号。');
+  lines.push('  - [ ] 项 2：登录全程无头像/昵称授权弹窗（该流程已移除）。');
+  lines.push('  - [ ] 项 3：抽屉内「授权手机号（可选）」原生弹窗，允许与拒绝两条路径。');
   lines.push('  - [ ] 项 6：录音电平条随音量起伏、取消/发送两条路径、转写回填、自动朗读。');
   lines.push('  - [ ] 项 7：TTS 两条路径实际可听、再次点击停止。');
   lines.push('  - [ ] 项 9：相册/拍照真实入口与系统压缩 <=15MB。');
   lines.push('  - [ ] 项 11：刘海屏胶囊按钮不遮挡标题、抽屉顶部对齐目视确认。');
+  lines.push('  - [ ] 项 12：全新用户首屏即见「仅限内部员工可使用」与示例问答、无自动跳转；聊天页 AI 说明常驻可见。');
   lines.push('');
   lines.push('## 复跑');
   lines.push('');
   lines.push('```bash');
   lines.push('cd hongwen-miniprogram');
-  lines.push('node tests/automation/run-all.js          # 全部 11 项');
+  lines.push('node tests/automation/run-all.js          # 全部 12 项');
   lines.push('node tests/automation/run-all.js 05 08    # 子集');
   lines.push('npm test                                  # vitest 纯逻辑仍须绿');
   lines.push('```');
@@ -151,9 +153,31 @@ function buildReport(results, preview, seedInfo) {
   return lines.join('\n');
 }
 
+// Drop the storage override so the simulator goes back to the repo default.
+async function restoreClient() {
+  try {
+    const mini = await lib.connect();
+    await lib.restoreEnv(mini);
+    await mini.disconnect();
+    log('[run-all] client HARNESS_API_BASE override cleared');
+  } catch (e) {
+    log(`[run-all] env restore skipped: ${e.message}`);
+  }
+}
+
 async function main() {
   const subset = process.argv.slice(2);
   const items = subset.length ? ITEMS.filter((i) => subset.some((s) => i.key.startsWith(s) || String(i.id) === s)) : ITEMS;
+
+  // The storage repoint hook is dev-only by design. Running the harness against
+  // a prod flip would silently exercise production instead of the :8001 server.
+  const clientEnv = require('../../config/env');
+  if (clientEnv.ENV !== 'dev') {
+    throw new Error(
+      `config/env.js ENV is "${clientEnv.ENV}". Flip it to 'dev' to run the harness: ` +
+        'the HARNESS_API_BASE override is inert in prod builds.'
+    );
+  }
 
   log('[run-all] ensuring harness server...');
   await ensureServer();
@@ -174,17 +198,8 @@ async function main() {
   const preview = process.env.HARNESS_SKIP_PREVIEW
     ? { ok: fs.existsSync(path.join(MINI_DIR, 'preview-qr.jpg')), detail: 'skipped (HARNESS_SKIP_PREVIEW)' }
     : attemptPreview();
+  await restoreClient();
   log(`[run-all] preview: ${preview.detail}`);
-
-  // Leave the DevTools client pointing back at the user's normal :8000 server.
-  try {
-    const mini = await lib.connect();
-    await lib.restoreEnv(mini);
-    await mini.disconnect();
-    log('[run-all] client API origin restored to :8000');
-  } catch (e) {
-    log(`[run-all] env restore skipped: ${e.message}`);
-  }
 
   fs.writeFileSync(REPORT, buildReport(results, preview, seedInfo), 'utf-8');
   log(`\n[run-all] report written: ${REPORT}`);
@@ -196,7 +211,8 @@ async function main() {
   process.exit(failed.length ? 1 : 0);
 }
 
-main().catch((e) => {
+main().catch(async (e) => {
   console.error('[run-all] fatal', e);
+  await restoreClient();
   process.exit(1);
 });

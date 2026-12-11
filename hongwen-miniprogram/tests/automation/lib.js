@@ -40,29 +40,39 @@ async function connect() {
   return automator.connect({ wsEndpoint: WS_ENDPOINT });
 }
 
-// Redirect the shared config/env module exports at runtime. request.js reads
-// env.API_BASE / env.REFRESH_URL at call time, so every subsequent request (and
-// the 401 refresh) hits the harness server. No source file is touched.
+// Point the client at the harness server through storage. config/env.js exposes
+// its values as getters that read HARNESS_API_BASE, which is the only channel
+// that reaches the app's own module instance: automator `evaluate` bodies are
+// compiled with the global Function constructor, so a require() from there is a
+// DIFFERENT config/env instance and mutating it is invisible to utils/request.js.
+// Inert in prod builds (ENV is hand-flipped for release), so no real traffic is
+// affected.
 async function applyEnv(mini) {
-  return mini.evaluate(
-    (base, origin, refresh) => {
-      const env = require('config/env');
-      env.API_BASE = base;
-      env.API_ORIGIN = origin;
-      env.REFRESH_URL = refresh;
-      return { API_BASE: env.API_BASE, REFRESH_URL: env.REFRESH_URL };
-    },
-    API_BASE,
-    ORIGIN,
-    REFRESH_URL
-  );
+  return mini.evaluate((base) => {
+    wx.setStorageSync('HARNESS_API_BASE', base);
+    return wx.getStorageSync('HARNESS_API_BASE');
+  }, API_BASE);
 }
 
+// Screenshots are evidence, not assertions: the DevTools capture occasionally
+// exceeds automator's 10s RPC timeout (it renders on demand), which must not
+// fail an item. A stalled capture is usually followed by a fast one, so retry
+// with a short gap and degrade to a note in the report if it keeps failing.
 async function shot(mini, name) {
   fs.mkdirSync(SHOT_DIR, { recursive: true });
   const file = path.join(SHOT_DIR, `${name}.png`);
-  await mini.screenshot({ path: file });
-  return `screenshots/${name}.png`;
+  let lastError = '';
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    try {
+      await mini.screenshot({ path: file });
+      return `screenshots/${name}.png`;
+    } catch (e) {
+      lastError = e.message;
+      await sleep(1200);
+    }
+  }
+  console.warn(`[shot] ${name}: capture failed after 4 attempts (${lastError})`);
+  return `screenshots/${name}.png (未捕获：${lastError})`;
 }
 
 // Generic async poll. fn may return a promise; resolves with the first truthy
@@ -93,21 +103,19 @@ async function waitForData(page, predicate, { timeout = 15000, interval = 200, l
 }
 
 async function clearStorage(mini) {
-  return mini.evaluate(() => {
+  return mini.evaluate((base) => {
     wx.clearStorageSync();
+    // wx.clearStorageSync would otherwise drop the harness override too.
+    wx.setStorageSync('HARNESS_API_BASE', base);
     return true;
-  });
+  }, API_BASE);
 }
 
-// Restore the client's API origin to the repo default (:8000) after a harness
-// run, so the DevTools simulator is left talking to the user's normal dev server.
+// Drop the override so the simulator goes back to the repo default (:8000).
 async function restoreEnv(mini) {
   return mini.evaluate(() => {
-    const env = require('config/env');
-    env.API_BASE = 'http://127.0.0.1:8000/api/v1/hongwen';
-    env.API_ORIGIN = 'http://127.0.0.1:8000';
-    env.REFRESH_URL = 'http://127.0.0.1:8000/api/v1/auth/token/refresh/';
-    return env.API_BASE;
+    wx.removeStorageSync('HARNESS_API_BASE');
+    return require('config/env').API_BASE;
   });
 }
 
@@ -146,14 +154,23 @@ async function currentPagePath(mini) {
   return page ? page.path : '';
 }
 
-// Mock getUserProfile so handleAuthorize can complete without the native popup.
-// automator strips success/fail from the mock args and delivers the RETURN value
-// through the real success callback, so the mock must return (not call success).
-async function mockUserProfile(mini, nickName, avatarUrl) {
+// Count any attempt to call wx.getUserProfile. The client must never ask for
+// avatar/nickname authorization (review rejection reason 1), so the spy is
+// installed before driving login and read afterwards. automator strips
+// success/fail from the mock args and delivers the RETURN value through the real
+// success callback, so the mock must return (not call success).
+async function installProfileSpy(mini) {
   await mini.mockWxMethod(
     'getUserProfile',
-    `function(){ return { userInfo: { nickName: ${JSON.stringify(nickName)}, avatarUrl: ${JSON.stringify(avatarUrl)}, gender: 1, country: 'China', province: 'Shanghai', city: 'Shanghai' }, errMsg: 'getUserProfile:ok' }; }`
+    "function(){ var app = getApp(); app.__profileCalls = (app.__profileCalls || 0) + 1; return { errMsg: 'getUserProfile:fail compliance-spy' }; }"
   );
+}
+
+async function profileCallCount(mini) {
+  return mini.evaluate(() => {
+    const app = getApp();
+    return Number(app && app.__profileCalls ? app.__profileCalls : 0);
+  });
 }
 
 // Page.callMethod RPC is broken on base library 3.18.0 ("this.X is not a
@@ -187,8 +204,23 @@ async function firePageMethod(mini, method, ...args) {
   );
 }
 
+// The guest homepage: no stored session, so the page must stay put and render
+// the static intro / sample Q&A without firing wx.login.
+async function guestHome(mini) {
+  await clearStorage(mini);
+  const page = await mini.reLaunch('/pages/index/index');
+  await waitForData(
+    page,
+    (d) => d.loading === false && d.navigating === false,
+    { timeout: 15000, label: 'guest homepage settled' }
+  );
+  return page;
+}
+
 // Ensure a logged-in chat page with bootstrap complete. Reuses stored tokens when
-// present; otherwise drives wx.login (old user) or the new-user authorize flow.
+// present; otherwise taps the voluntary login on the homepage (wx.login is
+// silent, so new and returning users take the same path with no authorization
+// popup in between).
 async function gotoChat(mini) {
   const snap = await storageSnapshot(mini);
   if (snap.auth_token && snap.external_user_id) {
@@ -197,22 +229,22 @@ async function gotoChat(mini) {
     return page;
   }
   await mini.reLaunch('/pages/index/index');
-  // Old user auto-redirects; new user shows the authorize button.
+  await waitFor(
+    async () => {
+      const cur = await mini.currentPage();
+      if (!cur || cur.path !== 'pages/index/index') return null;
+      const data = await cur.data();
+      return data.loading === false && data.navigating === false ? cur : null;
+    },
+    { timeout: 15000, interval: 200, label: 'homepage rendered' }
+  );
+  await callPageMethod(mini, 'doLogin');
   const chatPage = await waitFor(
     async () => {
       const cur = await mini.currentPage();
-      if (cur && cur.path === 'pages/chat/chat') {
-        await waitForData(cur, (d) => Boolean(d.currentSessionId), { timeout: 20000, label: 'chat bootstrap' });
-        return cur;
-      }
-      if (cur && cur.path === 'pages/index/index') {
-        const data = await cur.data();
-        if (data.isNewUser) {
-          await mockUserProfile(mini, '泓问自动化用户', 'https://waypost.istore-tech.cn/static/avatar.png');
-          await callPageMethod(mini, 'handleAuthorize');
-        }
-      }
-      return null;
+      if (!cur || cur.path !== 'pages/chat/chat') return null;
+      await waitForData(cur, (d) => Boolean(d.currentSessionId), { timeout: 20000, label: 'chat bootstrap' });
+      return cur;
     },
     { timeout: 30000, interval: 400, label: 'login -> chat' }
   );
@@ -250,9 +282,11 @@ module.exports = {
   storageSnapshot,
   fixture,
   currentPagePath,
-  mockUserProfile,
+  installProfileSpy,
+  profileCallCount,
   callPageMethod,
   firePageMethod,
+  guestHome,
   gotoChat,
   linkCustomer,
 };

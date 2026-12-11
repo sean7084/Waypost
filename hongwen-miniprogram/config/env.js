@@ -26,22 +26,44 @@ const CONFIGS = {
 
 const API_BASE = CONFIGS[ENV].API_BASE;
 
-// Scheme + host + port of API_BASE, without the /api/v1/hongwen path.
+// Scheme + host + port of the effective API_BASE, without the namespace path.
 //
 // Media URLs are root-canonical on the server: uploads answer at
 // `/api/uploads/<path>` and provider audio at `/api/provider/audio/<id>`
 // (waypost/urls.py), deliberately OUTSIDE the hongwen namespace. They must be
 // joined to the origin, never to API_BASE, or the path would be doubled.
-const API_ORIGIN = API_BASE.replace(/^(https?:\/\/[^/]+)[\s\S]*$/i, '$1');
+// The origin is derived per read by `originOf` below, so that a harness
+// override moves it together with API_BASE.
 
 // SimpleJWT refresh is the shared Waypost route, also outside the namespace.
 // ROTATE_REFRESH_TOKENS is False, so the response carries `access` only and the
 // stored 14-day refresh token keeps working until it expires.
 const REFRESH_PATH = '/api/v1/auth/token/refresh/';
 
-module.exports = {
-  ENV,
-  API_BASE,
-  API_ORIGIN,
-  REFRESH_URL: `${API_ORIGIN}${REFRESH_PATH}`,
-};
+// Dev-only automation hook. The DevTools automator compiles `evaluate` bodies
+// with the GLOBAL Function constructor, so a require('config/env') from there is
+// a different module instance than the one utils/request.js holds - mutating it
+// would be invisible to the app. Storage IS shared, so the harness writes
+// HARNESS_API_BASE and these getters resolve it at call time. Inert in release
+// builds: ENV is hand-flipped to 'prod' before an upload.
+const HARNESS_STORAGE_KEY = 'HARNESS_API_BASE';
+
+function effectiveBase() {
+  if (ENV !== 'dev') return API_BASE;
+  try {
+    if (typeof wx === 'undefined' || typeof wx.getStorageSync !== 'function') return API_BASE;
+    const override = wx.getStorageSync(HARNESS_STORAGE_KEY);
+    return typeof override === 'string' && override ? override : API_BASE;
+  } catch (_e) {
+    return API_BASE;
+  }
+}
+
+const originOf = (base) => base.replace(/^(https?:\/\/[^/]+)[\s\S]*$/i, '$1');
+
+module.exports = { ENV };
+Object.defineProperties(module.exports, {
+  API_BASE: { enumerable: true, get: () => effectiveBase() },
+  API_ORIGIN: { enumerable: true, get: () => originOf(effectiveBase()) },
+  REFRESH_URL: { enumerable: true, get: () => `${originOf(effectiveBase())}${REFRESH_PATH}` },
+});

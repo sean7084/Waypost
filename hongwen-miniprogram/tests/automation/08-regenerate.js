@@ -69,28 +69,30 @@ module.exports = {
     evidence.push(await lib.shot(mini, '08-regenerated'));
     notes.push(`chip tap regenerate: latest ${latestId} re-answered (${beforeLatest.length} -> ${reContent.length} chars, real SSE)`);
 
-    // failure rollback: stub the provider stream to reject
-    await mini.evaluate(() => {
-      const api = require('utils/api');
-      api.__origRegen = api.streamRegenerateReply;
-      api.streamRegenerateReply = async () => {
-        throw new Error('mock provider failure');
-      };
+    // Failure rollback: fail the transport itself. Patching utils/api from
+    // evaluate is unreliable - automator compiles evaluate bodies with the global
+    // Function constructor, so that require() can land on a different module
+    // instance than the page holds, leaving the real provider in place.
+    // mockWxMethod acts on the shared wx object, so the failure always lands.
+    await mini.mockWxMethod('request', function () {
+      return { errMsg: 'request:fail mock-provider-failure' };
     });
     const failResult = await call('regenerateAssistantMessage', latestId);
-    const msgsRollback = await chat.data('messages');
-    const rollbackMsg = msgsRollback.find((m) => m.id === latestId);
+    await mini.restoreWxMethod('request');
     lib.assert(failResult === false, 'regenerate returns false on provider failure');
-    lib.assert(String(rollbackMsg.content).trim() === reContent.trim(), 'original text restored after provider failure');
-    await mini.evaluate(() => {
-      const api = require('utils/api');
-      if (api.__origRegen) {
-        api.streamRegenerateReply = api.__origRegen;
-        delete api.__origRegen;
-      }
-    });
+    // The rollback setData lands after the page method resolves, so poll instead
+    // of reading once (a single read races it under load).
+    const rollbackMsg = await lib.waitFor(
+      async () => {
+        const list = await chat.data('messages');
+        const m = list.find((x) => x.id === latestId);
+        return m && String(m.content).trim() === reContent.trim() ? m : null;
+      },
+      { timeout: 30000, interval: 300, label: 'original text restored after provider failure' }
+    );
+    lib.assert(rollbackMsg, 'original text restored after provider failure');
     evidence.push(await lib.shot(mini, '08-rollback'));
-    notes.push('rollback: stubbed streamRegenerateReply rejection -> returns false, content restored to original');
+    notes.push('rollback: mocked wx.request failure -> returns false, content restored to original');
 
     return { status: 'PASS', evidence, notes };
   },

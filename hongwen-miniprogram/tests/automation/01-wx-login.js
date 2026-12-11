@@ -1,57 +1,97 @@
-// Item 1 - wx.login -> /auth/wx_login: new user shows the authorize button,
-// old user redirects straight into chat. Fully automatic against real Django.
+// Item 1 - homepage is browse-first and login is voluntary.
+//
+// Review rejection reason 1 was "entry to the homepage demands phone/avatar/
+// nickname authorization before the visitor can experience anything". So this
+// item asserts a fresh visitor is never auto-redirected, sees the internal-use
+// notice and the samples, and only reaches the backend after tapping login.
+// Fully automatic against real Django.
 const lib = require('./lib');
 
 module.exports = {
   id: 1,
   key: '01-wx-login',
-  title: 'wx.login 新/老用户登录',
+  title: '首页可浏览 + 自愿登录 (wx.login)',
   mode: 'auto',
   async run(mini) {
     const evidence = [];
     const notes = [];
 
-    // --- new user: remove the simulator's customer so wx_login answers new_user
     lib.fixture('reset-user');
-    await lib.clearStorage(mini);
-    const index = await mini.reLaunch('/pages/index/index');
-    await lib.waitForData(index, (d) => d.isNewUser === true && d.loading === false, {
-      timeout: 30000,
-      label: 'new_user authorize state',
-    });
-    const btn = await index.$('.btn');
-    lib.assert(btn, 'new-user authorize button rendered');
-    const label = await btn.text();
-    lib.assert(label.includes('授权'), `authorize button label (got "${label}")`);
-    evidence.push(await lib.shot(mini, '01-new-user'));
-    notes.push(`new_user: data.isNewUser=true, button "${label.trim()}" present`);
+    const index = await lib.guestHome(mini);
+    lib.assert((await lib.currentPagePath(mini)) === 'pages/index/index', 'guest stays on the homepage');
 
-    // Complete authorization to establish a session (also pre-exercises item 2).
-    await lib.mockUserProfile(mini, '泓问自动化用户', 'https://waypost.istore-tech.cn/static/avatar.png');
-    await lib.callPageMethod(mini, 'handleAuthorize');
+    const scope = await index.$('.scope-notice-title');
+    lib.assert(scope, 'internal-use notice rendered on the homepage');
+    const scopeText = await scope.text();
+    lib.assert(scopeText.includes('仅限内部员工可使用'), `internal-use wording (got "${scopeText}")`);
+
+    const loginBtn = await index.$('.login-btn');
+    lib.assert(loginBtn, 'voluntary login button rendered');
+    const loginLabel = await loginBtn.text();
+    lib.assert(loginLabel.includes('微信登录'), `login button label (got "${loginLabel}")`);
+
+    // Second voluntary option: the native phone-number authorization. Refusing
+    // it must leave the visitor exactly where they were, with no session.
+    const phoneBtn = await index.$('.phone-login-btn');
+    lib.assert(phoneBtn, 'phone login button rendered');
+    const phoneOpenType = await phoneBtn.attribute('open-type');
+    lib.assert(phoneOpenType === 'getPhoneNumber', `phone button open-type=getPhoneNumber (got ${phoneOpenType})`);
+    await lib.callPageMethod(mini, 'onPhoneLogin', { detail: { errMsg: 'getPhoneNumber:fail user deny' } });
+    await lib.sleep(600);
+    lib.assert(!(await lib.storageSnapshot(mini)).auth_token, 'refusing phone login creates no session');
+    lib.assert((await lib.currentPagePath(mini)) === 'pages/index/index', 'refusing phone login stays on the homepage');
+    const denyNotice = await (await index.$('.error-text')).text();
+    lib.assert(denyNotice.includes('可改用微信登录'), `refusal offers the other option (got "${denyNotice}")`);
+
+    // No auto-login, no request: the page must still be here after a pause.
+    await lib.sleep(1500);
+    lib.assert((await lib.currentPagePath(mini)) === 'pages/index/index', 'homepage does not auto-redirect');
+    const snap = await lib.storageSnapshot(mini);
+    lib.assert(!snap.auth_token, 'no token issued before the visitor taps login');
+    evidence.push(await lib.shot(mini, '01-guest-home'));
+    notes.push(`guest: stays on pages/index/index, notice "${scopeText.trim()}", button "${loginLabel.trim()}", no token stored`);
+
+    // Login is silent wx.login: no profile authorization anywhere on the path.
+    await lib.installProfileSpy(mini);
+    await lib.callPageMethod(mini, 'doLogin');
     const chat = await lib.waitFor(
       async () => {
         const c = await mini.currentPage();
         return c && c.path === 'pages/chat/chat' ? c : null;
       },
-      { timeout: 30000, label: 'redirect to chat after authorize' }
+      { timeout: 30000, label: 'login -> chat' }
     );
     await lib.waitForData(chat, (d) => Boolean(d.currentSessionId), { timeout: 20000, label: 'chat bootstrap' });
+    lib.assert((await lib.profileCallCount(mini)) === 0, 'wx.getUserProfile never called during login');
+    await mini.restoreWxMethod('getUserProfile');
+    evidence.push(await lib.shot(mini, '01-chat-after-login'));
+    notes.push(`doLogin: wx.login -> /auth/wx_login -> chat, session_id=${await chat.data('currentSessionId')}, getUserProfile calls=0`);
 
-    // --- old user: clear tokens, wx_login now answers status ok -> redirect chat
-    await lib.clearStorage(mini);
+    // A stored session means this device already chose to log in: entering chat
+    // without a tap is expected for returning users.
     await mini.reLaunch('/pages/index/index');
     const chat2 = await lib.waitFor(
       async () => {
         const c = await mini.currentPage();
         return c && c.path === 'pages/chat/chat' ? c : null;
       },
-      { timeout: 30000, label: 'old-user redirect to chat' }
+      { timeout: 30000, label: 'returning user auto-enter' }
     );
-    await lib.waitForData(chat2, (d) => Boolean(d.currentSessionId), { timeout: 20000, label: 'old-user bootstrap' });
-    const sessionId = await chat2.data('currentSessionId');
-    evidence.push(await lib.shot(mini, '01-old-user-chat'));
-    notes.push(`old_user: wx_login status ok -> redirectTo /pages/chat/chat, bootstrap session_id=${sessionId}`);
+    await lib.waitForData(chat2, (d) => Boolean(d.currentSessionId), { timeout: 20000, label: 'returning bootstrap' });
+    notes.push('returning user (stored token): homepage enters chat without any popup');
+
+    // After logout the homepage must stay browseable, not re-login silently.
+    await mini.reLaunch('/pages/index/index?loggedOut=1');
+    const outPage = await mini.currentPage();
+    await lib.waitForData(
+      outPage,
+      (d) => d.loggedOut === true && d.loading === false,
+      { timeout: 15000, label: 'logged-out homepage' }
+    );
+    lib.assert((await lib.currentPagePath(mini)) === 'pages/index/index', 'logged-out visitor stays on the homepage');
+    lib.assert(await outPage.$('.scope-notice-title'), 'internal-use notice still rendered after logout');
+    evidence.push(await lib.shot(mini, '01-logged-out-home'));
+    notes.push('loggedOut=1: stays on the browseable homepage, no auto re-login');
 
     return { status: 'PASS', evidence, notes };
   },
