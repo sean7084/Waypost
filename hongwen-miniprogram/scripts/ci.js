@@ -186,13 +186,14 @@ async function main() {
     ignores: [
       'node_modules/**/*',
       'scripts/**/*',
+      'tests/**/*',
       'package.json',
       'package-lock.json',
       'eslint.config.js',
       'vitest.config.mjs',
       'README.md',
       'preview-qr.jpg',
-      'utils/*.test.js',
+      '**/*.test.js',
     ],
   });
 

@@ -14,7 +14,8 @@ WXML / WXSS / JS / JSON 四件套，无 uni-app、无 Vue、无构建步骤—�
 app.js / app.json / app.wxss     全局入口、页面注册、token 化全局样式
 config/env.js                    手翻 ENV（dev / prod）与 API_BASE / API_ORIGIN
 styles/tokens.wxss               由 static/design/tokens.json 生成，勿手改
-pages/index/                     wx.login → /auth/wx_login → 进入聊天
+pages/index/                     首页：内部范围说明 + 功能介绍 + 示例问答，登录自愿
+pages/index/samples.js           首页静态文案与示例对话（无 wx/网络依赖）
 pages/chat/                      bootstrap、会话抽屉、流式渲染、语音/TTS
 components/input-bar/            文本、图片（压缩）、录音
 components/message-list/         mixed 展开、语音播放、附件预览、消息操作
@@ -24,7 +25,7 @@ utils/utf8.js                    手写 UTF-8 解码（原生微信无 TextDecod
 utils/api.js                     端点封装与 start/delta/final/done/error 生命周期
 utils/audio.js                   TTS 下载、本地持久化、可播放 URL
 utils/image.js                   chooseMedia → compressImage → saveFile
-utils/auth.js                    会话/资料存储
+utils/auth.js                    会话存储（不再保存昵称/头像）
 utils/header-metrics.js          自定义导航栏高度与状态栏内缩
 scripts/ci.js                    miniprogram-ci preview / upload
 static/icons/                    消息操作图标
@@ -46,6 +47,13 @@ npm test
 （`https://waypost.istore-tech.cn/api/v1/hongwen`），并确认该域名已加入
 微信公众平台「开发管理 → 开发设置 → 服务器域名」的 request / uploadFile /
 downloadFile **三个**白名单。仓库里始终保持 `'dev'`，避免新克隆误连生产。
+
+DevTools 自动化 harness 用 storage 键 `HARNESS_API_BASE` 把客户端指向它自起的
+:8001 服务：`config/env.js` 的三个导出是 dev-only getter，读到该键就整体切换。
+不能用 `evaluate` 改 `require('config/env')`——DevTools 用全局 `Function` 构造
+evaluate 函数体，那里的 require 与 `utils/request.js` 拿到的不是同一个模块实例，
+改了也不生效（历史上因此误以为用例在打 :8001，实际一直在打本机 :8000）。
+`ENV` 翻到 `'prod'` 后该钩子失效，发布包不受影响。
 
 ## 设计 token
 
@@ -75,17 +83,35 @@ node scripts/ci.js preview --dry-run   # 只校验 appid + 私钥配置
 | `WECHAT_HONGWEN_APPID` | 可选，默认取 `project.config.json` 的 appid |
 
 私钥在公众平台「开发管理 → 开发设置 → 小程序代码上传」下载，**不要提交**。
-若报 errCode `-10008`（invalid ip），关闭该页面的 IP 白名单或把本机公网 IP 加进去。
+若报 errCode `-10008`（invalid ip），说明本 appid 开启了代码上传 IP 白名单而本机
+出口 IP 不在其中（工作站走 IPv6 出口时必然命中）。此时不必改后台，改用**开发者工具
+的 HTTP 服务端口**上传——它用工具已登录的微信号，不受 CI 白名单限制：
+
+```bash
+# 服务端口是动态的：读 %LOCALAPPDATA%\微信开发者工具\User Data\<MD5>\Default\.ide
+curl "http://127.0.0.1:<port>/v2/islogin"
+curl "http://127.0.0.1:<port>/v2/preview?project=<URL编码的本目录绝对路径>" -o preview-qr.jpg
+curl "http://127.0.0.1:<port>/v2/upload?project=<URL编码的本目录绝对路径>&version=1.0.2&desc=<URL编码的说明>"
+```
+
+提审顺序（每次都要遵守）：先上传代码 → 再在后台「用户隐私保护指引」里按新包重新
+保存（后台按已上传版本识别接口调用，未上传时保存会返回不带原因的 `ret:10000`）→
+再提交审核。当前包只采集手机号（`getPhoneNumber`），不再采集昵称/头像。
 
 ## 必须在开发者工具 / 真机手测的项目
 
 终端里的 lint 与 vitest 只覆盖纯逻辑（UTF-8、SSE 分帧、401 刷新）。以下依赖
 微信运行时，**无法在 CI 中自动验证**，每次改动后请手测：
 
-1. `wx.login` → `wx_login`：老用户直接进聊天；新用户出现「授权登录」按钮。
-2. 头像昵称授权（`wx.getUserProfile` → `update_wx_user`）。注意微信自 2022-10-25
-   起对该接口返回匿名资料，属预期行为。
-3. 手机号授权横幅（`open-type="getPhoneNumber"` → `auth/get-phone`）。
+1. 首页先浏览后登录：全新用户进入首页**不自动跳转**，可直接看功能介绍与示例问答；
+   登录有两个平齐的自愿入口——「微信登录」走 `wx.login` → `wx_login`，
+   「手机号登录」用原生 `open-type="getPhoneNumber"`（先静默拿 openid 会话，再换
+   手机号并附加到账号）。两者都无强制弹窗；**拒绝手机号授权不建会话**、留在首页。
+   同时确认首屏显著显示「仅限内部员工可使用」。
+2. 聊天页不再请求头像/昵称授权（`wx.getUserProfile` 已移除）；AI 说明
+   「本服务内容由 AI 生成，仅供参考」常驻在标题下方，逐条回复仍带「AI生成」标签。
+3. 手机号授权改为会话抽屉内的「授权手机号（可选）」：聊天页顶部不再有横幅，
+   原生弹窗的允许/拒绝两条路径都要验（拒绝后不影响使用，`has_phone` 不变）。
 4. 会话抽屉：新建、切换、重命名（可编辑弹窗）、删除当前会话后自动 bootstrap。
 5. 流式回复：打字机逐字出现、`quick_replies` 排障按钮可点、附件图片可预览。
 6. 语音录制：电平条随音量起伏、取消/发送两条路径、转写文本回填、自动朗读回复。

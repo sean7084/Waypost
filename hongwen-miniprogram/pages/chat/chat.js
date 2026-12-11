@@ -21,9 +21,8 @@ const headerMetrics = require('../../utils/header-metrics');
 // inset by the status bar itself. The uni-app original subtracted 48px to cancel
 // an inflated `screenTop` on its test device; natively that would pull the title
 // under the status bar (or go negative), so the inset is used as measured and
-// clamped at 0. The +4 keeps the title vertically centred against the capsule.
-const HEADER_TOP_INSET_EXTRA_PX = 0;
-const HEADER_HEIGHT_EXTRA_PX = 4;
+// clamped at 0. Vertical centring against the capsule is derived from the
+// capsule rect itself (utils/header-metrics), so no tuning offsets are passed.
 
 function nextId() {
   return `${Date.now()}_${Math.random().toString(16).slice(2)}`;
@@ -78,16 +77,20 @@ Page({
   // --- header layout --------------------------------------------------------
 
   applyHeaderMetrics() {
-    const metrics = headerMetrics.resolveChatHeaderMetrics({
-      ...headerMetrics.readWindowMetrics(),
-      headerTopInsetExtraPx: HEADER_TOP_INSET_EXTRA_PX,
-      headerHeightExtraPx: HEADER_HEIGHT_EXTRA_PX,
-    });
+    const metrics = headerMetrics.resolveChatHeaderMetrics(headerMetrics.readWindowMetrics());
     this.setData({
       headerTopInset: Math.max(0, metrics.headerTopInset),
       headerContentHeight: metrics.headerContentHeight,
-      menuPanelTop: Math.max(0, metrics.headerTopInset) + metrics.headerContentHeight + 8,
+      // The drawer and its mask start here, so the title bar and the capsule
+      // stay visible while it is open. Single source: never re-derived here.
+      menuPanelTop: Math.max(0, metrics.menuPanelTop),
     });
+  },
+
+  // The capsule rect moves on rotation / split-screen, and metrics are only read
+  // once at onLoad otherwise.
+  onResize() {
+    this.applyHeaderMetrics();
   },
 
   // --- session drawer -------------------------------------------------------
@@ -141,8 +144,11 @@ Page({
   },
 
   async onGetPhoneNumber(e) {
-    if (!e.detail || e.detail.errMsg !== 'getPhoneNumber:ok') {
-      toast('授权失败');
+    const errMsg = (e && e.detail && e.detail.errMsg) || '';
+    if (errMsg !== 'getPhoneNumber:ok') {
+      // Refusing is a supported choice, not a failure: the phone number is
+      // optional and never gates chatting.
+      toast(errMsg.indexOf('deny') >= 0 ? '已取消授权' : '授权失败');
       return;
     }
     try {

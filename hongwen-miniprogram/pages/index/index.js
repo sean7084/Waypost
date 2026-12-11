@@ -1,11 +1,14 @@
-// 泓问 login page: wx.login -> /auth/wx_login -> chat.
+// 泓问 homepage: browse-first intro + sample Q&A, with login as a voluntary
+// action (wx.login -> /auth/wx_login -> chat).
 //
-// A first-ever login answers status:'new_user'; the customer is already issued a
-// token pair, but we ask for profile authorization before entering the chat so
-// the agent can address them by nickname. Phone authorization lives on the chat
-// page (open-type="getPhoneNumber" needs a user gesture inside the conversation).
+// WeChat review requires that a visitor can browse and experience the service
+// before any authorization is requested, so a first-time visitor is never sent
+// through a login gate: the intro and the samples are static client content
+// (pages/index/samples.js) and login happens only when the button is tapped.
+// Phone and profile authorization are optional and live on the chat page.
 const api = require('../../utils/api');
 const auth = require('../../utils/auth');
+const samples = require('./samples');
 
 function wxLoginCode() {
   return new Promise((resolve, reject) => {
@@ -13,33 +16,32 @@ function wxLoginCode() {
   });
 }
 
-function wxUserProfile(desc) {
-  return new Promise((resolve, reject) => {
-    wx.getUserProfile({ desc, success: resolve, fail: reject });
-  });
-}
-
 Page({
   data: {
-    loading: true,
+    loading: false,
     navigating: false,
-    isNewUser: false,
-    loginPrompt: '请登录以继续。',
+    loggedOut: false,
+    loginPrompt: '登录后可使用完整问答服务。',
     statusError: '',
+    scopeTitle: samples.SCOPE_TITLE,
+    scopeSub: samples.SCOPE_SUB,
+    aiNotice: samples.AI_NOTICE,
+    sampleHint: samples.SAMPLE_HINT,
+    features: samples.FEATURES,
+    sampleMessages: samples.SAMPLE_MESSAGES,
   },
 
   onLoad(options) {
     if (options && options.loggedOut === '1') {
       this.setData({
-        loading: false,
-        navigating: false,
-        isNewUser: false,
-        loginPrompt: '已退出登录，请重新登录。',
-        statusError: '',
+        loggedOut: true,
+        loginPrompt: '已退出登录。可重新登录，或继续浏览本页介绍与示例。',
       });
       return;
     }
-    this.doLogin();
+    // A stored session means this device already chose to log in, so entering
+    // the chat is not a forced authorization. New visitors stay here.
+    if (auth.isLoggedIn()) this.doLogin();
   },
 
   // Surface the backend's `detail` (string or DRF error list) instead of a
@@ -62,40 +64,66 @@ Page({
   },
 
   async doLogin() {
-    this.setData({ loading: true, navigating: false, isNewUser: false, statusError: '' });
+    this.setData({ loading: true, navigating: false, statusError: '' });
     try {
-      const loginRes = await wxLoginCode();
-      if (!loginRes || !loginRes.code) throw new Error('微信登录未返回有效 code');
-
-      const res = await api.wxLogin(loginRes.code);
-      if (res && res.status === 'new_user') {
-        auth.storeSession(res);
-        this.syncAppSession();
-        this.setData({ isNewUser: true, loading: false });
-        return;
-      }
+      const res = await this.loginWithCode();
+      this.setData({ loading: false });
       this.finishLogin(res);
     } catch (e) {
-      console.error('[hongwen] login failed', e);
-      this.setData({
-        navigating: false,
-        loading: false,
-        loginPrompt: '登录失败，请重新登录。',
-        statusError: this.resolveStatusError(e),
-      });
+      this.reportLoginFailure(e);
     }
   },
 
-  async handleAuthorize() {
-    this.setData({ statusError: '' });
-    try {
-      const profileRes = await wxUserProfile('用于完善泓问会员资料');
-      const res = await api.updateWxUser({ userInfo: profileRes.userInfo });
-      this.finishLogin(res);
-    } catch (e) {
-      console.error('[hongwen] profile authorization failed', e);
-      this.setData({ statusError: this.resolveStatusError(e, '授权失败，请重试。') });
+  // Second, voluntary login option: the native phone-number authorization.
+  // Identity is still the WeChat openid - /auth/get-phone is Bearer-authenticated,
+  // so the wx.login leg has to run first and the phone number is attached to the
+  // account it creates. Refusing creates no session at all and keeps the visitor
+  // on this page.
+  async onPhoneLogin(e) {
+    const detail = e && e.detail ? e.detail : {};
+    if (detail.errMsg !== 'getPhoneNumber:ok') {
+      const denied = String(detail.errMsg || '').indexOf('deny') >= 0;
+      this.setData({
+        loading: false,
+        statusError: denied ? '已取消手机号授权，可改用微信登录。' : '手机号授权失败，可改用微信登录。',
+      });
+      return;
     }
+
+    this.setData({ loading: true, navigating: false, statusError: '' });
+    try {
+      const res = await this.loginWithCode();
+      auth.storeSession(res);
+      this.syncAppSession();
+      try {
+        await api.getPhone({ code: detail.code });
+        auth.setHasPhone(true);
+        this.syncAppSession();
+      } catch (_e) {
+        // The number is a contact convenience, not a precondition for chatting.
+        wx.showToast({ title: '手机号未附加', icon: 'none' });
+      }
+      this.setData({ loading: false });
+      this.finishLogin(res);
+    } catch (err) {
+      this.reportLoginFailure(err);
+    }
+  },
+
+  async loginWithCode() {
+    const loginRes = await wxLoginCode();
+    if (!loginRes || !loginRes.code) throw new Error('微信登录未返回有效 code');
+    return api.wxLogin(loginRes.code);
+  },
+
+  reportLoginFailure(error) {
+    console.error('[hongwen] login failed', error);
+    this.setData({
+      loading: false,
+      navigating: false,
+      loginPrompt: '登录失败，可重新登录，或继续浏览本页介绍与示例。',
+      statusError: this.resolveStatusError(error),
+    });
   },
 
   syncAppSession() {

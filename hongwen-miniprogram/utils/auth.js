@@ -5,11 +5,13 @@
 // the one-call clear used by logout and by a failed refresh.
 const request = require('./request');
 
-const USER_KEYS = ['user_id', 'external_id', 'external_user_id', 'nickname', 'avatar'];
+const USER_KEYS = ['user_id', 'external_id', 'external_user_id'];
 const PHONE_KEY = 'has_phone';
 
-// Persist a wx_login / update_wx_user payload:
+// Persist a wx_login payload:
 // {status, auth_token, refresh, token_type, user:{user_id, external_id, nickname, avatar}}
+// Nickname and avatar are deliberately not stored: the client no longer asks
+// for them, so nothing is collected that the privacy statement does not cover.
 function storeSession(payload) {
   const data = payload && typeof payload === 'object' ? payload : {};
   request.setTokens(data.auth_token, data.refresh);
@@ -23,8 +25,6 @@ function storeSession(payload) {
     wx.setStorageSync('external_id', String(user.external_id));
     wx.setStorageSync('external_user_id', String(user.external_id));
   }
-  if (user.nickname) wx.setStorageSync('nickname', String(user.nickname));
-  if (user.avatar) wx.setStorageSync('avatar', String(user.avatar));
 }
 
 function getStoredUser() {

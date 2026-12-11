@@ -1,16 +1,31 @@
 .page {
   min-height: 100vh;
   box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--wp-space-8) var(--wp-space-5);
+  padding: var(--wp-space-5) var(--wp-space-4) var(--wp-space-8);
   background: var(--wp-color-bg);
 }
 
-.login-card {
-  width: 100%;
-  text-align: center;
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wp-space-4);
+}
+
+.home-hero {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wp-space-3);
+}
+
+.section-title {
+  font-size: var(--wp-font-size-md);
+  font-weight: var(--wp-font-weight-semibold);
+  color: var(--wp-color-text);
 }
 
 .brand {
@@ -20,7 +35,38 @@
 
 .brand-sub {
   display: block;
-  margin-bottom: var(--wp-space-6);
+  margin-bottom: var(--wp-space-4);
+}
+
+.scope-notice {
+  margin-top: var(--wp-space-2);
+}
+
+.feature-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+}
+
+.feature-item-title {
+  font-size: var(--wp-font-size-base);
+  font-weight: var(--wp-font-weight-medium);
+  color: var(--wp-color-text);
+}
+
+.feature-item-desc {
+  line-height: var(--wp-font-line-relaxed);
+}
+
+/* message-list owns a scroll-view sized by height:100%, so the host needs a
+   bounded height here just like .message-area does on the chat page. */
+.sample-messages {
+  display: block;
+  height: 640rpx;
+}
+
+.sample-hint {
+  line-height: var(--wp-font-line-relaxed);
 }
 
 .state-box {
@@ -31,4 +77,21 @@
 
 .state-box .muted {
   font-size: var(--wp-font-size-base);
+}
+
+/* Two voluntary login options, side by side and level. flex:1 beats the button
+   UA's auto side margins and .btn-block's width, so both halves stay equal even
+   on a 320pt screen. */
+.login-actions {
+  display: flex;
+  gap: var(--wp-space-3);
+}
+
+.login-actions .btn {
+  flex: 1;
+  /* !important because WeChat's button component ships a fixed 184px width with
+     auto side margins from its own stylesheet (see chat.wxss phone row). */
+  width: auto !important;
+  min-width: 0;
+  margin: 0 !important;
 }

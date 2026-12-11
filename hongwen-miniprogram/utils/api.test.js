@@ -78,19 +78,17 @@ describe('endpoint contract', () => {
     expect(m.calls.request[0].header.Authorization).toBeUndefined();
   });
 
-  it('update_wx_user and get-phone are authenticated POSTs', async () => {
-    const m = use({
-      requestResponses: [
-        { statusCode: 200, data: { status: 'ok' } },
-        { statusCode: 200, data: { status: 'success', phone: '13800000000' } },
-      ],
-    });
-    await api.updateWxUser({ userInfo: { nickName: 'n', avatarUrl: 'a' } });
+  it('get-phone is an authenticated POST', async () => {
+    const m = use({ requestResponses: [{ statusCode: 200, data: { status: 'success', phone: '13800000000' } }] });
     await api.getPhone({ code: 'phone-code' });
-    expect(m.calls.request[0].url).toBe(`${env.API_BASE}/auth/update_wx_user`);
-    expect(m.calls.request[1].url).toBe(`${env.API_BASE}/auth/get-phone`);
-    expect(m.calls.request[1].data).toEqual({ code: 'phone-code' });
-    expect(m.calls.request[1].header.Authorization).toBe('Bearer tok');
+    expect(m.calls.request[0].url).toBe(`${env.API_BASE}/auth/get-phone`);
+    expect(m.calls.request[0].data).toEqual({ code: 'phone-code' });
+    expect(m.calls.request[0].header.Authorization).toBe('Bearer tok');
+  });
+
+  it('the profile-authorization endpoint is no longer reachable from the client', () => {
+    use({ requestResponses: [] });
+    expect(api.updateWxUser).toBeUndefined();
   });
 
   it('bootstrap encodes force_new and session_id', async () => {

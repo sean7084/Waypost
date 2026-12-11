@@ -11,6 +11,10 @@
         "type": "folder"
       },
       {
+        "value": "tests",
+        "type": "folder"
+      },
+      {
         "value": "package.json",
         "type": "file"
       },
@@ -39,7 +43,7 @@
         "type": "file"
       },
       {
-        "value": "utils/*.test.js",
+        "value": "**/*.test.js",
         "type": "glob"
       }
     ],

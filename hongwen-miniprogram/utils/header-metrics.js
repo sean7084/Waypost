@@ -4,6 +4,10 @@
 // draws its own header (hamburger + title) because the native navigation bar
 // cannot host a drawer trigger, so it has to reproduce the status-bar inset and
 // the capsule-button height itself.
+// Breathing room assumed above/below the capsule when WeChat does not report its
+// vertical position (older base libraries, or a stub without `top`).
+const CAPSULE_FALLBACK_GAP = 6;
+
 function resolveChatHeaderMetrics({
   screenTop = 0,
   statusBarHeight = 0,
@@ -18,16 +22,32 @@ function resolveChatHeaderMetrics({
   const headerTopInsetExtra = Number(headerTopInsetExtraPx) || 0;
   const headerHeightExtra = Math.max(0, Number(headerHeightExtraPx) || 0);
 
+  let headerTopInset = Math.max(resolvedScreenTop, resolvedStatusBarHeight) + headerTopInsetExtra;
+
   let headerContentHeight = 44 + headerHeightExtra;
 
   if (menuButton && menuButton.height) {
     const buttonHeight = Number(menuButton.height) || 32;
-    const verticalPadding = 6;
-    headerContentHeight = Math.ceil(buttonHeight + verticalPadding * 2 + headerHeightExtra);
+    const buttonTop = Number(menuButton.top);
+    if (Number.isFinite(buttonTop)) {
+      // Some iOS builds report screenTop including the native navigation-bar
+      // region, which would push the custom bar a whole nav bar below the
+      // capsule (invisible in the simulator, where screenTop is 0). The capsule
+      // rect is authoritative for where the bar must sit; never start above the
+      // status bar.
+      headerTopInset = Math.max(resolvedStatusBarHeight, Math.min(headerTopInset, buttonTop));
+    }
+    // The header content box spans [inset, inset + height] (its padding is
+    // symmetric), so making its centre equal the capsule centre is enough to
+    // put the hamburger and the title on the same line as the native capsule.
+    const capsuleCentre = Number.isFinite(buttonTop)
+      ? buttonTop + buttonHeight / 2
+      : headerTopInset + CAPSULE_FALLBACK_GAP + buttonHeight / 2;
+    headerContentHeight =
+      Math.max(Math.ceil((capsuleCentre - headerTopInset) * 2), buttonHeight) + headerHeightExtra;
   }
 
-  const headerTopInset = Math.max(resolvedScreenTop, resolvedStatusBarHeight) + headerTopInsetExtra;
-  const menuPanelTop = headerTopInset + headerContentHeight + 8;
+  const menuPanelTop = headerTopInset + headerContentHeight;
 
   return { headerTopInset, headerContentHeight, menuPanelTop };
 }
