@@ -96,6 +96,12 @@ services:
       # invoice generation raise FileNotFoundError without them. Read-only,
       # because the app only fills copies.
       - ${WAYPOST_DATA_DIR:-/home/deploy/waypost-data}/template_files:/app/template_files:ro
+      # Kering 2026 health-check import staging tree (read-only input for the
+      # import_kering_healthcheck / import_kering_healthcheck_photos legs run inside
+      # the container). Populated on the Windows box that can see the office share,
+      # then transferred here. Deliberately NOT under /app/media, which nginx serves
+      # publicly — it would expose every source photo unauthenticated.
+      - ${WAYPOST_DATA_DIR:-/home/deploy/waypost-data}/staging:/app/staging:ro
       # Hongwen private media: customer uploads, TTS audio, KB attachments. NOT
       # under /app/media (nginx serves that publicly); downloads go through
       # authenticated FileResponse views. Writable, the app stores uploads here.

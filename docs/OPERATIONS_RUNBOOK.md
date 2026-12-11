@@ -258,6 +258,75 @@ once, deliberately, before the cutover release (§9.4 of that document).
 
 ---
 
+## 9. One-time import: Kering 2026 IT Health Check
+
+Bulk-loads the four `Done` store folders (devices from each `asset_list` sheet and
+their `Photo/` images) into store inspections. Code: `inspections/services/healthcheck_source.py`
+(Leg A), `import_kering_healthcheck` (Leg B), `healthcheck_photos.py` +
+`import_kering_healthcheck_photos.py` (Leg C), `grant_kering_access` (accounts).
+
+**Topology.** Prod ECS has no route to the office SMB share, so Leg A runs on a Windows
+box that mounts it, compresses the ~11k photos to the 1920/q80 budget, and emits a
+~1.8 GB staging tree; that tree is transferred to the host and bind-mounted read-only at
+`/app/staging` (`docker-compose.yml`). Legs B/C consume staging only — never the share.
+Do not place staging under `media/` (nginx serves `/media/` publicly).
+
+**Disk gate (this round keeps media on the local disk, no OSS).** Compressed media is
+~1.8 GB + ~180 MB thumbnails, but `waypost-backup.sh` tars the whole `media/` nightly and
+keeps `MEDIA_TAR_RETENTION_DAYS` (default 28) copies — ~50 GB, which fills the shared
+79 GB disk in weeks. Cap the retention **in the deploy crontab** (the script never reads
+`.env`):
+
+```bash
+# read-only check first
+df -h /home/deploy/waypost-data /srv/waypost/backups /
+sudo crontab -u deploy -l | grep -n 'MEDIA_TAR_RETENTION_DAYS\|waypost-backup'
+# edit: add an env line "MEDIA_TAR_RETENTION_DAYS=2" above the backup cron entry
+sudo -u deploy crontab -e
+```
+Require **≥ 15 GB free** before starting. Confirm the backend is still local:
+`docker exec waypost_app python manage.py shell -c "from django.conf import settings; print(settings.STORAGES['default']['BACKEND'])"`
+→ `...FileSystemStorage`, and `env | grep '^OSS_'` shows nothing.
+
+**Procedure.**
+
+```bash
+# Windows box (sees the share): Leg A -> staging. Dry-run first to see counts.
+python manage.py import_kering_healthcheck --source-root "//Office-SVR01/Public/Kering/2026 Kering 设备巡检" --stage-dir tmp/khc_stage --dry-run
+python manage.py import_kering_healthcheck --source-root "//Office-SVR01/Public/Kering/2026 Kering 设备巡检" --stage-dir tmp/khc_stage
+# transfer tmp/khc_stage -> deploy@ECS:/home/deploy/waypost-data/staging
+
+# Prod (after a fresh backup):
+sudo -u deploy /srv/waypost/bin/waypost-backup.sh && df -h /home/deploy/waypost-data
+docker exec waypost_app python manage.py import_kering_healthcheck --from-stage --stage-dir /app/staging --jda 82143   # smoke one store
+docker exec waypost_app python manage.py import_kering_healthcheck --from-stage --stage-dir /app/staging --brand BV   # smallest brand
+docker exec waypost_app python manage.py import_kering_healthcheck --from-stage --stage-dir /app/staging
+docker exec waypost_app python manage.py import_kering_healthcheck_photos --stage-dir /app/staging --brand BV
+docker exec waypost_app python manage.py import_kering_healthcheck_photos --stage-dir /app/staging
+docker exec waypost_app python manage.py generate_photo_thumbnails --all   # idempotent backfill
+```
+Leg C reports go to a writable path (`--report-dir`), not the read-only mount.
+
+**Assertions** (against `staging/manifest.json`, never hardcoded): divisions=4,
+locations=178, inspections=178, devices/photos per manifest; **`in_store` devices with
+`collected_at IS NULL` == 0** (the `transforms.effective_status` canary — non-zero means
+every device reports "Not In Store"); `inspections not COMPLETED == 0`; photos missing a
+thumbnail == 0. Human-review CSVs: `model_reconciliation.csv`, `photo_ambiguity.csv`,
+`unmatched_photos.csv`, `skipped_heic.csv`, `jda_dedup.csv`, `truncations.csv`,
+`synthesized_asset_ids.csv`.
+
+**Rollback (media first, then rows).** `rollback_run` deletes DB rows but not files.
+Each brand has one `ImportRun` (`import_type='kering_healthcheck'`). Snapshot every
+photo's `image.name` + `thumbnail_storage_name` **before** `rollback_run`, then
+`default_storage.delete` each.
+
+**Authorization caveat (accepted).** `grant_kering_access` sets the `it_administrator`
+role (required — scope is inert without it) plus `managed_company` or `managed_divisions`.
+Brand-scoped users get asset-register isolation, but the inspections module shows any
+`it_administrator` all Kering inspections/batches (`get_assigned_inspections`,
+`inspections/scoping.py`). Per-brand inspection isolation is a separate change, out of
+scope here.
+
 ## Related
 
 - [`DEPLOYMENT.md`](DEPLOYMENT.md) — install, configuration, the detailed failure sections

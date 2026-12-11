@@ -25,6 +25,7 @@ from inspections.constants import (
     PHOTO_REQUIRED_TAG,
     is_placeholder_identifier,
     normalize_device_category,
+    normalize_device_status,
 )
 from inspections.models import InspectionBatch, InspectionDevice, StoreInspection
 from inspections.services.schedule_arranger import (
@@ -59,6 +60,16 @@ ASSET_COLUMNS = {
     'photo_requirement': ['照片需求', 'photo_requirement', 'Photo Requirement'],
     'outline': ['大纲', 'outline'],
     'device_notes': ['注释', 'device_notes', 'notes'],
+    # Health-check readings (the payload of a "Done" import). Absent columns simply
+    # read back '' via _get, so schedule-only imports are unaffected.
+    'comment': ['Comment', 'comment', '备注'],
+    'ip_address': ['IP Address', 'ip_address', 'IP地址'],
+    'cpu': ['CPU', 'cpu'],
+    'memory': ['Memory', 'memory'],
+    'hdd': ['HDD', 'hdd'],
+    'version': ['Windows&IOS Version', 'Windows & IOS Version', 'version'],
+    'drive_c_free_space': ['Drive C Free Space', 'drive_c_free_space'],
+    'intact_asset_tag': ['Intact Asset Tag', 'intact_asset_tag'],
 }
 
 
@@ -289,7 +300,9 @@ def import_kering_master(schedule_file, assets_file=None, *,
                          company_name='Kering', company_code='KER',
                          engineer=None, batch=None, user=None,
                          dry_run=False, track_rollback=True,
-                         auto_arrange=False, arrange_start=None, arrange_end=None):
+                         auto_arrange=False, arrange_start=None, arrange_end=None,
+                         import_run=None, collected_at=None, collected_by=None,
+                         inspection_status=None):
     """Import a Kering schedule (+ optional master asset list) into Waypost.
 
     Args:
@@ -307,6 +320,17 @@ def import_kering_master(schedule_file, assets_file=None, *,
             dates+slots via ``schedule_arranger.arrange`` (city clustering, same
             address consecutive AM/PM) over [arrange_start, arrange_end].
         arrange_start / arrange_end: the scheduling window for auto_arrange.
+        import_run: optional existing ``ImportRun`` to record changes into. When
+            supplied, this run is neither started nor finalized here (the caller
+            owns its lifecycle) so a whole brand can share one rollback handle.
+        collected_at / collected_by: optional ``datetime`` / ``User`` stamped onto
+            every device and inspection. REQUIRED for a completed ("Done") import:
+            ``transforms.effective_status`` reports an uncollected device as
+            "Not In Store", so without ``collected_at`` the whole import reads as
+            absent. Left unset for a planning import (schedule-only), preserving
+            the prior behaviour.
+        inspection_status: optional ``StoreInspection.Status`` for created
+            inspections (e.g. COMPLETED). Defaults to PLANNED when None.
 
     Slot assignment: rows that DO carry a date but no slot are balanced across
     AM/PM per date with the busiest stores in the morning; an explicit
@@ -385,10 +409,16 @@ def import_kering_master(schedule_file, assets_file=None, *,
     # Rollback tracking state (closure-style recorder so helpers stay simple).
     seq_holder = {'n': 0}
     run_holder = {'run': None}
-    if not dry_run and track_rollback:
+    _owns_run = False
+    if import_run is not None:
+        # Caller owns the run's lifecycle (a whole brand shares one handle); changes
+        # still record into it, but we neither start nor finalize it here.
+        run_holder['run'] = import_run
+    elif not dry_run and track_rollback:
         run_holder['run'] = start_import_run(
             user, 'inspections', 'kering_master', total_rows=len(asset_rows) or len(schedule_rows)
         )
+        _owns_run = True
 
     def _record(instance, was_created):
         if was_created and run_holder['run'] is not None:
@@ -470,6 +500,8 @@ def import_kering_master(schedule_file, assets_file=None, *,
                 'brand_name': brand, 'store_name': store, 'store_label': store_label,
                 'engineer': engineer, 'status': StoreInspection.Status.PLANNED,
             }
+            if inspection_status is not None:
+                defaults['status'] = inspection_status
             if batch is not None:
                 defaults['batch'] = batch
 
@@ -496,7 +528,7 @@ def import_kering_master(schedule_file, assets_file=None, *,
         # Pass 2 (optional): master asset list -> assets + expected devices.
         if asset_rows:
             placeholder_seq = 0
-            for row in asset_rows:
+            for row_index, row in enumerate(asset_rows):
                 jda = _normalize_jda(_get(row, ASSET_COLUMNS['jda']))
                 inspection = inspection_by_jda.get(jda)
                 if inspection is None:
@@ -530,22 +562,44 @@ def import_kering_master(schedule_file, assets_file=None, *,
                 if photo_requirement == PHOTO_REQUIRED_TAG:
                     photo_required = True
 
+                category_norm = normalize_device_category(category_raw)
+                version_raw = _clean(_get(row, ASSET_COLUMNS['version']))
+                is_ios = category_norm == 'IOS_Device'
+
+                device_defaults = {
+                    'asset': asset,
+                    'asset_id_text': asset_id,
+                    'category': category_norm,
+                    'brand_model': brand_model,
+                    'sn': device_sn,
+                    'usage': _clean(_get(row, ASSET_COLUMNS['usage'])),
+                    'warranty_start': _parse_date(_get(row, ASSET_COLUMNS['warranty_start'])),
+                    'photo_required': photo_required,
+                    'outline': _clean(_get(row, ASSET_COLUMNS['outline'])),
+                    'device_notes': _clean(_get(row, ASSET_COLUMNS['device_notes'])),
+                    'status': normalize_device_status(_get(row, ASSET_COLUMNS['status'])),
+                    'is_new_device': False,
+                    # Health-check readings (blank when the column is absent).
+                    'row_order': row_index,
+                    'comment': _clean(_get(row, ASSET_COLUMNS['comment'])),
+                    'ip_address': _clean(_get(row, ASSET_COLUMNS['ip_address'])),
+                    'cpu': _clean(_get(row, ASSET_COLUMNS['cpu'])),
+                    'memory': _clean(_get(row, ASSET_COLUMNS['memory'])),
+                    'hdd': _clean(_get(row, ASSET_COLUMNS['hdd'])),
+                    'drive_c_free_space': _clean(_get(row, ASSET_COLUMNS['drive_c_free_space'])),
+                    'intact_asset_tag': _clean(_get(row, ASSET_COLUMNS['intact_asset_tag'])),
+                }
+                if is_ios:
+                    device_defaults['ios_version'] = version_raw
+                elif version_raw:
+                    device_defaults['windows_version'] = version_raw
+                if collected_at is not None:
+                    device_defaults['collected_at'] = collected_at
+                    device_defaults['collected_by'] = collected_by
+
                 _device, device_created = InspectionDevice.objects.update_or_create(
                     store_inspection=inspection, client_device_uid=uid,
-                    defaults={
-                        'asset': asset,
-                        'asset_id_text': asset_id,
-                        'category': normalize_device_category(category_raw),
-                        'brand_model': brand_model,
-                        'sn': device_sn,
-                        'usage': _clean(_get(row, ASSET_COLUMNS['usage'])),
-                        'warranty_start': _parse_date(_get(row, ASSET_COLUMNS['warranty_start'])),
-                        'photo_required': photo_required,
-                        'outline': _clean(_get(row, ASSET_COLUMNS['outline'])),
-                        'device_notes': _clean(_get(row, ASSET_COLUMNS['device_notes'])),
-                        'status': InspectionDevice.Status.IN_STORE,
-                        'is_new_device': False,
-                    },
+                    defaults=device_defaults,
                 )
                 if device_created:
                     stats['devices'] += 1
@@ -553,7 +607,7 @@ def import_kering_master(schedule_file, assets_file=None, *,
                         per_store[jda]['devices'] += 1
                 _record(_device, device_created)
 
-        if run_holder['run'] is not None:
+        if run_holder['run'] is not None and _owns_run:
             finalize_import_run(
                 run_holder['run'], created=seq_holder['n'], updated=0,
                 skipped=stats['devices_skipped_duplicate'],
