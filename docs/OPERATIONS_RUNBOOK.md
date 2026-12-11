@@ -271,6 +271,21 @@ box that mounts it, compresses the ~11k photos to the 1920/q80 budget, and emits
 `/app/staging` (`docker-compose.yml`). Legs B/C consume staging only — never the share.
 Do not place staging under `media/` (nginx serves `/media/` publicly).
 
+**Access from a workstation (validated 2026-12-11).** `ssh -i ~/.ssh/waypost_prod -p 49153
+sean@47.120.31.129` (role `sean`, has sudo; the admin password is `SERVER_ADMIN_PASSWORD` in the
+ops-KB `.env`). Waypost runs in **deploy's rootless** daemon (`deploy` uid 1004), *not* the system
+daemon `sean` sees by default (which only shows `helpdesk_db`). Target deploy's socket for every
+`docker` call — plain `docker exec` as `sean` will not find `waypost_app`:
+
+```bash
+echo "$SERVER_ADMIN_PASSWORD" | sudo -S -p "" -u deploy \
+  env XDG_RUNTIME_DIR=/run/user/1004 DOCKER_HOST=unix:///run/user/1004/docker.sock HOME=/home/deploy \
+  docker exec -it waypost_app python manage.py <command>
+```
+Container names: `waypost_app` (image `waypost-app:vX`), `waypost_db`, `waypost_redis`. Become deploy
+with `sudo -i -u deploy` for an interactive shell. The staging bind mount appears only after the
+compose file carrying it is deployed (v0.4.2+); before that, `docker cp` the tree into the container.
+
 **Disk gate (this round keeps media on the local disk, no OSS).** Compressed media is
 ~1.8 GB + ~180 MB thumbnails, but `waypost-backup.sh` tars the whole `media/` nightly and
 keeps `MEDIA_TAR_RETENTION_DAYS` (default 28) copies — ~50 GB, which fills the shared
@@ -294,7 +309,12 @@ Require **≥ 15 GB free** before starting. Confirm the backend is still local:
 # Windows box (sees the share): Leg A -> staging. Dry-run first to see counts.
 python manage.py import_kering_healthcheck --source-root "//Office-SVR01/Public/Kering/2026 Kering 设备巡检" --stage-dir tmp/khc_stage --dry-run
 python manage.py import_kering_healthcheck --source-root "//Office-SVR01/Public/Kering/2026 Kering 设备巡检" --stage-dir tmp/khc_stage
-# transfer tmp/khc_stage -> deploy@ECS:/home/deploy/waypost-data/staging
+# transfer (validated ~1.25 MB/s ⇒ ~30 min for ~2.3 GB): tar once, scp one file, extract as deploy
+tar cf tmp/khc_stage.tar -C tmp khc_stage
+scp -i ~/.ssh/waypost_prod -P 49153 tmp/khc_stage.tar sean@47.120.31.129:/tmp/
+echo "$SERVER_ADMIN_PASSWORD" | ssh -i ~/.ssh/waypost_prod -p 49153 sean@47.120.31.129 \
+  'sudo -S -p "" tar xf /tmp/khc_stage.tar -C /home/deploy/waypost-data/staging --strip-components=1 \
+   && sudo chown -R deploy:deploy /home/deploy/waypost-data/staging && rm -f /tmp/khc_stage.tar'
 
 # Prod (after a fresh backup):
 sudo -u deploy /srv/waypost/bin/waypost-backup.sh && df -h /home/deploy/waypost-data
