@@ -33,7 +33,7 @@ def build_admin_roles_field(required=False):
             'class': 'form-control',
             'size': '5',
         }),
-        label=_('Administrator Roles'),
+        label=_('System Roles'),
         help_text=_('Select one or more administrator roles (hold Ctrl/Cmd for multiple).')
     )
 
@@ -198,7 +198,7 @@ class UserRegistrationForm(UserCreationForm):
             'class': 'form-control',
         }),
         label=_('Language Preference'),
-        initial='en-us'
+        initial='zh-cn'
     )
     
     # Password generation options

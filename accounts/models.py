@@ -66,7 +66,8 @@ class User(AbstractUser):
     # Administrator role choices
     class AdminRole(models.TextChoices):
         SUPERADMIN = 'superadmin', _('Superadmin')
-        IT_ADMINISTRATOR = 'it_administrator', _('IT Administrator')
+        IT_ADMINISTRATOR = 'it_administrator', _('Waypost Administrator')
+        HONGWEN_ADMINISTRATOR = 'hongwen_administrator', _('Hongwen Administrator')
         VIEWER = 'viewer', _('Viewer')
         ORDER_MANAGEMENT_SPECIALIST = 'order_management_specialist', _('Order Management Specialist')
         ORDER_MANAGEMENT_MANAGER = 'order_management_manager', _('Order Management Manager')
@@ -148,7 +149,7 @@ class User(AbstractUser):
     )
     fe_notes = models.TextField(
         blank=True,
-        verbose_name=_('Field Engineer Notes'),
+        verbose_name=_('Field Engineer Evaluation'),
         help_text=_('Free-form notes tracking field-engineer quality.'),
     )
     department = models.CharField(
@@ -196,13 +197,13 @@ class User(AbstractUser):
     # Profile settings
     language_preference = models.CharField(
         max_length=10,
-        default='en-us',
+        default='zh-cn',
         choices=LANGUAGE_CHOICES,
         verbose_name=_('Language Preference')
     )
     timezone = models.CharField(
         max_length=50,
-        default='UTC',
+        default='Asia/Shanghai',
         verbose_name=_('Timezone')
     )
     
@@ -413,6 +414,10 @@ class User(AbstractUser):
     def is_it_administrator(self):
         """Check if user is an IT administrator with division/company access."""
         return self.has_admin_role(self.AdminRole.IT_ADMINISTRATOR)
+
+    def is_hongwen_administrator(self):
+        """Check if user can administer Hongwen (helpdesk customers, KB, playbooks)."""
+        return self.has_admin_role(self.AdminRole.HONGWEN_ADMINISTRATOR)
     
     def is_viewer_admin(self):
         """Check if user is a viewer with location read-only access."""
@@ -546,8 +551,9 @@ class User(AbstractUser):
                 self.has_perm('reports.view_report'))
     
     def can_manage_users(self):
-        """Check if user can manage other users (only superadmins)."""
+        """Check if user can manage other users (superadmins and Waypost administrators)."""
         return (self.is_superadmin() or
+                self.is_it_administrator() or
                 self.has_perm('accounts.add_user'))
     
     def can_manage_company_users(self):
@@ -593,8 +599,11 @@ class User(AbstractUser):
         return self.is_superadmin() or self.is_it_administrator()
 
     def can_manage_hongwen(self):
-        """Check if user can administer Hongwen customers, knowledge base and playbooks."""
-        return self.is_superadmin() or self.is_it_administrator()
+        """Administer Hongwen customers/KB/playbooks: superadmins, Waypost (IT) admins, or
+        dedicated Hongwen administrators."""
+        return (self.is_superadmin() or
+                self.is_hongwen_administrator() or
+                self.is_it_administrator())
 
     def get_assigned_inspections(self):
         """Return store inspections this user is responsible for onsite."""
