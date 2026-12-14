@@ -1,5 +1,59 @@
 # Waypost - Changelog
 
+## Release Notes v0.5.1
+
+**Version:** 0.5.1
+**Release Date:** December 14, 2026
+**Focus:** Remove the Division model — a brand is now a client, plus free-text brand labels
+
+---
+
+### Highlights
+
+1. **`Division` is gone.** After the v0.5.0 Kering re-home, every brand became a client in its
+   own right, so the Division layer asked you to choose the same thing twice: a batch's brand
+   and its client. Deleting the model removes that duplication rather than adding a feature.
+
+2. **Brand is free text.** `InspectionBatch.brand` replaces the batch brand picker, and
+   `StoreInspection.brand_name` (already written by the importer) is the single source for the
+   brand shown on inspections, batches and exports. The importer no longer creates Division rows.
+   The exported filename contract is unchanged: a single-brand, single-week export still produces
+   `GUCCI_资产表_2026 W5.xlsx`.
+
+3. **Scoping simplified.** `get_accessible_divisions()` and the `managed_divisions` arms of
+   company/location/asset scoping are removed; managing a client — or a group client, which
+   already expands to its sub-clients — is now the only way to scope an administrator.
+
+4. **API cleanup.** `/api/v1/divisions/`, the `?division=` asset filter, and the `division` /
+   `division_name` keys in the location, asset and inspection serializers are removed. The WeChat
+   mini-program reads none of them.
+
+5. **Ops commands updated.** `grant_kering_access` now takes `--company-name` (with `--replace`)
+   and relies on group expansion; `rehome_kering_to_subbrands` splits an umbrella client by
+   `brand_name` instead of by Division, still dry-run by default, and only claims a batch when
+   every one of its inspections maps to the same client.
+
+### Migrations
+
+- `accounts/0028_remove_user_division_remove_user_managed_divisions`
+- `assets/0016_remove_asset_division`
+- `inspections/0008_remove_inspectionbatch_inspections_divisio_d84e54_idx_and_more`
+  (drops the division index, then the division columns; adds `InspectionBatch.brand`)
+- `companies/0018_remove_companyuser_division_remove_location_division_and_more`
+  (drops the remaining FKs, then the `Division` table)
+
+### Deployment notes
+
+- All Division columns were nullable and no row referenced the last remaining division, so this
+  release is a **pure schema drop — no data migration and no repointing required**.
+- Existing `StoreInspection.brand_name` values are the authority for brand from now on. On the
+  production database all 178 inspections were already labelled (Gucci 74, YSL 50, BAL 32, BV 22).
+- Locations that were grouped by a brand division are now grouped by their client only.
+- If an environment has a division holding real assignments, migrate those rows to a client before
+  deploying; this one did not.
+
+---
+
 ## Release Notes v0.5.0
 
 **Version:** 0.5.0
