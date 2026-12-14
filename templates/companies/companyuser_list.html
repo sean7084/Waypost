@@ -12,7 +12,7 @@
         </h1>
         <div class="d-flex flex-wrap gap-2">
             <a href="{% url 'companies:company_list' %}" class="btn btn-secondary">
-                <i class="fas fa-building"></i> {% trans "Companies" %}
+                <i class="fas fa-building"></i> {% trans "Clients" %}
             </a>
             <a href="{% url 'companies:location_list' %}" class="btn btn-secondary">
                 <i class="fas fa-map-marker-alt"></i> {% trans "Locations" %}
@@ -22,7 +22,7 @@
                 <i class="fas fa-file-csv me-1"></i> {% trans "Import CSV" %}
             </a>
             <a href="{% url 'companies:companyuser_create' %}" class="btn btn-primary">
-                <i class="fas fa-plus"></i> {% trans "Add Company Contact" %}
+                <i class="fas fa-plus"></i> {% trans "Add Client Contact" %}
             </a>
             {% endif %}
         </div>
@@ -68,7 +68,7 @@
     <div class="card">
         <div class="card-header">
             <h5 class="card-title mb-0">
-                <i class="fas fa-list"></i> {% trans "Company Contacts" %}
+                <i class="fas fa-list"></i> {% trans "Client Contacts" %}
                 <span class="badge bg-secondary ms-2">{{ company_users.paginator.count }}</span>
             </h5>
         </div>
@@ -79,7 +79,7 @@
                     <thead class="table-light">
                         <tr>
                             <th>{% trans "Name" %}</th>
-                            <th>{% trans "Company" %}</th>
+                            <th>{% trans "Client" %}</th>
                             <th>{% trans "Location" %}</th>
                             <th>{% trans "Role" %}</th>
                             <th>{% trans "RFQ Sender" %}</th>
@@ -151,7 +151,7 @@
 
     <!-- Pagination -->
     {% if is_paginated %}
-    <nav aria-label="{% trans 'Company contacts pagination' %}" class="mt-4">
+    <nav aria-label="{% trans 'Client contacts pagination' %}" class="mt-4">
         <ul class="pagination justify-content-center">
             {% if page_obj.has_previous %}
             <li class="page-item">

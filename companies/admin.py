@@ -104,7 +104,7 @@ class CompanyUserAdmin(admin.ModelAdmin):
     ordering = ('company__name', 'user__last_name', 'user__first_name')
     
     fieldsets = (
-        (_('User & Company'), {
+        (_('User & Client'), {
             'fields': ('user', 'company', 'role', 'status')
         }),
         (_('Work Assignment'), {

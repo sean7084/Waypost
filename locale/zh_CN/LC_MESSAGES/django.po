@@ -8701,3 +8701,75 @@ msgstr "标记该客户的处理方式，例如由泓问服务台服务。"
 msgid ""
 "Grouping parent (e.g. Kering for its sub-brand clients); empty = top level"
 msgstr "上级集团（如 Kering 对应其子品牌客户）；留空表示顶级客户"
+
+msgid "Client"
+msgstr "客户"
+
+msgid "Client Name"
+msgstr "客户名称"
+
+msgid "Client Code"
+msgstr "客户编码"
+
+msgid "Client Logo"
+msgstr "客户标志"
+
+msgid "Client Contact"
+msgstr "客户联系人"
+
+msgid "Client Contacts"
+msgstr "客户联系人"
+
+msgid "Client Management"
+msgstr "客户管理"
+
+msgid "Client Information"
+msgstr "客户信息"
+
+msgid "Client Settings"
+msgstr "客户设置"
+
+msgid "Client Start Date"
+msgstr "客户入职日期"
+
+msgid "Delete Client"
+msgstr "删除客户"
+
+msgid "Managed Client"
+msgstr "管理的客户"
+
+msgid "Client Admin"
+msgstr "客户管理员"
+
+msgid "User & Client"
+msgstr "用户与客户"
+
+msgid "Client website URL"
+msgstr "客户网站地址"
+
+msgid "Client contact email"
+msgstr "客户联系邮箱"
+
+msgid "Enter client name"
+msgstr "请输入客户名称"
+
+msgid "Enter client code (e.g., ISTORE)"
+msgstr "请输入客户编码（如 ISTORE）"
+
+msgid "Client addresses are managed under Locations."
+msgstr "客户地址在“地点”中维护。"
+
+msgid "Client name does not match. Deletion cancelled."
+msgstr "客户名称不匹配，已取消删除。"
+
+msgid "Client created successfully."
+msgstr "客户创建成功。"
+
+msgid "Client updated successfully."
+msgstr "客户信息已更新。"
+
+msgid "Client employee identification number"
+msgstr "客户员工工号"
+
+msgid "Client email address if different from user email"
+msgstr "客户邮箱（如与用户邮箱不同）"

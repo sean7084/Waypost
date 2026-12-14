@@ -31,14 +31,14 @@ class Company(models.Model):
     name = models.CharField(
         max_length=200,
         unique=True,
-        verbose_name=_('Company Name'),
+        verbose_name=_('Client Name'),
         help_text=_('Official name of the company')
     )
     
     code = models.CharField(
         max_length=20,
         unique=True,
-        verbose_name=_('Company Code'),
+        verbose_name=_('Client Code'),
         help_text=_('Unique identifier code for the company (used in asset numbering)')
     )
     
@@ -64,7 +64,7 @@ class Company(models.Model):
     email = models.EmailField(
         blank=True,
         verbose_name=_('Email'),
-        help_text=_('Company contact email')
+        help_text=_('Client contact email')
     )
 
     primary_contact_company_user = models.ForeignKey(
@@ -88,7 +88,7 @@ class Company(models.Model):
     website = models.URLField(
         blank=True,
         verbose_name=_('Website'),
-        help_text=_('Company website URL')
+        help_text=_('Client website URL')
     )
     
     # Address information
@@ -141,7 +141,7 @@ class Company(models.Model):
         upload_to='companies/logos/',
         blank=True,
         null=True,
-        verbose_name=_('Company Logo'),
+        verbose_name=_('Client Logo'),
         help_text=_('Upload company logo (optional)')
     )
 
@@ -186,8 +186,8 @@ class Company(models.Model):
     updated_at = models.DateTimeField(auto_now=True, verbose_name=_('Updated At'))
     
     class Meta:
-        verbose_name = _('Company')
-        verbose_name_plural = _('Companies')
+        verbose_name = _('Client')
+        verbose_name_plural = _('Clients')
         ordering = ['name']
     
     def __str__(self):
@@ -334,7 +334,7 @@ class Location(models.Model):
         'Company',
         on_delete=models.CASCADE,
         related_name='locations',
-        verbose_name=_('Company')
+        verbose_name=_('Client')
     )
     
     
@@ -637,7 +637,7 @@ class CompanyUser(models.Model):
     class CompanyRole(models.TextChoices):
         EMPLOYEE = 'employee', _('Employee')
         MANAGER = 'manager', _('Manager')
-        ADMIN = 'admin', _('Company Admin')
+        ADMIN = 'admin', _('Client Admin')
         VIEWER = 'viewer', _('Viewer')
     
     # User status within company
@@ -667,7 +667,7 @@ class CompanyUser(models.Model):
         Company,
         on_delete=models.CASCADE,
         related_name='company_users',
-        verbose_name=_('Company')
+        verbose_name=_('Client')
     )
     
     role = models.CharField(
@@ -701,7 +701,7 @@ class CompanyUser(models.Model):
         max_length=50,
         blank=True,
         verbose_name=_('Employee ID'),
-        help_text=_('Company employee identification number')
+        help_text=_('Client employee identification number')
     )
     
     department = models.CharField(
@@ -736,7 +736,7 @@ class CompanyUser(models.Model):
     
     start_date = models.DateField(
         auto_now_add=True,
-        verbose_name=_('Company Start Date'),
+        verbose_name=_('Client Start Date'),
         help_text=_('Date when user joined this company in the system')
     )
     
@@ -761,7 +761,7 @@ class CompanyUser(models.Model):
     work_email = models.EmailField(
         blank=True,
         verbose_name=_('Work Email'),
-        help_text=_('Company email address if different from user email')
+        help_text=_('Client email address if different from user email')
     )
 
     is_authorized_rfq_sender = models.BooleanField(
@@ -775,8 +775,8 @@ class CompanyUser(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     
     class Meta:
-        verbose_name = _('Company Contact')
-        verbose_name_plural = _('Company Contacts')
+        verbose_name = _('Client Contact')
+        verbose_name_plural = _('Client Contacts')
         unique_together = ['user', 'company']
         indexes = [
             models.Index(fields=['company', 'status']),
