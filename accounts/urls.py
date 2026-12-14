@@ -30,6 +30,12 @@ urlpatterns = [
     path('mailbox/<int:pk>/', views.MailboxMessageDetailView.as_view(), name='mailbox_detail'),
     path('mailbox/<int:pk>/reprocess-rfq/', views.MailboxRFQReprocessView.as_view(), name='mailbox_reprocess_rfq'),
     path('change-password/', views.ChangePasswordView.as_view(), name='change_password'),
+
+    # Self-service password reset (anonymous)
+    path('password-reset/', views.PasswordResetView.as_view(), name='password_reset'),
+    path('password-reset/done/', views.PasswordResetDoneView.as_view(), name='password_reset_done'),
+    path('password-reset/<uidb64>/<token>/', views.PasswordResetConfirmView.as_view(), name='password_reset_confirm'),
+    path('password-reset/complete/', views.PasswordResetCompleteView.as_view(), name='password_reset_complete'),
     
     # User Management (Admin only)
     path('users/', views.UserListView.as_view(), name='user_list'),

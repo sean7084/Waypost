@@ -148,7 +148,7 @@ class User(AbstractUser):
     )
     fe_notes = models.TextField(
         blank=True,
-        verbose_name=_('Field Engineer Notes'),
+        verbose_name=_('Field Engineer Evaluation'),
         help_text=_('Free-form notes tracking field-engineer quality.'),
     )
     department = models.CharField(
@@ -196,13 +196,13 @@ class User(AbstractUser):
     # Profile settings
     language_preference = models.CharField(
         max_length=10,
-        default='en-us',
+        default='zh-cn',
         choices=LANGUAGE_CHOICES,
         verbose_name=_('Language Preference')
     )
     timezone = models.CharField(
         max_length=50,
-        default='UTC',
+        default='Asia/Shanghai',
         verbose_name=_('Timezone')
     )
     
