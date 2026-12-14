@@ -22,7 +22,7 @@ def noop(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('accounts', '0024_llmcallrecord'),
+        ('accounts', '0026_role_split_waypost_hongwen_admin'),
         ('companies', '0016_company_parent_company'),
     ]
 
