@@ -1,5 +1,57 @@
 # Waypost - Changelog
 
+## Release Notes v0.5.2
+
+**Version:** 0.5.2
+**Release Date:** December 14, 2026
+**Focus:** Hongwen customers merged into the client directory (item 2)
+
+---
+
+### Highlights
+
+1. **One client directory.** `hongwen.Customer` is gone. A Hongwen customer is now an ordinary
+   `companies.Company` carrying the `hongwen-customer` tag (added in v0.5.1), so the customer
+   list, the helpdesk's identity model and the Waypost client admin are the same records.
+   Each brand/client keeps owning its own orders, assets and locations.
+
+2. **Customer administration moved.** The `hongwen/customers/` pages, form, views, URLs and
+   templates are retired; management happens under **Clients → Client/Company**, where the tag
+   is a checkbox and tagged clients show a **Hongwen customer** badge.
+
+3. **Helpdesk scoping unchanged.** Knowledge-base documents and triage playbooks still scope by
+   `customer_id`, and `NULL` still means "global / shared across customers". The column name was
+   deliberately preserved because the vector search and triage engine filter on `d.customer_id`
+   in raw SQL.
+
+4. **Chat identification is tag-driven.** The "which company are you from?" flow now proposes
+   only tagged clients instead of every legacy customer row, and the legacy `notes` text is
+   carried onto the client's description.
+
+5. **Import parity.** The helpdesk importer upserts clients (creating a code from the name when
+   a client does not exist yet), preserves legacy `created_at`, and keeps the legacy customer
+   table authoritative for the note text.
+
+### Migrations
+
+- `companies/0019_company_tags` (v0.5.1)
+- `hongwen/0003_customer_to_company` — adds `customer_company` on `HongwenProfile`,
+  `KBDocument`, `TriagePlaybook`; maps and tags each Customer; drops the old FK; renames the new
+  field back to `customer`; deletes the `Customer` model. Reversible.
+
+### Deployment notes
+
+- **The migration remaps data, so take a `pg_dump` first.** Customer→client resolution is by
+  exact name, then code, then a built-in alias (e.g. `Hengji Info` → `HENGJI`), then create.
+  A name that matches nothing produces a **new** client with the tag, so pre-existing duplicate
+  clients should be merged before deploying.
+- Names longer than the client name limit abort the migration rather than being truncated.
+- Rows with `customer_id = NULL` are untouched and remain global.
+- After deploying, existing Hongwen profiles keep working; no user-visible URL remains for the
+  old customer pages (they 404 by design).
+
+---
+
 ## Release Notes v0.5.1
 
 **Version:** 0.5.1
