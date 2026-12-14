@@ -151,7 +151,7 @@ Read the arrows as "depends on". Two things follow:
   `assets.Asset.source_quotation` all point back at a `Quotation`; `PurchaseOrder` is OneToOne
   with it. Changing the quotation model has the widest blast radius in the system.
 - **`companies` and `accounts` are the roots.** Almost every context FKs into `Company`
-  (and usually `Division` / `Location`) and into `User`. `inspections` deliberately reuses these
+  (and usually `Location`) and into `User`. `inspections` deliberately reuses these
   roots rather than inventing a parallel tenant model, but keeps its Kering-specific attributes
   on its own models so `assets.Asset` stays generic (ADR-0011).
 
@@ -206,7 +206,7 @@ flowchart LR
     R["PurchaseReceipt<br/>goods in"] --> A["Asset<br/>asset_number UK, barcode UK"]
     A --> AS["AssetAssignment<br/>custody to User/Location"]
     A --> M["AssetMaintenance<br/>upkeep"]
-    A --> AUD["AssetAudit<br/>stocktake (scoped by M2M divisions/locations/categories)"]
+    A --> AUD["AssetAudit<br/>stocktake (scoped by M2M clients/locations/categories)"]
     AUD --> REC["AssetAuditRecord<br/>unique (audit, asset)"]
     REC --> FU["requires_follow_up -> follow_up_assigned_to"]
 ```
@@ -256,7 +256,7 @@ could be validated against 126 real stores and then safely reversed (ADR-0006).
 | Concern | Mechanism |
 |---|---|
 | Authentication | Django sessions (web) · SimpleJWT access/refresh (mini program) · WeChat `jscode2session` openid binding via `accounts.WeChatIdentity` (`session_key` never persisted) |
-| Authorization | Capability methods on `User` (`can_manage_users`, `can_manage_orders`, `can_manage_companies`, `can_view/create/edit_audit`, `can_run_inspection`) consumed by `UserPassesTestMixin` in views and by DRF permission classes in the API. Scope limiting via `managed_company` / `managed_divisions` / `managed_locations` |
+| Authorization | Capability methods on `User` (`can_manage_users`, `can_manage_orders`, `can_manage_companies`, `can_view/create/edit_audit`, `can_run_inspection`) consumed by `UserPassesTestMixin` in views and by DRF permission classes in the API. Scope limiting via `managed_companies` / `managed_locations`; a managed client that is a group also grants its sub-clients |
 | MFA | `django-otp` TOTP + static backup tokens; `User.two_factor_enabled`, `force_2fa_setup`, `backup_tokens` |
 | Secrets at rest | Fernet (`DJANGO_FIELD_ENCRYPTION_KEY`) over mailbox/SMTP passwords — `accounts/crypto.py` |
 | Auditability | `AuditLog` (generic FK) + `ChangeLog` (field diffs) + `SystemEvent` (severity-graded ops log) + `LoginAttempt` / `UserSession` |

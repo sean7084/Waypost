@@ -57,7 +57,7 @@ def _derive_filename(inspections, batch=None):
     """Pick a sensible default filename for the export.
 
     Priority:
-    1. Single division + single ISO week -> ``<BRAND>_资产表_<YEAR> W<WEEK>.xlsx``
+    1. Single brand + single ISO week -> ``<BRAND>_资产表_<YEAR> W<WEEK>.xlsx``
        (matches the reference ``GUCCI_资产表_2026 W5.xlsx``).
     2. Batch provided -> ``<BatchName>.xlsx``.
     3. Fallback -> ``asset_list_<YYYYMMDD>.xlsx``.
@@ -66,12 +66,11 @@ def _derive_filename(inspections, batch=None):
     if not inspections:
         return f'asset_list_{date.today().strftime("%Y%m%d")}.xlsx'
 
-    divisions = {i.division_id for i in inspections if i.division_id}
-    division_names = {i.division.name for i in inspections if i.division}
+    brands = {i.brand_name for i in inspections if i.brand_name}
     weeks = {_iso_week_of(i.inspection_date) for i in inspections if i.inspection_date}
 
-    if len(divisions) == 1 and len(weeks) == 1 and division_names:
-        brand = next(iter(division_names))
+    if len(brands) == 1 and len(weeks) == 1:
+        brand = next(iter(brands))
         iso_year, iso_week = next(iter(weeks))
         return f'{_safe_filename(brand)}_资产表_{iso_year} W{iso_week}.xlsx'
 

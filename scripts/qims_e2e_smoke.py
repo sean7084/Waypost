@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.contrib.auth import get_user_model
 
 from assets.models import AssetBrand, AssetCategory, AssetModel
-from companies.models import Company, CompanyUser, Division, Location
+from companies.models import Company, CompanyUser, Location
 from deliveries.models import DeliveryOrder
 from invoices.models import EmailDispatch, InvoiceInfo, WeeklyOrderBatch
 from products.models import ProductPrice
@@ -52,10 +52,8 @@ def run():
         code=f"QIMS{suffix[:4].upper()}",
         status=Company.CompanyStatus.ACTIVE,
     )
-    division = Division.objects.create(company=company, name=f"Division {suffix}", code=f"DIV{suffix[:3].upper()}")
     location = Location.objects.create(
         company=company,
-        division=division,
         name=f"Warehouse {suffix}",
         code=f"LOC{suffix[:4].upper()}",
         status=Location.LocationStatus.ACTIVE,

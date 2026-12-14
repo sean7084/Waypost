@@ -11,7 +11,7 @@ import csv
 import io
 
 from .models import Asset, AssetCategory, AssetBrand, AssetAssignment, AssetModel
-from companies.models import Location, Division, Company
+from companies.models import Location, Company
 
 User = get_user_model()
 

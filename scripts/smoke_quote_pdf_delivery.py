@@ -9,7 +9,7 @@ from django.test import Client
 from django.urls import reverse
 
 from assets.models import AssetBrand, AssetModel
-from companies.models import Company, CompanyUser, Division, Location
+from companies.models import Company, CompanyUser, Location
 from products.models import ProductPrice
 from quotations.models import Quotation, QuotationItem
 
@@ -39,10 +39,8 @@ def run():
         code=f"SMK{suffix[:4].upper()}",
         status=Company.CompanyStatus.ACTIVE,
     )
-    division = Division.objects.create(company=company, name=f"Division {suffix}", code=f"DIV{suffix[:3].upper()}")
     location = Location.objects.create(
         company=company,
-        division=division,
         name=f"Warehouse {suffix}",
         code=f"LOC{suffix[:4].upper()}",
         status=Location.LocationStatus.ACTIVE,

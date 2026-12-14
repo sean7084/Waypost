@@ -33,13 +33,13 @@ WeChat mini program (offline-first)
 
 Prerequisite: the Kering master dataset is imported first
 (`python manage.py import_kering_master --schedule ... --assets ...`), which
-creates Company(Kering) → Division(brand) → Location(store, code=JDA), the
+creates Company(Kering) → Location(store, code=JDA), stamping the brand as free text on each inspection; the
 `Asset` records, and each `StoreInspection` with its expected `InspectionDevice`
 rows.
 
 ## 4. Data model (inspections app)
 
-- `StoreInspection`: company/division(brand)/location(store), `jda_code`,
+- `StoreInspection`: company/location(store), `brand_name`, `jda_code`,
   `inspection_date`, `engineer`, `status` (planned/in_progress/completed/submitted),
   cover-page fields (arriving/leaving time, wifi_coverage, error/issue/follow counts,
   `cover_extras` JSON), confirmation fields (`wifi_covers_store`, `it_support_rating`,

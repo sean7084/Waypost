@@ -71,7 +71,7 @@ Verified capability → surface mapping:
 |---|---|
 | `can_manage_users()` | `accounts/users/**` (list, detail, edit, create, reset-password, toggle-status) |
 | `can_manage_orders()` | App-level base mixin in `quotations`, `deliveries`, `invoices`, `products`, `purchases` (and one `accounts` view) — i.e. the whole order-to-cash surface |
-| `can_manage_companies()` | All `companies/**` CRUD (companies, divisions, locations, company contacts) incl. CSV import + rollback |
+| `can_manage_companies()` | All `companies/**` CRUD (companies, locations, company contacts) incl. CSV import + rollback |
 | `can_view_audit()` | `audit/**` list/detail/history, and `assets/logs/**` (asset change-log views) |
 | `can_create_audit()` | `audit/new/` |
 | `can_edit_audit(obj)` | `audit/assetaudit/<pk>/edit/` — **object-level** (scoped to the audit's own auditors) |

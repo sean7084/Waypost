@@ -17,7 +17,7 @@ from django.test import SimpleTestCase, TestCase
 from openpyxl import load_workbook
 
 from assets.models import Asset
-from companies.models import Company, Division, Location
+from companies.models import Company, Location
 from inspections.constants import (
     COVER_PAGE_DEVICE_LABELS,
     COVER_PAGE_SUMMARY_LABELS,
@@ -36,14 +36,13 @@ User = get_user_model()
 class InspectionFixtureMixin:
     def make_inspection(self):
         company = Company.objects.create(name='Kering', code='KER')
-        division = Division.objects.create(company=company, name='Gucci', code='GUCCI')
         location = Location.objects.create(
-            company=company, division=division, name='SZOL', code='22149',
+            company=company, name='SZOL', code='22149',
             location_type=Location.LocationType.STORE,
         )
         engineer = User.objects.create_user(username='sean', password='pw')
         inspection = StoreInspection.objects.create(
-            company=company, division=division, location=location, jda_code='22149',
+            company=company, location=location, jda_code='22149',
             brand_name='Gucci', store_name='SZOL', inspection_date=date(2026, 9, 2),
             engineer=engineer,
         )

@@ -42,7 +42,7 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label small text-muted">{% trans "Brand" %}</label>
-                            {{ filter_form.division }}
+                            {{ filter_form.brand }}
                         </div>
                         <div class="mb-3">
                             <label class="form-label small text-muted">{% trans "Status" %}</label>
@@ -105,7 +105,7 @@
                                         </a>
                                     </td>
                                     <td><code>{{ inspection.jda_code|default:"-" }}</code></td>
-                                    <td>{{ inspection.brand_name|default:inspection.division.name|default:"-" }}</td>
+                                    <td>{{ inspection.brand_name|default:"-" }}</td>
                                     <td>
                                         {% if inspection.batch %}
                                         <a href="{% url 'inspections:batch_detail' inspection.batch.id %}" class="text-decoration-none small">

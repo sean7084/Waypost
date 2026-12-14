@@ -18,7 +18,7 @@ import os
 from django.db import transaction
 
 from assets.models import Asset, AssetBrand, AssetCategory, AssetModel
-from companies.models import Company, Division, Location
+from companies.models import Company, Location
 from inspections.constants import (
     ASSET_PLACEHOLDER_PREFIX,
     PHOTO_NOT_REQUIRED_TAG,
@@ -267,7 +267,7 @@ def _ensure_asset(company, inspection, category_raw, brand_model, sn, asset_id,
     clean_asset_id = '' if is_placeholder_identifier(asset_id) else asset_id
     asset_defaults = {
         'category': category, 'brand': brand, 'model': model,
-        'division': inspection.division, 'location': inspection.location,
+        'location': inspection.location,
         'warranty_start_date': warranty_start, 'status': Asset.AssetStatus.AVAILABLE,
     }
     asset_id_to_use = clean_asset_id
@@ -450,20 +450,11 @@ def import_kering_master(schedule_file, assets_file=None, *,
             if inspection_date is None and row_index in arranged_by_index:
                 inspection_date, slot = arranged_by_index[row_index]
 
-            division = None
-            if brand:
-                division, div_created = Division.objects.get_or_create(
-                    company=company, name=brand, defaults={'code': brand[:20]},
-                )
-                if div_created:
-                    stats['divisions'] += 1
-                _record(division, div_created)
 
             location, loc_created = Location.objects.get_or_create(
                 company=company, code=jda,
                 defaults={
                     'name': store or jda,
-                    'division': division,
                     'location_type': Location.LocationType.STORE,
                     'address_line1': address,
                     'city': city,
@@ -496,7 +487,7 @@ def import_kering_master(schedule_file, assets_file=None, *,
                 continue
 
             defaults = {
-                'company': company, 'division': division, 'jda_code': jda,
+                'company': company, 'jda_code': jda,
                 'brand_name': brand, 'store_name': store, 'store_label': store_label,
                 'engineer': engineer, 'status': StoreInspection.Status.PLANNED,
             }

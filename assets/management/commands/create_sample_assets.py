@@ -8,7 +8,7 @@ import random
 from datetime import datetime, timedelta
 
 from assets.models import Asset, AssetCategory, AssetBrand, AssetModel, AssetAssignment
-from companies.models import Company, Division, Location
+from companies.models import Company, Location
 from accounts.models import User
 
 
@@ -50,7 +50,6 @@ class Command(BaseCommand):
 
         # Get existing companies and users
         companies = list(Company.objects.all())
-        divisions = list(Division.objects.all())
         locations = list(Location.objects.all())
         users = list(User.objects.all())
 
@@ -107,13 +106,12 @@ class Command(BaseCommand):
             category = random.choice(categories)
             brand = random.choice(brands)
 
-            # Random company/division/location - company is required
+            # Random company/location - company is required
             if not companies:
                 self.stdout.write(self.style.ERROR('No companies found. Please create companies first.'))
                 return
             
             company = random.choice(companies)
-            division = random.choice(divisions) if divisions else None
             location = random.choice(locations) if locations else None
 
             # Random purchase details
@@ -135,7 +133,6 @@ class Command(BaseCommand):
                     brand=brand,
                     status=status,
                     company=company,
-                    division=division,
                     location=location,
                     purchase_date=purchase_date,
                     purchase_price=purchase_price,

@@ -1,67 +1,59 @@
-"""Grant a user Kering data access (existing scoping; no schema change).
+"""Grant a user Kering data access through client scope.
 
-Brands are ``companies.Division`` rows under Company "Kering". Authorization is
-scoped by ``User.managed_company`` (company-wide) and ``User.managed_divisions``
-(per-brand) -- but only once the user holds the ``it_administrator`` role, so this
-command adds that role (unioning, never replacing existing roles) before setting
-scope. Idempotent; ``--dry-run`` prints the intended change.
-
-Note (accepted caveat): brand-scoped users get asset-register isolation, but the
-inspections module shows any it_administrator all Kering inspections/batches.
+Brands are now clients in their own right (the 2026 re-home moved each brand onto its
+own Company and parented them under the Kering group), so access is expressed with
+``User.managed_companies``. Naming the group is enough: group scoping expands a managed
+client to all of its descendants, so granting the Kering group reaches every sub-brand
+without listing them. Adds the ``it_administrator`` role by union (never replacing
+existing roles). Idempotent; ``--dry-run`` prints the intended change.
 """
 from django.core.management.base import BaseCommand, CommandError
 
 from accounts.models import AdminRole
-from companies.models import Company, Division
+from companies.models import Company
 
 
 class Command(BaseCommand):
-    help = 'Grant a Kering user the it_administrator role and company/division scope.'
+    help = 'Grant a user the it_administrator role and the named client scope.'
 
     def add_arguments(self, parser):
         parser.add_argument('--username', required=True)
-        parser.add_argument('--scope', choices=['company', 'divisions'], required=True)
-        parser.add_argument('--divisions', default='', help='Comma-separated Division names.')
-        parser.add_argument('--company-name', default='Kering')
+        parser.add_argument('--company-name', required=True,
+                            help='Client (or group) to grant; a group grants its sub-clients too.')
+        parser.add_argument('--replace', action='store_true',
+                            help='Replace existing client scope instead of adding to it.')
         parser.add_argument('--dry-run', action='store_true')
 
     def handle(self, *args, **opts):
         from django.contrib.auth import get_user_model
         User = get_user_model()
+
         user = User.objects.filter(username=opts['username']).first()
         if user is None:
             raise CommandError(f'User not found: {opts["username"]}')
         company = Company.objects.filter(name=opts['company_name']).first()
         if company is None:
             raise CommandError(f'Company not found: {opts["company_name"]}')
-
         admin_role = AdminRole.objects.filter(code='it_administrator').first()
         if admin_role is None:
             raise CommandError("AdminRole 'it_administrator' missing; run the roles seed.")
 
-        divisions = []
-        if opts['scope'] == 'divisions':
-            names = [n.strip() for n in opts['divisions'].split(',') if n.strip()]
-            divisions = list(Division.objects.filter(company=company, name__in=names))
-            missing = set(names) - {d.name for d in divisions}
-            if missing:
-                raise CommandError(f'Unknown divisions for {company.name}: {", ".join(sorted(missing))}')
+        descendants = company.get_descendant_ids()
+        current = set(user.managed_companies.values_list('id', flat=True))
+        wanted = set(descendants) if opts['replace'] else current | set(descendants)
+        label = (f'replacing scope with {company.name}' if opts['replace']
+                 else f'adding {company.name}')
 
-        prefix = '[DRY RUN] ' if opts['dry_run'] else ''
         if opts['dry_run']:
-            target = 'company-wide' if opts['scope'] == 'company' else f'divisions={[d.name for d in divisions]}'
-            self.stdout.write(f'{prefix}would add role it_administrator and set {target} for {user.username}')
+            self.stdout.write(
+                f'[DRY RUN] would ensure role it_administrator and {label} '
+                f'({len(wanted)} clients incl. descendants) for {user.username}')
             return
 
         user.roles.add(admin_role)  # union; existing roles preserved
-        if opts['scope'] == 'company':
-            user.managed_company = company
-            user.managed_divisions.clear()
-            user.save(update_fields=['managed_company', 'updated_at'])
-            outcome = f'managed_company={company.name}'
-        else:
-            user.managed_company = None
-            user.save(update_fields=['managed_company', 'updated_at'])
-            user.managed_divisions.set(divisions)
-            outcome = f'managed_divisions={[d.name for d in divisions]}'
-        self.stdout.write(self.style.SUCCESS(f'Granted access to {user.username}: it_administrator + {outcome}'))
+        if opts['replace']:
+            user.managed_companies.clear()
+        user.managed_companies.add(*Company.objects.filter(id__in=descendants))
+        self.stdout.write(self.style.SUCCESS(
+            f'Granted {user.username}: it_administrator + {company.name} '
+            f'({len(descendants)} clients reachable incl. sub-clients)'))

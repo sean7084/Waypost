@@ -21,7 +21,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from companies.models import Company, Division
+from companies.models import Company
 from inspections.models import InspectionBatch, StoreInspection
 from inspections.services.healthcheck_source import run_staging
 from inspections.services.kering_import import import_kering_master
@@ -108,7 +108,6 @@ class Command(BaseCommand):
 
     def _import_brand(self, company_name, company_code, brand, rows, engineer, stage, opts):
         dry = opts['dry_run']
-        division = None
         batch = None
         run = None
         if not dry:
@@ -116,13 +115,11 @@ class Command(BaseCommand):
             company, _ = Company.objects.get_or_create(
                 name=company_name,
                 defaults={'code': company_code, 'status': Company.CompanyStatus.ACTIVE})
-            division, _ = Division.objects.get_or_create(
-                company=company, name=brand, defaults={'code': brand[:20]})
             today = timezone.localdate()
             run = start_import_run(None, 'inspections', 'kering_healthcheck', total_rows=len(rows))
             batch, _ = InspectionBatch.objects.get_or_create(
                 company=company, name=f'Kering 2026 Health Check — {brand}',
-                defaults={'division': division, 'source': InspectionBatch.Source.UPLOAD,
+                defaults={'brand': brand, 'source': InspectionBatch.Source.UPLOAD,
                           'start_date': today, 'end_date': today, 'import_run': run})
         agg = {'locations': 0, 'inspections': 0, 'assets': 0, 'devices': 0, 'skipped': 0}
         for jda, entry in rows:

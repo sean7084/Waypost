@@ -50,7 +50,7 @@ class Command(BaseCommand):
         dry_run = options['dry_run']
 
         orphaned = StoreInspection.objects.filter(batch__isnull=True).select_related(
-            'company', 'division'
+            'company'
         ).order_by('inspection_date')
         if options['company']:
             company = Company.objects.filter(code__iexact=options['company'].strip()).first()
@@ -97,8 +97,8 @@ class Command(BaseCommand):
 
                 # Only pin a brand when the group is unambiguous; a mixed
                 # Gucci + YSL cycle is better left without one than mislabelled.
-                division_ids = {row.division_id for row in inspections if row.division_id}
-                division_id = division_ids.pop() if len(division_ids) == 1 else None
+                brands = {row.brand_name for row in inspections if row.brand_name}
+                brand = brands.pop() if len(brands) == 1 else ''
 
                 batch, created = InspectionBatch.objects.get_or_create(
                     company=company,
@@ -107,7 +107,7 @@ class Command(BaseCommand):
                         'start_date': start,
                         'end_date': end,
                         'source': InspectionBatch.Source.MANUAL,
-                        'division_id': division_id,
+                        'brand': brand,
                         'description': (
                             f'Adopted {len(inspections)} previously unbatched inspection(s) '
                             f'with group_unbatched_inspections.'

@@ -107,7 +107,7 @@
                                 <div class="small text-muted">{{ batch.description|truncatechars:80 }}</div>
                                 {% endif %}
                             </td>
-                            <td>{{ batch.division.name|default:"-" }}</td>
+                            <td>{{ batch.brand|default:"-" }}</td>
                             <td class="small">
                                 {{ batch.start_date|date:"DATE_FORMAT" }} - {{ batch.end_date|date:"DATE_FORMAT" }}
                             </td>

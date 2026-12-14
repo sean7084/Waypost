@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import AdminRole
-from companies.models import Company, Division, Location
+from companies.models import Company, Location
 from inspections.models import InspectionBatch, StoreInspection
 
 User = get_user_model()
@@ -21,9 +21,8 @@ class DashboardViewModeTests(TestCase):
         AdminRole.objects.get_or_create(
             code='superadmin', defaults={'name': 'Superadmin', 'is_active': True})
         self.company = Company.objects.create(name='Kering', code='KER')
-        self.division = Division.objects.create(company=self.company, name='YSL', code='YSL')
         self.location = Location.objects.create(
-            company=self.company, division=self.division, name='Store', code='38076',
+            company=self.company, name='Store', code='38076',
             location_type=Location.LocationType.STORE)
         self.user = User.objects.create_user(username='admin', password='pw')
         self.user.set_admin_roles([User.AdminRole.SUPERADMIN])
@@ -32,7 +31,7 @@ class DashboardViewModeTests(TestCase):
 
     def make_inspection(self, day, slot, jda='38076', **kwargs):
         return StoreInspection.objects.create(
-            company=self.company, division=self.division, location=self.location,
+            company=self.company, location=self.location,
             jda_code=jda, brand_name='YSL', store_name='Store',
             store_label=f'{jda} YSL Store', inspection_date=day, slot=slot, **kwargs)
 
@@ -116,8 +115,7 @@ class DashboardViewModeTests(TestCase):
 
     def test_batch_selection_shows_the_whole_batch_range(self):
         batch = InspectionBatch.objects.create(
-            name='Q4 cycle', company=self.company, division=self.division,
-            start_date=date(2026, 10, 1), end_date=date(2026, 12, 31))
+            name='Q4 cycle', company=self.company, brand='Gucci', start_date=date(2026, 10, 1), end_date=date(2026, 12, 31))
         self.inspection.batch = batch
         self.inspection.save(update_fields=['batch', 'updated_at'])
         response = self.get(batch=batch.id)

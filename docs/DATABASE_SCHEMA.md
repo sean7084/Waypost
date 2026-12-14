@@ -50,7 +50,7 @@ every field, relation, primary-key type and constraint below reflects the code, 
 |---|---|---|---|
 | Identity & access | `accounts` | User, AdminRole, UserSession, LoginAttempt, WeChatIdentity, UserMailboxSettings, SystemSMTPSettings, ReceivedEmailMessage | Authentication, RBAC, 2FA, per-user mailboxes, inbound email + RFQ triage |
 | 2FA (vendor) | `otp_totp`, `otp_static` | TOTPDevice, StaticDevice, StaticToken | `django-otp` device/token storage |
-| Organization | `companies` | Company, Division, Location, CompanyUser, ImportRun, ImportRunChange | Tenant hierarchy, site structure, customer contacts, import rollback ledger |
+| Organization | `companies` | Company, Location, CompanyUser, ImportRun, ImportRunChange | Tenant hierarchy (clients + optional parent group), site structure, customer contacts, import rollback ledger |
 | Catalog | `assets` (taxonomy), `products` (pricing) | AssetCategory, AssetBrand, AssetModel, ProductPrice, ServiceItem, ProductPriceApprovalRequest | What can be quoted/owned, and at what price |
 | Asset lifecycle | `assets` | Asset, AssetAssignment, AssetMaintenance | Physical devices, custody, upkeep |
 | Sales | `quotations` | Quotation, QuotationItem, QuotationAttachment | Offer lifecycle from RFQ to confirmation |
@@ -77,7 +77,6 @@ erDiagram
     User ||--o| UserMailboxSettings : "owns"
     User ||--o{ WeChatIdentity : "binds"
     User }o--o{ AdminRole : "roles (M2M)"
-    User }o--o{ Division : "managed_divisions (M2M)"
     User }o--o{ Location : "managed_locations (M2M)"
     User |o--o| User : "manager (self FK)"
     User }o--o| Company : "company / managed_company"
@@ -134,12 +133,9 @@ prevents one WeChat openid binding to two staff users.
 
 ```mermaid
 erDiagram
-    Company ||--o{ Division : "has"
     Company ||--o{ Location : "has"
     Company ||--o{ CompanyUser : "has"
-    Division |o--o{ Division : "parent_division"
     Location |o--o{ Location : "parent_location"
-    Division ||--o{ Location : "optionally groups"
     CompanyUser }o--o| User : "linked staff account"
     CompanyUser |o--o{ CompanyUser : "manager"
     Company |o--o| CompanyUser : "primary_contact_company_user"
@@ -258,7 +254,6 @@ erDiagram
     AssetBrand ||--o{ Asset : "makes"
     AssetModel |o--o{ Asset : "model"
     Company ||--o{ Asset : "owns"
-    Division |o--o{ Asset : "within"
     Location |o--o{ Asset : "sited at"
     User |o--o{ Asset : "assigned_to"
     Quotation |o--o{ Asset : "source_quotation"
@@ -394,7 +389,6 @@ erDiagram
 erDiagram
     Company ||--o{ AssetAudit : "scoped to"
     User ||--o{ AssetAudit : "primary_auditor"
-    AssetAudit }o--o{ Division : "divisions (M2M)"
     AssetAudit }o--o{ Location : "locations (M2M)"
     AssetAudit }o--o{ AssetCategory : "categories (M2M)"
     AssetAudit }o--o{ User : "auditors (M2M)"
@@ -489,7 +483,6 @@ erDiagram
 ```mermaid
 erDiagram
     Company ||--o{ StoreInspection : "client"
-    Division |o--o{ StoreInspection : "brand"
     Location |o--o{ StoreInspection : "store"
     User |o--o{ StoreInspection : "engineer"
     StoreInspection ||--o{ InspectionDevice : "expected + collected"
@@ -578,7 +571,7 @@ an onsite-new device has no register entry yet.
 ## 5. Cross-context dependency notes
 
 - `companies` is the root tenant context — `assets`, `quotations`, `audit`, `reports` and
-  `inspections` all FK into `Company` (and usually `Division`/`Location`).
+  `inspections` all FK into `Company` (and usually `Location`).
 - `assets` taxonomy (`AssetCategory`/`AssetBrand`/`AssetModel`) is shared by `products`
   (pricing) and `purchases` (PO lines) — a change there ripples across quoting and buying.
 - `accounts.ReceivedEmailMessage` is the entry point of the RFQ pipeline and is FK'd by both

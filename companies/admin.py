@@ -1,6 +1,6 @@
 """
 Admin configuration for Companies app.
-Configures Django admin interface for Company and Division models.
+Configures Django admin interface for Company models.
 """
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
@@ -47,7 +47,7 @@ class CompanyUserInline(admin.TabularInline):
     fields = ('user', 'role', 'location', 'employee_id', 'status')
     
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related('user', 'division', 'location')
+        return super().get_queryset(request).select_related('user', 'location')
 
 
 # Add inlines to CompanyAdmin

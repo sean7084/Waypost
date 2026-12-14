@@ -7,7 +7,7 @@
 // Flip ENV to 'prod' when building a release candidate. It stays 'dev' in the
 // repository so a fresh clone talks to the local Django dev server rather than
 // to production by accident.
-const ENV = 'dev'; // 'dev' | 'prod'
+const ENV = 'prod'; // 'dev' | 'prod'
 
 const CONFIGS = {
   dev: {

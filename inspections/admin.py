@@ -16,16 +16,16 @@ from .models import (
 @admin.register(InspectionBatch)
 class InspectionBatchAdmin(admin.ModelAdmin):
     list_display = (
-        'name', 'company', 'division', 'start_date', 'end_date',
+        'name', 'company', 'start_date', 'end_date',
         'engineer', 'source', 'inspection_count', 'created_at',
     )
-    list_filter = ('source', 'company', 'division', 'start_date')
-    search_fields = ('name', 'description', 'division__name')
+    list_filter = ('source', 'company', 'start_date')
+    search_fields = ('name', 'description', 'brand')
     date_hierarchy = 'start_date'
     readonly_fields = ('created_at', 'updated_at', 'import_run')
     fieldsets = (
         (None, {
-            'fields': ('name', 'company', 'division', 'engineer', 'source', 'description'),
+            'fields': ('name', 'company', 'engineer', 'source', 'description'),
         }),
         (_('Schedule'), {
             'fields': ('start_date', 'end_date'),
@@ -76,7 +76,7 @@ class StoreInspectionAdmin(admin.ModelAdmin):
         'store_label', 'jda_code', 'inspection_date', 'engineer', 'status',
         'batch', 'get_completion_percentage',
     )
-    list_filter = ('status', 'inspection_date', 'company', 'division', 'batch')
+    list_filter = ('status', 'inspection_date', 'company', 'batch')
     search_fields = ('store_label', 'jda_code', 'store_name', 'brand_name', 'batch__name')
     date_hierarchy = 'inspection_date'
     readonly_fields = ('created_at', 'updated_at', 'report_generated_at', 'signed_at')
@@ -85,7 +85,7 @@ class StoreInspectionAdmin(admin.ModelAdmin):
     fieldsets = (
         (None, {
             'fields': (
-                'batch', 'company', 'division', 'location',
+                'batch', 'company', 'location',
                 'jda_code', 'brand_name', 'store_name', 'store_label',
                 'inspection_date', 'engineer', 'status',
             ),

@@ -6,7 +6,7 @@ from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from .views import (
-    UserViewSet, CompanyViewSet, DivisionViewSet, LocationViewSet,
+    UserViewSet, CompanyViewSet, LocationViewSet,
     AssetCategoryViewSet, AssetBrandViewSet, AssetModelViewSet,
     AssetViewSet, AssetAssignmentViewSet, AssetMaintenanceViewSet
 )
@@ -29,7 +29,6 @@ from .inspection_views import StoreInspectionViewSet
 router = DefaultRouter()
 router.register(r'users', UserViewSet, basename='user')
 router.register(r'companies', CompanyViewSet, basename='company')
-router.register(r'divisions', DivisionViewSet, basename='division')
 router.register(r'locations', LocationViewSet, basename='location')
 router.register(r'categories', AssetCategoryViewSet, basename='category')
 router.register(r'brands', AssetBrandViewSet, basename='brand')

@@ -87,12 +87,12 @@ Roles are **additive** â€” a user may hold several (many-to-many `User.roles` â†
 | Code | Label | Typical scope |
 |------|-------|---------------|
 | `superadmin` | Superadmin | All data and user management |
-| `it_administrator` | IT Administrator | Asset/company data scoped to `managed_company` / `managed_divisions` |
+| `it_administrator` | Waypost Administrator | Asset/company data scoped to `managed_companies` (a group client also grants its sub-clients) |
 | `viewer` | Viewer | Read-only, scoped to `managed_locations` |
 | `order_management_specialist` | Order Management Specialist | Day-to-day quotation/delivery/invoice workflows |
 | `order_management_manager` | Order Management Manager | Approve & apply pricing changes |
 
-**Scoping fields:** `managed_company`, `managed_divisions`, `managed_locations`.
+**Scoping fields:** `managed_companies` (M2M, plus the legacy `managed_company` FK, unioned), `managed_locations`.
 
 **Enforcement:**
 - Permission helpers on `User`: `is_superadmin()`, `is_it_administrator()`, `is_viewer_admin()`, `is_order_management_specialist()`, `is_order_management_manager()`, `can_manage_orders()`, `can_manage_assets()`, `can_view_assets()`, `can_edit_assets()`, `can_manage_companies()`.

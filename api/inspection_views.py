@@ -124,7 +124,7 @@ class StoreInspectionViewSet(viewsets.ModelViewSet):
         if not user.is_authenticated:
             return StoreInspection.objects.none()
         return user.get_assigned_inspections().select_related(
-            'company', 'division', 'location', 'engineer'
+            'company', 'location', 'engineer'
         ).annotate(
             device_total=Count('devices', distinct=True),
             device_collected=Count('devices', filter=Q(devices__collected_at__isnull=False), distinct=True),

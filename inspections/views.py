@@ -174,7 +174,7 @@ class InspectionDashboardView(InspectionAccessMixin, TemplateView):
             card = {
                 'id': str(inspection.id),
                 'label': inspection.store_label or str(inspection),
-                'brand': inspection.brand_name or (inspection.division.name if inspection.division else ''),
+                'brand': inspection.brand_name or (inspection.batch.brand if inspection.batch_id else ''),
                 'engineer': inspection.engineer.get_full_name() if inspection.engineer else '',
                 'status': inspection.status,
                 'status_display': inspection.get_status_display(),
@@ -274,7 +274,7 @@ class InspectionBatchListView(InspectionAccessMixin, ListView):
     def get_queryset(self):
         user = self.request.user
         qs = scoped_batches(user).select_related(
-            'company', 'division', 'engineer'
+            'company', 'engineer'
         ).annotate(
             inspection_count=Count('inspections')
         )
@@ -283,7 +283,7 @@ class InspectionBatchListView(InspectionAccessMixin, ListView):
             qs = qs.filter(
                 Q(name__icontains=search)
                 | Q(description__icontains=search)
-                | Q(division__name__icontains=search)
+                | Q(brand__icontains=search)
             )
         source = self.request.GET.get('source', '').strip()
         if source:
@@ -350,7 +350,7 @@ class InspectionBatchCreateByBrandView(InspectionManageMixin, CreateView):
     def _spread_stores(self, batch, user):
         """Round-robin the division's active store locations across the date range."""
         locations = Location.objects.filter(
-            division=batch.division,
+            company=batch.company,
             location_type=Location.LocationType.STORE,
             status=Location.LocationStatus.ACTIVE,
         ).order_by('code', 'name')
@@ -364,7 +364,7 @@ class InspectionBatchCreateByBrandView(InspectionManageMixin, CreateView):
         for index, location in enumerate(locations):
             inspection_date = dates[index % len(dates)]
             store_label = ' '.join(
-                part for part in [location.code, batch.division.name, location.name] if part
+                part for part in [location.code, batch.brand or batch.company.code, location.name] if part
             ).strip()
             _inspection, was_created = StoreInspection.objects.get_or_create(
                 location=location,
@@ -372,10 +372,9 @@ class InspectionBatchCreateByBrandView(InspectionManageMixin, CreateView):
                 defaults={
                     'batch': batch,
                     'company': batch.company,
-                    'division': batch.division,
                     'engineer': batch.engineer,
                     'jda_code': location.code or '',
-                    'brand_name': batch.division.name if batch.division else '',
+                    'brand_name': batch.brand or batch.company.code or batch.company.name,
                     'store_name': location.name,
                     'store_label': store_label,
                     'status': StoreInspection.Status.PLANNED,
@@ -443,7 +442,7 @@ class InspectionBatchImportView(InspectionManageMixin, View):
         batch = InspectionBatch.objects.create(
             name=name,
             company=company,
-            division=None,
+            brand='',
             engineer=engineer,
             start_date=arrange_start or today,
             end_date=arrange_end or (today + timedelta(days=30)),
@@ -484,18 +483,17 @@ class InspectionBatchImportView(InspectionManageMixin, View):
         if imported_inspections.exists():
             min_date = imported_inspections.order_by('inspection_date').first().inspection_date
             max_date = imported_inspections.order_by('-inspection_date').first().inspection_date
-            # Infer the division from the first inspection with one (schedule may
-            # mix brands; pick the most common).
-            division = (
-                imported_inspections.exclude(division__isnull=True)
-                .values('division').annotate(n=Count('id')).order_by('-n').first()
+            # Stamp the batch with the most common brand among the imported
+            # inspections (a schedule may mix brands).
+            brand_row = (
+                imported_inspections.exclude(brand_name='')
+                .values('brand_name').annotate(n=Count('id')).order_by('-n').first()
             )
             batch.start_date = min_date or batch.start_date
             batch.end_date = max_date or batch.end_date
-            if division:
-                from companies.models import Division
-                batch.division = Division.objects.filter(id=division['division']).first()
-            batch.save(update_fields=['start_date', 'end_date', 'division', 'updated_at'])
+            if brand_row:
+                batch.brand = brand_row['brand_name']
+            batch.save(update_fields=['start_date', 'end_date', 'brand', 'updated_at'])
 
         messages.success(
             self.request,
@@ -517,7 +515,7 @@ class InspectionBatchDetailView(InspectionAccessMixin, DetailView):
 
     def get_queryset(self):
         return scoped_batches(self.request.user).select_related(
-            'company', 'division', 'engineer', 'import_run', 'created_by'
+            'company', 'engineer', 'import_run', 'created_by'
         )
 
     def get_context_data(self, **kwargs):
@@ -525,7 +523,7 @@ class InspectionBatchDetailView(InspectionAccessMixin, DetailView):
         batch = self.object
         inspections = (
             StoreInspection.objects.filter(batch=batch)
-            .select_related('location', 'division', 'engineer')
+            .select_related('location', 'engineer')
             .annotate(device_total=Count('devices'))
             .order_by('inspection_date', 'jda_code')
         )
@@ -609,8 +607,8 @@ class StoreInspectionListView(InspectionAccessMixin, ListView):
             data = form.cleaned_data
             if data.get('batch'):
                 qs = qs.filter(batch=data['batch'])
-            if data.get('division'):
-                qs = qs.filter(division=data['division'])
+            if data.get('brand'):
+                qs = qs.filter(brand_name__iexact=data['brand'])
             if data.get('status'):
                 qs = qs.filter(status=data['status'])
             if data.get('engineer'):

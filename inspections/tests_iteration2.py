@@ -15,7 +15,7 @@ from PIL import Image
 from rest_framework.test import APIClient
 
 from accounts.models import AdminRole
-from companies.models import Company, Division, Location
+from companies.models import Company, Location
 from inspections.forms import WifiWeakPointFormSet
 from inspections.models import (
     InspectionBatch, InspectionDevice, InspectionWifiWeakPoint, StoreInspection,
@@ -42,9 +42,8 @@ class Iteration2FixtureMixin:
         # Django client stays on self.client for the server-rendered web views.
         self.api = APIClient()
         self.company = Company.objects.create(name='Kering', code='KER')
-        self.division = Division.objects.create(company=self.company, name='Gucci', code='GUCCI')
         self.location = Location.objects.create(
-            company=self.company, division=self.division, name='SZOL', code='22149',
+            company=self.company, name='SZOL', code='22149',
             location_type=Location.LocationType.STORE,
         )
         self.superadmin = User.objects.create_user(username='admin', password='pw')
@@ -52,7 +51,7 @@ class Iteration2FixtureMixin:
         self.engineer = User.objects.create_user(username='fe', password='pw')
         self.engineer.set_admin_roles([User.AdminRole.INSPECTION_ENGINEER])
         self.inspection = StoreInspection.objects.create(
-            company=self.company, division=self.division, location=self.location,
+            company=self.company, location=self.location,
             jda_code='22149', brand_name='Gucci', store_name='SZOL',
             store_label='22149 Gucci SZOL', inspection_date=date(2026, 10, 5),
             slot=StoreInspection.Slot.AM, engineer=self.engineer,
@@ -344,7 +343,7 @@ class BundleExportTests(Iteration2FixtureMixin, TestCase):
         self.client.force_login(self.superadmin)
         response = self.client.post(
             reverse('inspections:asset_list_export'),
-            {'batch': '', 'division': self.division.id, 'include_asset_list': 'on',
+            {'batch': '', 'brand': 'Gucci', 'include_asset_list': 'on',
              'include_photos': 'on'},
         )
         self.assertEqual(response.status_code, 200)
@@ -360,7 +359,7 @@ class BundleExportTests(Iteration2FixtureMixin, TestCase):
         from inspections.services.bundle_export import build_bundle
 
         pm = StoreInspection.objects.create(
-            company=self.company, division=self.division, location=self.location,
+            company=self.company, location=self.location,
             jda_code='22149', brand_name='Gucci', store_name='SZOL',
             store_label='22149 Gucci SZOL', inspection_date=date(2026, 10, 5),
             slot=StoreInspection.Slot.PM,

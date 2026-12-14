@@ -161,7 +161,7 @@ python manage.py import_kering_master \
     --assets   /path/to/asset_list_CN_2026.xlsx
 ```
 
-The command maps Kering → `Company(Kering)` / `Division(brand)` /
+The command maps Kering → `Company(Kering)` / brand free text /
 `Location(store, code=JDA)` / `Asset`, applies the EUS device-category
 normalization, cleans placeholder SN/Asset-ID values, dedupes by SN within a
 store, prints a per-store summary, and records every created object in an
