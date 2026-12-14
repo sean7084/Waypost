@@ -200,6 +200,12 @@ class UserRegistrationForm(UserCreationForm):
         label=_('Language Preference'),
         initial='zh-cn'
     )
+    timezone = forms.ChoiceField(
+        choices=[(tz, tz.replace('_', ' ')) for tz in COMMON_TIMEZONES],
+        initial='Asia/Shanghai',
+        widget=forms.Select(attrs={'class': 'form-control'}),
+        label=_('Timezone')
+    )
     
     # Password generation options
     use_random_password = forms.BooleanField(
@@ -229,7 +235,7 @@ class UserRegistrationForm(UserCreationForm):
         fields = (
             'username', 'email', 'first_name', 'last_name', 
             'password1', 'password2', 'roles', 'phone_number', 
-            'language_preference', 'use_random_password', 'must_change_password', 'chinese_name', 'service_cities'
+            'language_preference', 'timezone', 'use_random_password', 'must_change_password', 'chinese_name', 'service_cities'
         )
 
     def is_edit_mode(self):
@@ -280,6 +286,8 @@ class UserRegistrationForm(UserCreationForm):
         user.chinese_name = self.cleaned_data.get('chinese_name', '')
         user.phone_number = self.cleaned_data['phone_number']
         user.language_preference = self.cleaned_data['language_preference']
+        if 'timezone' in self.cleaned_data:
+            user.timezone = self.cleaned_data['timezone']
         user.must_change_password = self.cleaned_data['must_change_password']
         if not self.is_edit_mode():
             generated_password = getattr(self, 'generated_password', generate_random_password())

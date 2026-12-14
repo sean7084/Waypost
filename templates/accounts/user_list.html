@@ -37,6 +37,14 @@
                         {% endfor %}
                     </select>
                 </div>
+                <div class="col-md-2">
+                    <label for="user_type" class="form-label">{% trans "Type" %}</label>
+                    <select name="user_type" id="user_type" class="form-select">
+                        <option value="">{% trans "All" %}</option>
+                        <option value="staff" {% if request.GET.user_type == 'staff' %}selected{% endif %}>{% trans "Staff" %}</option>
+                        <option value="customer" {% if request.GET.user_type == 'customer' %}selected{% endif %}>{% trans "Customer" %}</option>
+                    </select>
+                </div>
                 <div class="col-md-3 d-flex align-items-end">
                     <button type="submit" class="btn btn-outline-primary me-2">
                         <i class="fas fa-search"></i> {% trans "Search" %}
@@ -64,6 +72,7 @@
                     <thead class="table-light">
                         <tr>
                             <th>{% trans "User" %}</th>
+                            <th>{% trans "Type" %}</th>
                             <th>{% trans "Admin Role & Access" %}</th>
                             <th>{% trans "Department" %}</th>
                             <th>{% trans "Last Login" %}</th>
@@ -93,6 +102,20 @@
                                         {% endif %}
                                     </div>
                                 </div>
+                            </td>
+                            <td>
+                                {% if user.hongwen_profile %}
+                                    <span class="badge bg-primary-subtle text-primary-emphasis">
+                                        <i class="fas fa-headset me-1"></i>{% trans "Customer" %}
+                                    </span>
+                                    {% if user.hongwen_profile.customer %}
+                                        <br><small class="text-muted">{{ user.hongwen_profile.customer.name }}</small>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">
+                                        <i class="fas fa-user-gear me-1"></i>{% trans "Staff" %}
+                                    </span>
+                                {% endif %}
                             </td>
                             <td>
                                 {% if user.roles.all %}

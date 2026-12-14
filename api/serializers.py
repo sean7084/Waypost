@@ -18,9 +18,18 @@ class UserSerializer(serializers.ModelSerializer):
     admin_roles = serializers.SerializerMethodField()
     english_name = serializers.CharField(source='get_full_name', read_only=True)
     service_city_names = serializers.SerializerMethodField()
+    user_type = serializers.SerializerMethodField()
+    hongwen_customer_name = serializers.SerializerMethodField()
 
     def get_admin_roles(self, obj):
         return obj.get_admin_role_codes()
+
+    def get_user_type(self, obj):
+        return 'customer' if hasattr(obj, 'hongwen_profile') else 'staff'
+
+    def get_hongwen_customer_name(self, obj):
+        profile = getattr(obj, 'hongwen_profile', None)
+        return profile.customer.name if profile and profile.customer else None
 
     def get_service_city_names(self, obj):
         return [c.name_zh or c.name_en for c in obj.service_cities.all()]
@@ -32,6 +41,7 @@ class UserSerializer(serializers.ModelSerializer):
             'english_name', 'admin_role', 'admin_roles', 'phone_number', 'wechat_id',
             'department', 'job_title', 'two_factor_enabled', 'language_preference',
             'profile_image', 'service_cities', 'service_city_names',
+            'user_type', 'hongwen_customer_name',
         ]
         read_only_fields = ['id', 'two_factor_enabled', 'service_cities']
 

@@ -2041,3 +2041,9 @@ msgstr "客户员工工号"
 
 msgid "Client email address if different from user email"
 msgstr "客户邮箱（如与用户邮箱不同）"
+
+msgid "Staff"
+msgstr "员工"
+
+msgid "Admin Role & Access"
+msgstr "管理员角色与权限"
