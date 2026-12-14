@@ -22,11 +22,6 @@ urlpatterns = [
     path('chatbot/sessions/<str:session_id>/rename/', views.HongwenChatSessionRenameView.as_view(), name='chat_session_rename'),
     path('chatbot/sessions/<str:session_id>/delete/', views.HongwenChatSessionDeleteView.as_view(), name='chat_session_delete'),
 
-    # Customers (company CRUD)
-    path('customers/', views.HongwenCustomerListView.as_view(), name='customer_list'),
-    path('customers/create/', views.HongwenCustomerCreateView.as_view(), name='customer_create'),
-    path('customers/<int:pk>/edit/', views.HongwenCustomerUpdateView.as_view(), name='customer_edit'),
-    path('customers/<int:pk>/delete/', views.HongwenCustomerDeleteView.as_view(), name='customer_delete'),
 
     # Customer users (HongwenProfile list / create / permission edit / tv bump / delete)
     path('users/', views.HongwenUserListView.as_view(), name='user_list'),

@@ -16,9 +16,11 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.urls.exceptions import NoReverseMatch
 
 from accounts.models import AdminRole
-from hongwen.models import ChatSession, Customer, KBChunk, KBDocument, Message, HongwenProfile
+from companies.models import Company
+from hongwen.models import ChatSession, KBChunk, KBDocument, Message, HongwenProfile
 from hongwen.services.llm.orchestrator import ReplyPreparation
 
 User = get_user_model()
@@ -86,7 +88,6 @@ class AdminAccessTests(TestCase):
 
     def setUp(self):
         self.pages = [
-            reverse('hongwen:customer_list'),
             reverse('hongwen:user_list'),
             reverse('hongwen:file_upload'),
             reverse('hongwen:chatbot'),
@@ -135,64 +136,57 @@ class AdminAccessTests(TestCase):
 
     def test_nav_entry_visible_only_to_hongwen_admins(self):
         self.client.force_login(_superadmin())
-        response = self.client.get(reverse('hongwen:customer_list'))
+        response = self.client.get(reverse('hongwen:user_list'))
         self.assertContains(response, reverse('hongwen:file_upload'))
         self.assertContains(response, 'Hongwen')
         self.client.force_login(_plain('navplain'))
         response = self.client.get(reverse('dashboard:dashboard'))
-        self.assertNotContains(response, reverse('hongwen:customer_list'))
+        self.assertNotContains(response, reverse('hongwen:user_list'))
 
 
-class CustomerCRUDTests(TestCase):
+class CustomerRoutesRetiredTests(TestCase):
+    """Item 2: customer administration moved to the clients module.
+
+    These replaced the old CustomerCRUDTests, which exercised CRUD on a model that no
+    longer exists. Keeping a guard here matters: the routes must stay gone rather than
+    quietly returning through a stale template or URL include.
+    """
+
     def setUp(self):
-        self.admin = _superadmin()
-        self.client.force_login(self.admin)
+        self.client.force_login(_superadmin())
 
-    def test_create_customer(self):
-        response = self.client.post(reverse('hongwen:customer_create'), {'name': 'Acme', 'notes': 'printer fleet'})
-        self.assertRedirects(response, reverse('hongwen:customer_list'))
-        customer = Customer.objects.get(name='Acme')
-        self.assertEqual(customer.notes, 'printer fleet')
+    def test_customer_routes_are_gone(self):
+        for name in ('customer_list', 'customer_create', 'customer_edit', 'customer_delete'):
+            with self.subTest(route=name):
+                with self.assertRaises(NoReverseMatch):
+                    reverse(f'hongwen:{name}')
 
-    def test_duplicate_name_rejected(self):
-        Customer.objects.create(name='Acme')
-        response = self.client.post(reverse('hongwen:customer_create'), {'name': 'Acme', 'notes': ''})
+    def test_tagged_client_shows_in_company_admin(self):
+        Company.objects.create(name='Acme', code='ACME', tags=[Company.HONGWEN_CUSTOMER])
+        Company.objects.create(name='Globex', code='GLOBEX')
+        response = self.client.get(reverse('companies:company_list'))
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.context['form'].errors)
-        self.assertEqual(Customer.objects.filter(name='Acme').count(), 1)
+        self.assertContains(response, 'Acme')
+        self.assertContains(response, 'Hongwen customer')
 
-    def test_edit_customer(self):
-        customer = Customer.objects.create(name='Acme', notes='old')
-        response = self.client.post(reverse('hongwen:customer_edit', args=[customer.pk]), {'name': 'Acme Corp', 'notes': 'new'})
-        self.assertRedirects(response, reverse('hongwen:customer_list'))
-        customer.refresh_from_db()
-        self.assertEqual(customer.name, 'Acme Corp')
-        self.assertEqual(customer.notes, 'new')
-
-    def test_delete_customer_unscopes_children(self):
-        customer = Customer.objects.create(name='Acme')
+    def test_profile_and_kb_unscope_to_global_when_client_deleted(self):
+        customer = Company.objects.create(name='Acme', code='ACME',
+                                          tags=[Company.HONGWEN_CUSTOMER])
         _user, profile = _customer_user(customer=customer)
-        doc = KBDocument.objects.create(path='acme.txt', source_type='txt', content_hash='h', customer=customer)
-        response = self.client.post(reverse('hongwen:customer_delete', args=[customer.pk]))
-        self.assertRedirects(response, reverse('hongwen:customer_list'))
-        self.assertFalse(Customer.objects.filter(pk=customer.pk).exists())
+        doc = KBDocument.objects.create(path='acme.txt', source_type='txt',
+                                        content_hash='h', customer=customer)
+        customer.delete()
         profile.refresh_from_db()
         doc.refresh_from_db()
         self.assertIsNone(profile.customer_id)
         self.assertIsNone(doc.customer_id)
-
-    def test_list_search(self):
-        Customer.objects.create(name='Acme')
-        Customer.objects.create(name='Globex')
-        response = self.client.get(reverse('hongwen:customer_list'), {'search': 'acm'})
-        self.assertEqual([c.name for c in response.context['customers']], ['Acme'])
 
 
 class UserAdminTests(TestCase):
     def setUp(self):
         self.admin = _superadmin()
         self.client.force_login(self.admin)
-        self.customer = Customer.objects.create(name='Acme')
+        self.customer = Company.objects.create(name='Acme', code='ACME', tags=[Company.HONGWEN_CUSTOMER])
 
     def test_create_customer_user_with_password(self):
         response = self.client.post(reverse('hongwen:user_create'), {
@@ -282,7 +276,7 @@ class KBAdminTests(TestCase):
     def setUp(self):
         self.admin = _superadmin()
         self.client.force_login(self.admin)
-        self.customer = Customer.objects.create(name='Acme')
+        self.customer = Company.objects.create(name='Acme', code='ACME', tags=[Company.HONGWEN_CUSTOMER])
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.kb_dir = os.path.join(self._tmp.name, 'kb_sources')

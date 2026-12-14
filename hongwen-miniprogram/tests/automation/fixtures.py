@@ -40,14 +40,16 @@ django.setup()
 
 from django.conf import settings  # noqa: E402
 from accounts.models import WeChatIdentity  # noqa: E402
-from hongwen.models import Customer, HongwenProfile  # noqa: E402
+from companies.models import Company
+from hongwen.models import HongwenProfile  # noqa: E402
 
 TEST_CUSTOMER_NAME = '泓问测试门店'
 
 
 def _customer():
-    customer, _ = Customer.objects.get_or_create(
-        name=TEST_CUSTOMER_NAME, defaults={'notes': 'DevTools automator harness fixture'}
+    customer, _ = Company.objects.get_or_create(
+        name=TEST_CUSTOMER_NAME,
+        defaults={'code': 'AUTOTEST', 'tags': [Company.HONGWEN_CUSTOMER]},
     )
     return customer
 

@@ -17,8 +17,9 @@ from django.urls import reverse
 from rest_framework_simplejwt.tokens import AccessToken
 
 from accounts.models import AdminRole, WeChatIdentity
+from companies.models import Company
 from hongwen.models import (
-    ChatSession, Customer, KBChunk, KBDocument, Message, TriageAsset,
+    ChatSession, KBChunk, KBDocument, Message, TriageAsset,
     TriagePlaybook, TriageSession, TriageStep, UploadFile, UserProfile,
     HongwenProfile,
 )
@@ -49,10 +50,14 @@ def _role(code):
 
 
 class ModelTests(TestCase):
-    def test_customer_str_and_defaults(self):
-        customer = Customer.objects.create(name='Acme')
+    def test_customer_is_a_tagged_client(self):
+        customer = Company.objects.create(name='Acme', code='ACME', tags=[Company.HONGWEN_CUSTOMER])
         self.assertEqual(str(customer), 'Acme')
-        self.assertEqual(customer.notes, '')
+        self.assertEqual(customer.description, '')
+        self.assertTrue(customer.is_hongwen_customer)
+        self.assertIn(customer, Company.hongwen_customers())
+        plain = Company.objects.create(name='Globex', code='GLX')
+        self.assertFalse(plain.is_hongwen_customer)
 
     def test_hongwen_profile_defaults(self):
         user = User.objects.create_user(username='c1', password='pw')
@@ -120,7 +125,7 @@ class ModelTests(TestCase):
 
     def test_str_representations(self):
         user = User.objects.create_user(username='struser', password='pw')
-        customer = Customer.objects.create(name='StrCo')
+        customer = Company.objects.create(name='StrCo', code='STRCO', tags=[Company.HONGWEN_CUSTOMER])
         profile = HongwenProfile.objects.create(user=user, external_id='struser', customer=customer)
         session = ChatSession.objects.create(session_id='str-sess', user=user)
         message = Message.objects.create(session=session, user=user, role='user', type='text', content='{}')

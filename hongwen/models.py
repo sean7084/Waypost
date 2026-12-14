@@ -30,22 +30,6 @@ def _uuid4_hex():
     return uuid.uuid4().hex
 
 
-class Customer(models.Model):
-    """A company whose staff use Hongwen. NULL scoping elsewhere means 'global'."""
-
-    name = models.CharField(max_length=255, unique=True, verbose_name=_('Name'))
-    notes = models.TextField(blank=True, default='', verbose_name=_('Notes'))
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_('Created At'))
-
-    class Meta:
-        verbose_name = _('Customer')
-        verbose_name_plural = _('Customers')
-        ordering = ['name']
-
-    def __str__(self):
-        return self.name
-
-
 class HongwenProfile(models.Model):
     """Customer-side profile attached to an ``accounts.User``.
 
@@ -63,11 +47,11 @@ class HongwenProfile(models.Model):
         verbose_name=_('User'),
     )
     customer = models.ForeignKey(
-        Customer,
+        'companies.Company',
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='users',
+        related_name='hongwen_users',
         verbose_name=_('Customer'),
     )
     external_id = models.CharField(
@@ -234,11 +218,11 @@ class KBDocument(models.Model):
     source_type = models.CharField(max_length=32, verbose_name=_('Source Type'), help_text=_('pdf / docx / txt / ...'))
     content_hash = models.CharField(max_length=64, verbose_name=_('Content Hash'))
     customer = models.ForeignKey(
-        Customer,
+        'companies.Company',
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='documents',
+        related_name='hongwen_documents',
         verbose_name=_('Customer'),
         help_text=_('NULL means global/shared across customers.'),
     )
@@ -318,11 +302,11 @@ class TriagePlaybook(models.Model):
     symptom_summary_zh = models.TextField(verbose_name=_('Symptom Summary (ZH)'))
     category = models.CharField(max_length=64, blank=True, default='', verbose_name=_('Category'))
     customer = models.ForeignKey(
-        Customer,
+        'companies.Company',
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='playbooks',
+        related_name='hongwen_playbooks',
         verbose_name=_('Customer'),
         help_text=_('NULL means global/shared across customers.'),
     )

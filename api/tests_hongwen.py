@@ -29,8 +29,9 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from accounts.models import WeChatIdentity
 from api.hongwen_views import CHAT_UPLOAD_MAX_BYTES
+from companies.models import Company
 from hongwen.models import (
-    ChatSession, Customer, KBChunk, KBDocument, Message, UploadFile, UserProfile, HongwenProfile,
+    ChatSession, KBChunk, KBDocument, Message, UploadFile, UserProfile, HongwenProfile,
 )
 from hongwen.services import registries
 from hongwen.services.llm.orchestrator import ReplyPreparation
@@ -122,7 +123,7 @@ class _CustomerAPIMixin:
     def setUp(self):
         super().setUp()
         cache.clear()
-        self.customer = Customer.objects.create(name='Acme')
+        self.customer = Company.objects.create(name='Acme', code='ACME', tags=[Company.HONGWEN_CUSTOMER])
         self.user, self.profile = _make_customer(customer=self.customer)
         self.client = APIClient()
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {_access_token(self.user)}')
@@ -1087,7 +1088,7 @@ class IdentificationServiceTests(TestCase):
     """chat.identify_customer_from_llm (main.py:2477) with the LLM stubbed."""
 
     def setUp(self):
-        self.customer = Customer.objects.create(name='Acme')
+        self.customer = Company.objects.create(name='Acme', code='ACME', tags=[Company.HONGWEN_CUSTOMER])
 
     def test_identify_returns_numeric_id(self):
         from hongwen.services import chat
@@ -1103,7 +1104,7 @@ class IdentificationServiceTests(TestCase):
 
     def test_identify_no_customers_short_circuits(self):
         from hongwen.services import chat
-        Customer.objects.all().delete()
+        Company.hongwen_customers().delete()
         with mock.patch('hongwen.services.chat.chat_completion') as completion:
             self.assertIsNone(chat.identify_customer_from_llm('Acme'))
         completion.assert_not_called()

@@ -25,8 +25,9 @@ from django.utils import timezone
 
 from accounts.models import User, WeChatIdentity
 from hongwen.management.commands import import_helpdesk as cmd_mod
+from companies.models import Company
 from hongwen.models import (
-    ChatSession, Customer, KBChunk, KBDocument, Message, TriageAsset,
+    ChatSession, KBChunk, KBDocument, Message, TriageAsset,
     TriagePlaybook, TriageSession, TriageStep, UploadFile, UserProfile,
     HongwenProfile,
 )
@@ -203,7 +204,7 @@ class ImportHelpdeskTests(TestCase):
 
     def test_dry_run_rolls_back_and_writes_no_blobs(self):
         self._run('--dry-run')
-        self.assertEqual(Customer.objects.count(), 0)
+        self.assertEqual(Company.hongwen_customers().count(), 0)
         self.assertEqual(User.objects.count(), 0)
         self.assertEqual(HongwenProfile.objects.count(), 0)
         self.assertEqual(ChatSession.objects.count(), 0)
@@ -222,7 +223,7 @@ class ImportHelpdeskTests(TestCase):
 
     def test_full_import_maps_every_table(self):
         self._run()
-        self.assertEqual(Customer.objects.count(), 1)
+        self.assertEqual(Company.hongwen_customers().count(), 1)
         self.assertEqual(HongwenProfile.objects.count(), 2)
         self.assertEqual(ChatSession.objects.count(), 1)
         self.assertEqual(Message.objects.count(), 2)
@@ -237,7 +238,7 @@ class ImportHelpdeskTests(TestCase):
         self.assertIn('All tables reconciled', self.out.getvalue())
         self.assertIn('password_reset_codes: skipped by design', self.out.getvalue())
 
-        customer = Customer.objects.get(name='Acme')
+        customer = Company.objects.get(name='Acme')
         self.assertEqual(customer.notes, 'legacy note')
         self.assertEqual(customer.created_at, _AWARE)
 
@@ -329,7 +330,7 @@ class ImportHelpdeskTests(TestCase):
     def test_rerun_is_idempotent(self):
         self._run()
         pks = {
-            'customer': Customer.objects.get().pk,
+            'customer': Company.hongwen_customers().get().pk,
             'user': User.objects.get(username='wx_o1').pk,
             'message': Message.objects.first().pk,
             'upload': UploadFile.objects.get().pk,
@@ -337,11 +338,11 @@ class ImportHelpdeskTests(TestCase):
         files_before = self._stored_files()
         self.out = io.StringIO()
         self._run()
-        self.assertEqual(Customer.objects.count(), 1)
+        self.assertEqual(Company.hongwen_customers().count(), 1)
         self.assertEqual(User.objects.count(), 2)
         self.assertEqual(Message.objects.count(), 2)
         self.assertEqual(UploadFile.objects.count(), 1)
-        self.assertEqual(Customer.objects.get().pk, pks['customer'])
+        self.assertEqual(Company.hongwen_customers().get().pk, pks['customer'])
         self.assertEqual(User.objects.get(username='wx_o1').pk, pks['user'])
         self.assertEqual(Message.objects.first().pk, pks['message'])
         self.assertEqual(UploadFile.objects.get().pk, pks['upload'])
@@ -350,7 +351,7 @@ class ImportHelpdeskTests(TestCase):
 
     def test_natural_key_upsert_updates_changed_fields_in_place(self):
         self._run()
-        customer_pk = Customer.objects.get().pk
+        customer_pk = Company.hongwen_customers().get().pk
         session_pk = ChatSession.objects.get().pk
         self.tables['customers'] = _project('customers', [
             {'id': 1, 'name': 'Acme', 'notes': 'changed note', 'created_at': _NAIVE},
@@ -360,8 +361,8 @@ class ImportHelpdeskTests(TestCase):
              'created_at': _NAIVE},
         ])
         self._run()
-        self.assertEqual(Customer.objects.get().pk, customer_pk)
-        self.assertEqual(Customer.objects.get().notes, 'changed note')
+        self.assertEqual(Company.hongwen_customers().get().pk, customer_pk)
+        self.assertEqual(Company.hongwen_customers().get().description, 'changed note')
         self.assertEqual(ChatSession.objects.get().pk, session_pk)
         self.assertEqual(ChatSession.objects.get().title, 'New title')
 
@@ -439,6 +440,6 @@ class ImportHelpdeskTests(TestCase):
         ])
         with self.assertRaises(CommandError):
             self._run()
-        self.assertEqual(Customer.objects.count(), 0)  # whole transaction rolled back
+        self.assertEqual(Company.hongwen_customers().count(), 0)  # whole transaction rolled back
         self.assertEqual(Message.objects.count(), 0)
         self.assertTrue(self.conn.closed)

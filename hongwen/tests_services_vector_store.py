@@ -11,7 +11,8 @@ from unittest import mock, skipUnless
 from django.db import connection
 from django.test import TestCase, override_settings
 
-from hongwen.models import Customer, KBChunk, KBDocument
+from companies.models import Company
+from hongwen.models import KBChunk, KBDocument
 from hongwen.services.kb import ingest, vector_store
 from hongwen.services_testing import stub_vector
 
@@ -46,8 +47,8 @@ class VectorHelpersTests(TestCase):
 class _KbDataMixin:
     def setUp(self):
         super().setUp()
-        self.customer_a = Customer.objects.create(name='Acme')
-        self.customer_b = Customer.objects.create(name='Globex')
+        self.customer_a = Company.objects.create(name='Acme', code='ACME', tags=[Company.HONGWEN_CUSTOMER])
+        self.customer_b = Company.objects.create(name='Globex', code='GLOBEX', tags=[Company.HONGWEN_CUSTOMER])
         self.doc_global = KBDocument.objects.create(path='global.pdf', source_type='pdf', content_hash='h0', customer=None)
         self.doc_a = KBDocument.objects.create(path='acme.pdf', source_type='pdf', content_hash='ha', customer=self.customer_a)
         self.doc_b = KBDocument.objects.create(path='globex.pdf', source_type='pdf', content_hash='hb', customer=self.customer_b)
@@ -119,7 +120,7 @@ class IngestTests(TestCase):
         ov = override_settings(HONGWEN_KB_SOURCES_DIR=self.kb_root, HONGWEN_PRIVATE_MEDIA_ROOT=self.private_root)
         ov.enable()
         self.addCleanup(ov.disable)
-        self.customer = Customer.objects.create(name='Acme')
+        self.customer = Company.objects.create(name='Acme', code='ACME', tags=[Company.HONGWEN_CUSTOMER])
 
     def _write_source(self, name, text):
         path = os.path.join(self.kb_root, name)
@@ -202,7 +203,7 @@ class IngestTests(TestCase):
         self._write_source('acme.txt', '内容')
         with mock.patch.object(ingest, 'embed_query', side_effect=stub_vector):
             doc = ingest.ingest_one(os.path.join(self.kb_root, 'acme.txt'), customer_id=self.customer.id)
-        other = Customer.objects.create(name='Globex')
+        other = Company.objects.create(name='Globex', code='GLOBEX', tags=[Company.HONGWEN_CUSTOMER])
         self.assertIsNone(ingest.get_customer_document(customer_id=other.id, document_id=doc.id))
         self.assertIsNotNone(ingest.get_customer_document(customer_id=self.customer.id, document_id=doc.id))
 

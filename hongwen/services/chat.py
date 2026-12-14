@@ -30,7 +30,8 @@ from django.db import IntegrityError, transaction
 from django.utils.translation import gettext_lazy as _
 
 from accounts.models import WeChatIdentity
-from hongwen.models import ChatSession, Customer, Message, UploadFile, HongwenProfile
+from companies.models import Company
+from hongwen.models import ChatSession, Message, UploadFile, HongwenProfile
 from hongwen.services.llm.model_selector import select_primary_omni_ref
 from hongwen.services.llm.orchestrator import (
     ReplyPreparation,
@@ -661,10 +662,10 @@ def run_triage_turn(user, *, session_id: str, payload: Dict[str, Any], user_inpu
 
 
 def identify_customer_from_llm(user_input: str) -> Optional[int]:
-    customers = list(Customer.objects.all())
+    customers = list(Company.hongwen_customers())
     if not customers:
         return None
-    customer_list = '\n'.join(f'ID: {c.id}, Name: {c.name}, Notes: {c.notes}' for c in customers)
+    customer_list = '\n'.join(f'ID: {c.id}, Name: {c.name}, Notes: {c.description}' for c in customers)
     prompt = (
         "Given the user's input and a list of companies, identify which company the user belongs to.\n"
         'Respond ONLY with the numerical ID of the company. If no match is found, respond with "NONE".\n\n'
@@ -708,7 +709,7 @@ def handle_customer_identification_flow(user, *, session_id: str, user_input_tex
         new_meta = {'identifying': True}
     elif last_meta.get('identifying'):
         matched_id = identify_customer_from_llm(user_input_text)
-        matched = Customer.objects.filter(id=matched_id).first() if matched_id else None
+        matched = Company.hongwen_customers().filter(id=matched_id).first() if matched_id else None
         if matched is not None:
             reply_text = str(_('您是来自 {name} 吗？')).format(name=matched.name)
             new_meta = {'verifying_customer_id': matched.id}

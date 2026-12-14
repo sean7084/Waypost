@@ -44,8 +44,9 @@ from django.views.generic import (
     CreateView, DeleteView, FormView, ListView, RedirectView, TemplateView, UpdateView, View,
 )
 
-from hongwen.forms import CustomerForm, KBUploadForm, HongwenProfileForm, HongwenUserCreateForm
-from hongwen.models import Customer, Message, HongwenProfile
+from companies.models import Company
+from hongwen.forms import KBUploadForm, HongwenProfileForm, HongwenUserCreateForm
+from hongwen.models import Message, HongwenProfile
 from hongwen.services import admin_chat, sse
 from hongwen.services.chat import (
     ChatError, ChatInputBlocked, ChatSessionNotFound, RegenerateConflict, RegenerateUnavailable,
@@ -79,78 +80,6 @@ class HongwenAdminRootView(HongwenAdminMixin, RedirectView):
 
 
 # --- customers ---------------------------------------------------------------
-
-
-class HongwenCustomerListView(HongwenAdminMixin, ListView):
-    model = Customer
-    template_name = 'hongwen/customer_list.html'
-    context_object_name = 'customers'
-    paginate_by = 20
-
-    def get_queryset(self):
-        queryset = Customer.objects.annotate(
-            user_count=Count('users', distinct=True),
-            document_count=Count('documents', distinct=True),
-        )
-        search = self.request.GET.get('search', '').strip()
-        if search:
-            queryset = queryset.filter(name__icontains=search)
-        return queryset
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['search'] = self.request.GET.get('search', '')
-        return context
-
-
-class HongwenCustomerCreateView(HongwenAdminMixin, CreateView):
-    model = Customer
-    form_class = CustomerForm
-    template_name = 'hongwen/customer_form.html'
-    success_url = reverse_lazy('hongwen:customer_list')
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['title'] = _('Add Customer')
-        context['action'] = _('Create Customer')
-        return context
-
-    def form_valid(self, form):
-        messages.success(self.request, _('Customer created.'))
-        return super().form_valid(form)
-
-
-class HongwenCustomerUpdateView(HongwenAdminMixin, UpdateView):
-    model = Customer
-    form_class = CustomerForm
-    template_name = 'hongwen/customer_form.html'
-    success_url = reverse_lazy('hongwen:customer_list')
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['title'] = _('Edit Customer')
-        context['action'] = _('Save Changes')
-        return context
-
-    def form_valid(self, form):
-        messages.success(self.request, _('Customer updated.'))
-        return super().form_valid(form)
-
-
-class HongwenCustomerDeleteView(HongwenAdminMixin, DeleteView):
-    model = Customer
-    template_name = 'hongwen/customer_confirm_delete.html'
-    success_url = reverse_lazy('hongwen:customer_list')
-    context_object_name = 'customer'
-
-    def form_valid(self, form):
-        name = self.object.name
-        response = super().form_valid(form)
-        messages.success(self.request, _('Customer %(name)s deleted.') % {'name': name})
-        return response
-
-
-# --- customer users (HongwenProfile) --------------------------------------------
 
 
 class HongwenUserListView(HongwenAdminMixin, ListView):
@@ -290,7 +219,7 @@ class HongwenKBView(HongwenAdminMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         customer_id = _selected_customer_id(self.request)
         context['form'] = KBUploadForm()
-        context['customers'] = Customer.objects.all()
+        context['customers'] = Company.hongwen_customers()
         context['selected_customer_id'] = customer_id
         context['initial_documents'] = ingest.list_customer_documents(customer_id=customer_id)
         return context
