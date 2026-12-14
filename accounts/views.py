@@ -36,6 +36,12 @@ from django_otp.decorators import otp_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.views import LogoutView as DjangoLogoutView
+from django.contrib.auth.views import (
+    PasswordResetView as DjangoPasswordResetView,
+    PasswordResetDoneView as DjangoPasswordResetDoneView,
+    PasswordResetConfirmView as DjangoPasswordResetConfirmView,
+    PasswordResetCompleteView as DjangoPasswordResetCompleteView,
+)
 
 from .models import AdminRole, ReceivedEmailMessage, User, UserMailboxSettings, UserSession
 from .models import SystemSMTPSettings
@@ -582,6 +588,54 @@ class ChangePasswordView(LoginRequiredMixin, FormView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['title'] = _('Change Password')
+        return context
+
+
+class PasswordResetView(DjangoPasswordResetView):
+    """Self-service forgot-password: emails a reset link via the DB SMTP backend."""
+    template_name = 'accounts/password_reset_form.html'
+    email_template_name = 'accounts/password_reset_email.html'
+    subject_template_name = 'accounts/password_reset_subject.txt'
+    success_url = reverse_lazy('accounts:password_reset_done')
+    from_email = ''  # DatabaseSMTPEmailBackend fills this from SystemSMTPSettings
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['login_page'] = True
+        context['title'] = _('Reset your password')
+        return context
+
+
+class PasswordResetDoneView(DjangoPasswordResetDoneView):
+    template_name = 'accounts/password_reset_done.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['login_page'] = True
+        context['title'] = _('Check your email')
+        return context
+
+
+class PasswordResetConfirmView(DjangoPasswordResetConfirmView):
+    template_name = 'accounts/password_reset_confirm.html'
+    success_url = reverse_lazy('accounts:password_reset_complete')
+    # Keep False so the app's manual 2FA / force-2FA flow still applies on next login.
+    post_reset_login = False
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['login_page'] = True
+        context['title'] = _('Set a new password')
+        return context
+
+
+class PasswordResetCompleteView(DjangoPasswordResetCompleteView):
+    template_name = 'accounts/password_reset_complete.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['login_page'] = True
+        context['title'] = _('Password reset complete')
         return context
 
 

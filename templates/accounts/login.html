@@ -66,6 +66,9 @@
         </form>
         
         <div class="text-center mt-4">
+            <p class="mb-2">
+                <a href="{% url 'accounts:password_reset' %}">{% trans "Forgot your password?" %}</a>
+            </p>
             <small class="text-muted">
                 {% trans "Having trouble logging in? Contact your administrator." %}
             </small>
