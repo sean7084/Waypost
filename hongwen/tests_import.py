@@ -239,7 +239,7 @@ class ImportHelpdeskTests(TestCase):
         self.assertIn('password_reset_codes: skipped by design', self.out.getvalue())
 
         customer = Company.objects.get(name='Acme')
-        self.assertEqual(customer.notes, 'legacy note')
+        self.assertEqual(customer.description, 'legacy note')
         self.assertEqual(customer.created_at, _AWARE)
 
         user = User.objects.get(username='wx_o1')

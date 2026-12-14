@@ -306,11 +306,21 @@ class Command(BaseCommand):
                 company = Company.objects.create(name=name, code=code,
                                                  description=row['notes'] or '')
                 created = True
+            # The legacy customer table owns this text, so mirror it; admins who want a
+            # different description should set it after the final import.
+            note = row['notes'] or ''
+            if note != (company.description or ''):
+                Company.objects.filter(pk=company.pk).update(description=note)
+                company.description = note
             tags = list(company.tags or [])
             if Company.HONGWEN_CUSTOMER not in tags:
                 tags.append(Company.HONGWEN_CUSTOMER)
                 Company.objects.filter(pk=company.pk).update(tags=tags)
                 company.tags = tags
+            if row.get('created_at') is not None:
+                stamp = aware_utc(row['created_at'])
+                Company.objects.filter(pk=company.pk).update(created_at=stamp)
+                company.created_at = stamp
             self.stats['customers']['created' if created else 'updated'] += 1
             self.customers[row['id']] = company
 
