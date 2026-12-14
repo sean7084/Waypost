@@ -1,5 +1,76 @@
 # Waypost - Changelog
 
+## Release Notes v0.5.0
+
+**Version:** 0.5.0
+**Release Date:** December 14, 2026
+**Focus:** Admin surface redesign — self-service password reset, Waypost/Hongwen role split with a unified user directory, client grouping, IT Warehouse, multi-client management
+
+---
+
+### Highlights
+
+1. **Users can reset their own password by email.** `accounts/login/` gained a "Forgot your
+   password?" flow built on Django's stock reset views namespaced under `accounts:`. Tokens expire
+   in 1 hour (`PASSWORD_RESET_TIMEOUT=3600`), delivery uses the active `SystemSMTPSettings`
+   mailbox, and `post_reset_login=False` keeps two-factor enforcement on the confirm step. The
+   email template renders in the recipient's language; no account-existence signal is leaked.
+
+2. **Administrator roles split, and the user directory is now one list.** `it_administrator` is
+   labelled **Waypost Administrator** (code unchanged, so no permission or data churn) and a new
+   **Hongwen Administrator** role exists for helpdesk customers/KB/playbooks. `/accounts/users/`
+   no longer hides Hongwen customer accounts — the staff/customer split that ADR-0021 introduced is
+   gone, replaced by role-based row visibility plus a `user_type` filter. This also fixes the case
+   where a customer address was invisible in the directory yet still blocked user creation as
+   "username already exists".
+
+3. **Client groups.** `Company.parent_company` builds a group/sub-client hierarchy, and an
+   administrator assigned to a group automatically reaches every descendant client across company,
+   division, location and asset scoping — including the REST API.
+
+4. **Multi-client management.** `User.managed_companies` (M2M) lets one administrator manage
+   several clients, mirroring managed locations. Shipped additively: the legacy
+   `managed_company` FK is retained and seeded into the M2M by migration, and scoping unions both,
+   so no existing assignment changes meaning.
+
+5. **IT Warehouse location type.** `it_warehouse` is the only type carrying physical
+   zone/rack/shelf slots. Legacy `warehouse` locations now render like store/office.
+
+6. **User form polish.** Roles section renamed to **System Roles**; the Field-Engineer block only
+   appears when the Field Engineer role is selected; 现场工程师备注 became **现场工程师评价** on its own
+   row; new users default to Chinese / Asia/Shanghai; the manager picker is type-to-search.
+
+7. **Navigation IA.** The Companies menu is now **Contacts** (Locations + Company Contacts);
+   a **Clients** menu holds Client/Company and Client/User.
+
+8. **Kering re-home tooling.** `manage.py rehome_kering_to_subbrands` moves the 2026 health-check
+   import off its single umbrella client onto per-brand clients. Dry-run by default; `--apply`
+   writes in one transaction; `--set-group` parents sub-brands under a group; unmatched divisions
+   are reported rather than guessed. The data run itself is a separate, supervised step.
+
+### Migrations
+
+- `accounts/0025_alter_user_fe_notes_alter_user_language_preference_and_more`
+- `accounts/0026_role_split_waypost_hongwen_admin` — relabels the role, seeds
+  `hongwen_administrator`, and grants it to every current IT administrator so access is preserved
+  on upgrade. Reversible.
+- `accounts/0027_user_managed_companies_alter_user_managed_company` — adds the M2M and copies the
+  legacy FK into it (reverse is a no-op; the FK keeps every assignment).
+- `companies/0016_company_parent_company`
+- `companies/0017_alter_location_location_type`
+
+### Deployment notes
+
+- Migrations run automatically at container start; the deploy gate is `/healthz`.
+- **Manual step:** set the physical IT Warehouse location (prod `locations/3`, Vanke VMO Warehouse)
+  to `location_type='it_warehouse'` — the type migration is schema-only by design, so it does not
+  re-tag existing rows. Until this is done that location loses its zone/rack/shelf display.
+- Existing warehouse-type locations keep their type but intentionally stop showing slot fields.
+- Password reset requires the active SMTP mailbox to be reachable from the app container; verify
+  with one real reset before announcing it.
+
+---
+
 ## Release Notes v0.4.1
 
 **Version:** 0.4.1
