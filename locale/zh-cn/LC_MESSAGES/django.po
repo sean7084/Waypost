@@ -1819,6 +1819,18 @@ msgstr "回滚被阻止：导入创建的目录条目已被其他记录引用。
 msgid "Import status"
 msgstr "导入状态"
 
+msgid "Contacts"
+msgstr "联系人"
+
+msgid "Clients"
+msgstr "客户"
+
+msgid "Client / Company"
+msgstr "客户 / 公司"
+
+msgid "Client / User"
+msgstr "客户 / 用户"
+
 msgid "IT Warehouse"
 msgstr "IT 仓库"
 
