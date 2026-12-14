@@ -14,7 +14,8 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from PIL import Image
 
-from hongwen.models import ChatSession, Customer, KBChunk, KBDocument, Message, UploadFile, UserProfile, HongwenProfile
+from companies.models import Company
+from hongwen.models import ChatSession, KBChunk, KBDocument, Message, UploadFile, UserProfile, HongwenProfile
 from hongwen.services.llm import orchestrator
 from hongwen.services.utils.file_store import store_upload_bytes
 from hongwen.services_testing import DEFAULT_REPLY, fake_stream_chat, stub_vector
@@ -29,7 +30,7 @@ def _json_reply(content):
 class _CustomerMixin:
     def setUp(self):
         super().setUp()
-        self.customer = Customer.objects.create(name='Acme')
+        self.customer = Company.objects.create(name='Acme', code='ACME', tags=[Company.HONGWEN_CUSTOMER])
         self.user = User.objects.create_user(username='chat-user', password='pw')
         HongwenProfile.objects.create(user=self.user, external_id='chat-user', customer=self.customer)
         self.session = ChatSession.objects.create(session_id='sess-1', user=self.user)

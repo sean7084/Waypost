@@ -44,6 +44,7 @@ aware in UTC and preserved through the auto_now_add/auto_now fields with a
 follow-up queryset update, which bypasses those hooks.
 """
 import json
+import re
 import os
 from datetime import timezone as dt_timezone
 
@@ -55,8 +56,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import User, WeChatIdentity
+from companies.models import Company
 from hongwen.models import (
-    ChatSession, Customer, KBChunk, KBDocument, Message, TriageAsset,
+    ChatSession, KBChunk, KBDocument, Message, TriageAsset,
     TriagePlaybook, TriageSession, TriageStep, UploadFile, UserProfile,
     HongwenProfile,
 )
@@ -287,14 +289,40 @@ class Command(BaseCommand):
     # -- per-table importers --------------------------------------------------
 
     def _import_customers(self, rows):
+        """Land legacy customers as tagged clients without clobbering existing ones.
+
+        ``_upsert`` cannot be used: it would overwrite fields a Waypost admin may have
+        edited (name, code, description, group) on every re-import.
+        """
         for row in rows:
-            customer, _ = self._upsert(
-                'customers', Customer,
-                {'name': row['name']},
-                {'notes': row['notes'] or ''},
-                timestamps={'created_at': row['created_at']},
-            )
-            self.customers[row['id']] = customer
+            name = (row['name'] or '').strip()
+            if not name:
+                continue
+            code = re.sub(r'[^A-Z0-9]', '', name.upper())[:20] or 'CUSTOMER'
+            company = (Company.objects.filter(name=name).first()
+                       or Company.objects.filter(code__iexact=code).first())
+            created = False
+            if company is None:
+                company = Company.objects.create(name=name, code=code,
+                                                 description=row['notes'] or '')
+                created = True
+            # The legacy customer table owns this text, so mirror it; admins who want a
+            # different description should set it after the final import.
+            note = row['notes'] or ''
+            if note != (company.description or ''):
+                Company.objects.filter(pk=company.pk).update(description=note)
+                company.description = note
+            tags = list(company.tags or [])
+            if Company.HONGWEN_CUSTOMER not in tags:
+                tags.append(Company.HONGWEN_CUSTOMER)
+                Company.objects.filter(pk=company.pk).update(tags=tags)
+                company.tags = tags
+            if row.get('created_at') is not None:
+                stamp = aware_utc(row['created_at'])
+                Company.objects.filter(pk=company.pk).update(created_at=stamp)
+                company.created_at = stamp
+            self.stats['customers']['created' if created else 'updated'] += 1
+            self.customers[row['id']] = company
 
     def _import_users(self, rows):
         appid = settings.WECHAT_HONGWEN_APPID

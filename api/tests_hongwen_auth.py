@@ -19,6 +19,7 @@ from accounts.wechat import WeChatAuthError
 from api.hongwen_authentication import (
     CanChat, CanUpload, HongwenCustomerPermission, HongwenJWTAuthentication,
 )
+from companies.models import Company
 from hongwen.models import HongwenProfile
 
 User = get_user_model()

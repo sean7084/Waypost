@@ -1,7 +1,7 @@
 """Forms for the Hongwen staff admin pages (PR5).
 
-The admin surface manages the same rows the customer API reads: ``Customer``
-companies, ``HongwenProfile`` customer accounts (permission bits + token version)
+The admin surface manages the same rows the customer API reads: tagged
+``companies.Company`` clients, ``HongwenProfile`` customer accounts (permission bits + token version)
 and knowledge-base source uploads. Source strings are English; zh_CN
 translations live in locale/zh_CN/LC_MESSAGES/django.po (the brand name 泓问 is
 kept as a proper noun in the translations).
@@ -12,7 +12,8 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 
-from hongwen.models import Customer, HongwenProfile
+from companies.models import Company
+from hongwen.models import HongwenProfile
 
 User = get_user_model()
 
@@ -23,25 +24,6 @@ KB_CONFLICT_MODES = (
     ('keep_both', _('Keep both documents')),
     ('overwrite', _('Overwrite the same-name document')),
 )
-
-
-class CustomerForm(forms.ModelForm):
-    """Create / edit a Hongwen customer company."""
-
-    class Meta:
-        model = Customer
-        fields = ['name', 'notes']
-        widgets = {
-            'name': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': _('Enter customer name'),
-            }),
-            'notes': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 3,
-                'placeholder': _('Optional notes about this customer'),
-            }),
-        }
 
 
 class HongwenUserCreateForm(forms.Form):
@@ -66,7 +48,7 @@ class HongwenUserCreateForm(forms.Form):
     )
     customer = forms.ModelChoiceField(
         label=_('Customer'),
-        queryset=Customer.objects.all(),
+        queryset=Company.objects.none(),
         required=False,
         empty_label=_('No customer (global)'),
         widget=forms.Select(attrs={'class': 'form-select'}),
@@ -95,6 +77,10 @@ class HongwenUserCreateForm(forms.Form):
         label=_('Can manage users'), required=False,
         widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['customer'].queryset = Company.hongwen_customers()
 
     def clean_username(self):
         username = self.cleaned_data['username'].strip()
@@ -149,6 +135,7 @@ class HongwenProfileForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['customer'].queryset = Company.hongwen_customers()
         self.fields['customer'].empty_label = _('No customer (global)')
         self.fields['customer'].required = False
 
@@ -162,7 +149,7 @@ class KBUploadForm(forms.Form):
 
     customer_id = forms.ModelChoiceField(
         label=_('Customer'),
-        queryset=Customer.objects.all(),
+        queryset=Company.objects.none(),
         required=False,
         empty_label=_('Global (shared across customers)'),
         widget=forms.Select(attrs={'class': 'form-select'}),
@@ -184,6 +171,10 @@ class KBUploadForm(forms.Form):
         }),
         help_text=_('Supported formats: PDF, DOCX, DOC, TXT.'),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['customer_id'].queryset = Company.hongwen_customers()
 
     def clean_files(self):
         # The widget allows multiple selection; validate every picked file, not

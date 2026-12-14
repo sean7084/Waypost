@@ -12,7 +12,8 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
-from hongwen.models import Customer, TriageAsset, TriagePlaybook, TriageSession, TriageStep, HongwenProfile
+from companies.models import Company
+from hongwen.models import TriageAsset, TriagePlaybook, TriageSession, TriageStep, HongwenProfile
 from hongwen.services.triage import engine, seed
 from hongwen.services.triage.assets import asset_exists, asset_relative_path
 from hongwen.services_testing import triage_chat_completion, triage_vector
@@ -28,7 +29,7 @@ class _TriageMixin:
         ov.enable()
         self.addCleanup(ov.disable)
 
-        self.customer = Customer.objects.create(name='Acme')
+        self.customer = Company.objects.create(name='Acme', code='ACME', tags=[Company.HONGWEN_CUSTOMER])
         self.user = User.objects.create_user(username='triage-user', password='pw')
         HongwenProfile.objects.create(user=self.user, external_id='triage-user', customer=self.customer)
 
