@@ -234,7 +234,18 @@ class User(AbstractUser):
         blank=True,
         related_name='it_administrators',
         verbose_name=_('Managed Company'),
-        help_text=_('Company this IT administrator has access to')
+        help_text=_('Legacy single company; superseded by Managed Clients.')
+    )
+    # Multiple clients per administrator (item 5). Additive to the legacy FK above so
+    # existing single-company assignments keep working during the transition; the
+    # scoping helpers union both sources. Drop managed_company once all callers move.
+    managed_companies = models.ManyToManyField(
+        'companies.Company',
+        blank=True,
+        related_name='managing_administrators',
+        verbose_name=_('Managed Clients'),
+        help_text=_('Clients this administrator manages. Selecting a group client also '
+                    'grants its sub-clients.')
     )
     
     # For IT Administrator role: division-specific access
@@ -440,9 +451,8 @@ class User(AbstractUser):
             return Company.objects.all()
 
         company_ids = set()
-        if self.managed_company_id and self.is_it_administrator():
-            # Group-aware: a managed group grants access to all descendant companies.
-            company_ids.update(self.managed_company.get_descendant_ids())
+        if self.is_it_administrator():
+            company_ids.update(self.managed_group_company_ids())
         if self.is_it_administrator():
             company_ids.update(self.managed_divisions.values_list('company_id', flat=True))
         if self.is_viewer_admin():
@@ -457,8 +467,8 @@ class User(AbstractUser):
             return Division.objects.all()
 
         division_ids = set()
-        if self.managed_company_id and self.is_it_administrator():
-            division_ids.update(Division.objects.filter(company_id__in=self.managed_company.get_descendant_ids()).values_list('id', flat=True))
+        if self.is_it_administrator():
+            division_ids.update(Division.objects.filter(company_id__in=self.managed_group_company_ids()).values_list('id', flat=True))
         if self.is_it_administrator():
             division_ids.update(self.managed_divisions.values_list('id', flat=True))
         if self.is_viewer_admin():
@@ -473,8 +483,8 @@ class User(AbstractUser):
             return Location.objects.all()
 
         location_ids = set()
-        if self.managed_company_id and self.is_it_administrator():
-            location_ids.update(Location.objects.filter(company_id__in=self.managed_company.get_descendant_ids()).values_list('id', flat=True))
+        if self.is_it_administrator():
+            location_ids.update(Location.objects.filter(company_id__in=self.managed_group_company_ids()).values_list('id', flat=True))
         if self.is_it_administrator():
             location_ids.update(Location.objects.filter(division__in=self.managed_divisions.all()).values_list('id', flat=True))
         if self.is_viewer_admin():
@@ -489,14 +499,27 @@ class User(AbstractUser):
             return Asset.objects.all()
 
         asset_queryset = Asset.objects.none()
-        if self.managed_company_id and self.is_it_administrator():
-            asset_queryset = asset_queryset | Asset.objects.filter(company_id__in=self.managed_company.get_descendant_ids())
+        if self.is_it_administrator():
+            asset_queryset = asset_queryset | Asset.objects.filter(company_id__in=self.managed_group_company_ids())
         if self.is_it_administrator():
             asset_queryset = asset_queryset | Asset.objects.filter(division__in=self.managed_divisions.all())
         if self.is_viewer_admin():
             asset_queryset = asset_queryset | Asset.objects.filter(location__in=self.managed_locations.all())
         return asset_queryset.distinct()
     
+    def managed_group_company_ids(self):
+        """Every client id this admin can reach through managed clients: each selected
+        client (M2M, plus the legacy single FK) expanded to its whole group."""
+        from companies.models import Company
+
+        ids = set(self.managed_companies.values_list('id', flat=True))
+        if self.managed_company_id:
+            ids.add(self.managed_company_id)
+        group_ids = set()
+        for c in Company.objects.filter(id__in=ids):
+            group_ids |= c.get_descendant_ids()
+        return group_ids
+
     def can_manage_assets(self):
         """Check if user can manage assets."""
         return (self.is_superadmin() or 
@@ -607,8 +630,12 @@ class User(AbstractUser):
 
         scopes = []
         if self.is_it_administrator():
-            if self.managed_company:
-                scopes.append(_("Company: {company}").format(company=self.managed_company.name))
+            client_names = sorted(
+                {c.name for c in self.managed_companies.all()}
+                | ({self.managed_company.name} if self.managed_company else set())
+            )
+            for name in client_names:
+                scopes.append(_("Company: {company}").format(company=name))
             divisions = self.managed_divisions.all()
             if divisions.count() == 1:
                 scopes.append(_("Division: {division}").format(division=divisions.first().name))

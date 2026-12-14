@@ -230,23 +230,23 @@
                         </div>
 
                         <!-- Company and Division Management -->
-                        {% if form.managed_company or form.managed_divisions or form.managed_locations %}
+                        {% if form.managed_companies or form.managed_divisions or form.managed_locations %}
                         <hr class="my-4">
                         <h6 class="mb-3">{% trans "Access Management" %}</h6>
                         
                         <div class="row">
                             <!-- Managed Company -->
-                            {% if form.managed_company %}
+                            {% if form.managed_companies %}
                             <div class="col-md-6 mb-3">
-                                <label for="{{ form.managed_company.id_for_label }}" class="form-label">
-                                    {{ form.managed_company.label }}
+                                <label for="{{ form.managed_companies.id_for_label }}" class="form-label">
+                                    {{ form.managed_companies.label }}
                                 </label>
-                                {{ form.managed_company }}
-                                {% if form.managed_company.help_text %}
-                                <div class="form-text">{{ form.managed_company.help_text }}</div>
+                                {{ form.managed_companies }}
+                                {% if form.managed_companies.help_text %}
+                                <div class="form-text">{{ form.managed_companies.help_text }}</div>
                                 {% endif %}
-                                {% if form.managed_company.errors %}
-                                <div class="text-danger">{{ form.managed_company.errors }}</div>
+                                {% if form.managed_companies.errors %}
+                                <div class="text-danger">{{ form.managed_companies.errors }}</div>
                                 {% endif %}
                             </div>
                             {% endif %}

@@ -1914,3 +1914,14 @@ msgid ""
 "This account holds staff roles and must be deleted from the users directory,"
 " not here."
 msgstr "该账户拥有管理员角色，请在用户目录中删除，而非此处。"
+
+msgid "Managed Clients"
+msgstr "管理的客户"
+
+msgid ""
+"Clients this administrator manages. Selecting a group client also grants its"
+" sub-clients."
+msgstr "该管理员可管理的客户；选择集团客户会同时授予其所有下属客户。"
+
+msgid "Legacy single company; superseded by Managed Clients."
+msgstr "遗留的单一公司设置，已由“管理的客户”取代。"
