@@ -1940,3 +1940,15 @@ msgstr "该管理员可管理的客户；选择集团客户会同时授予其所
 
 msgid "Legacy single company; superseded by Managed Clients."
 msgstr "遗留的单一公司设置，已由“管理的客户”取代。"
+
+msgid "Brand label stored on each scheduled inspection."
+msgstr "作为品牌标签写入该批次排定的每条巡检。"
+
+msgid "Free-text brand label stamped onto the inspections this batch spreads."
+msgstr "自由文本品牌标签，会写入该批次生成的每条巡检。"
+
+msgid "Client management"
+msgstr "客户管理"
+
+msgid "Select at least one filter (batch, brand, date range, or ISO week)."
+msgstr "请至少选择一个筛选条件（批次、品牌、日期范围或 ISO 周）。"

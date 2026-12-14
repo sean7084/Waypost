@@ -307,7 +307,7 @@ docker exec waypost_app python manage.py generate_photo_thumbnails --all   # ide
 ```
 Leg C reports go to a writable path (`--report-dir`), not the read-only mount.
 
-**Assertions** (against `staging/manifest.json`, never hardcoded): divisions=4,
+**Assertions** (against `staging/manifest.json`, never hardcoded): brands=4,
 locations=178, inspections=178, devices/photos per manifest; **`in_store` devices with
 `collected_at IS NULL` == 0** (the `transforms.effective_status` canary — non-zero means
 every device reports "Not In Store"); `inspections not COMPLETED == 0`; photos missing a
@@ -321,7 +321,7 @@ photo's `image.name` + `thumbnail_storage_name` **before** `rollback_run`, then
 `default_storage.delete` each.
 
 **Authorization caveat (accepted).** `grant_kering_access` sets the `it_administrator`
-role (required — scope is inert without it) plus `managed_company` or `managed_divisions`.
+role (required — scope is inert without it) plus `managed_companies` (naming a group client covers its sub-clients).
 Brand-scoped users get asset-register isolation, but the inspections module shows any
 `it_administrator` all Kering inspections/batches (`get_assigned_inspections`,
 `inspections/scoping.py`). Per-brand inspection isolation is a separate change, out of

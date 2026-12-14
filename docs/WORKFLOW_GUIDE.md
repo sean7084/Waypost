@@ -267,7 +267,7 @@ Stored status values (`DeliveryOrder.Status`): `pending → dispatched → compl
    - Password (minimum 8 chars, enforced complexity)
 3. Assign roles (additive):
    - Superadmin: Full access
-   - IT Administrator: Company/division scoped asset visibility
+   - IT Administrator: client-scoped asset visibility (a group client includes its sub-clients)
    - Order Management Procurement Specialist: Quote/delivery/invoice workflows
 4. Enable 2FA enforcement (mandatory)
 5. Send welcome email with login credentials

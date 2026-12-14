@@ -39,10 +39,8 @@ def run():
         code=f"SMK{suffix[:4].upper()}",
         status=Company.CompanyStatus.ACTIVE,
     )
-    division = Division.objects.create(company=company, name=f"Division {suffix}", code=f"DIV{suffix[:3].upper()}")
     location = Location.objects.create(
         company=company,
-        division=division,
         name=f"Warehouse {suffix}",
         code=f"LOC{suffix[:4].upper()}",
         status=Location.LocationStatus.ACTIVE,

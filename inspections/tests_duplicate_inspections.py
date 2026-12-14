@@ -113,6 +113,12 @@ class InspectionFixtureMixin:
 class PreConstraintTestCase(InspectionFixtureMixin, TransactionTestCase):
     """Base for tests that must be able to write a duplicate (store, date) pair."""
 
+    @staticmethod
+    def _has_batch_brand():
+        with connection.cursor() as c:
+            c.execute("PRAGMA table_info('inspections_inspectionbatch')")
+            return any(row[1] == 'brand' for row in c.fetchall())
+
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -120,6 +126,13 @@ class PreConstraintTestCase(InspectionFixtureMixin, TransactionTestCase):
         # UniqueConstraint lives inside the table definition, so this is the only
         # route that does not hand-edit a model's Meta from a test.
         MigrationExecutor(connection).migrate([('inspections', '0006_remove_photo_zip')])
+        # Rolling back also removes columns added by later migrations, but the model
+        # still declares them, so every InspectionBatch read would fail. Re-create the
+        # one this suite needs; teardown drops it again so re-applying the migration works.
+        if not cls._has_batch_brand():
+            with connection.cursor() as c:
+                c.execute("ALTER TABLE inspections_inspectionbatch"
+                          " ADD COLUMN brand varchar(100) NOT NULL DEFAULT ''")
 
     @classmethod
     def tearDownClass(cls):
@@ -129,10 +142,14 @@ class PreConstraintTestCase(InspectionFixtureMixin, TransactionTestCase):
             # test's, not production's, so it is cleared before the schema goes
             # back for every other class in the suite.
             StoreInspection.objects.all().delete()
+            if cls._has_batch_brand():
+                with connection.cursor() as c:
+                    c.execute("ALTER TABLE inspections_inspectionbatch DROP COLUMN brand")
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
         finally:
             super().tearDownClass()
+
 
 
 class UniqueConstraintTests(InspectionFixtureMixin, TestCase):

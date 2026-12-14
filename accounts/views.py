@@ -653,8 +653,8 @@ class UserListView(LoginRequiredMixin, UserPassesTestMixin, ListView):
     
     def get_queryset(self):
         queryset = User.objects.all().select_related(
-            'managed_company', 'company', 'division', 'hongwen_profile', 'hongwen_profile__customer'
-        ).prefetch_related('roles', 'managed_divisions', 'managed_locations').order_by('username')
+            'managed_company', 'company', 'hongwen_profile', 'hongwen_profile__customer'
+        ).prefetch_related('roles', 'managed_companies', 'managed_locations').order_by('username')
         # Unified directory: staff and Hongwen customers share the accounts.User table.
         # Visibility is by role — Waypost admins see staff, Hongwen admins see customers,
         # superadmins / users with both see all.

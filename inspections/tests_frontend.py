@@ -66,29 +66,28 @@ def _assets_xlsx_bytes(rows):
 
 
 class InspectionFrontendTestBase(IsolatedMediaTestCase):
-    """Shared fixtures: company, division, locations, users with roles."""
+    """Shared fixtures: company, locations, users with roles."""
 
     @classmethod
     def setUpTestData(cls):
         _ensure_roles()
         cls.company = Company.objects.create(name='Kering', code='KER')
-        cls.division = Division.objects.create(company=cls.company, name='Gucci', code='GUCCI')
         # Three active stores + one closed + one office (should be excluded).
         cls.locations = [
             Location.objects.create(
-                company=cls.company, division=cls.division, name=f'Store{i}',
+                company=cls.company, name=f'Store{i}',
                 code=f'2200{i}', location_type=Location.LocationType.STORE,
                 status=Location.LocationStatus.ACTIVE,
             )
             for i in range(1, 4)
         ]
         Location.objects.create(
-            company=cls.company, division=cls.division, name='ClosedStore',
+            company=cls.company, name='ClosedStore',
             code='22099', location_type=Location.LocationType.STORE,
             status=Location.LocationStatus.CLOSED,
         )
         Location.objects.create(
-            company=cls.company, division=cls.division, name='Office',
+            company=cls.company, name='Office',
             code='22098', location_type=Location.LocationType.OFFICE,
             status=Location.LocationStatus.ACTIVE,
         )
@@ -108,7 +107,7 @@ class BatchByBrandTests(InspectionFrontendTestBase):
         response = self.client.post(reverse('inspections:batch_create_by_brand'), {
             'name': 'Gucci Test Batch',
             'company': self.company.id,
-            'division': self.division.id,
+            'brand': 'Gucci',
             'start_date': start.isoformat(),
             'end_date': end.isoformat(),
             'description': 'unit test',
@@ -116,27 +115,28 @@ class BatchByBrandTests(InspectionFrontendTestBase):
         batch = InspectionBatch.objects.get(name='Gucci Test Batch')
         self.assertRedirects(response, reverse('inspections:batch_detail', args=[batch.id]))
         self.assertEqual(batch.source, InspectionBatch.Source.BRAND)
-        self.assertEqual(batch.division, self.division)
+        self.assertEqual(batch.brand, 'Gucci')
         # Only the 3 active STORE locations should be scheduled.
         self.assertEqual(batch.inspections.count(), 3)
         # Each store lands on a distinct date (round-robin across 3 days).
         dates = sorted(i.inspection_date for i in batch.inspections.all())
         self.assertEqual(dates, [start, start + timedelta(days=1), start + timedelta(days=2)])
 
-    def test_form_rejects_division_company_mismatch(self):
-        other_company = Company.objects.create(name='Other', code='OTH')
-        other_division = Division.objects.create(company=other_company, name='OtherBrand', code='OB')
+    def test_batch_stores_free_text_brand(self):
+        """Brand is now free text, so a client whose name is not a brand is allowed."""
+        start = date.today()
         form = InspectionBatchByBrandForm(data={
-            'name': 'Bad', 'company': self.company.id, 'division': other_division.id,
-            'start_date': date.today().isoformat(),
-            'end_date': (date.today() + timedelta(days=1)).isoformat(),
-        }, user=self.it_admin)
-        self.assertFalse(form.is_valid())
-        self.assertIn('division', form.errors)
+            'name': 'Custom brand', 'company': self.company.id, 'brand': 'KerBeauty',
+            'start_date': start.isoformat(),
+            'end_date': (start + timedelta(days=2)).isoformat(),
+        }, user=self.superadmin)
+        self.assertTrue(form.is_valid(), form.errors)
+        batch = form.save()
+        self.assertEqual(batch.brand, 'KerBeauty')
 
     def test_form_rejects_end_before_start(self):
         form = InspectionBatchByBrandForm(data={
-            'name': 'Bad', 'company': self.company.id, 'division': self.division.id,
+            'name': 'Bad', 'company': self.company.id, 'brand': 'Gucci',
             'start_date': date.today().isoformat(),
             'end_date': (date.today() - timedelta(days=1)).isoformat(),
         }, user=self.it_admin)
@@ -220,8 +220,8 @@ class BatchImportTests(InspectionFrontendTestBase):
 class AssetListExportTests(InspectionFrontendTestBase):
     def _make_inspection_with_devices(self, location, inspection_date, batch=None):
         inspection = StoreInspection.objects.create(
-            company=self.company, division=self.division, location=location,
-            jda_code=location.code, brand_name=self.division.name,
+            company=self.company, location=location,
+            jda_code=location.code, brand_name='Gucci',
             store_name=location.name, inspection_date=inspection_date,
             batch=batch, status=StoreInspection.Status.PLANNED,
         )
@@ -258,7 +258,7 @@ class AssetListExportTests(InspectionFrontendTestBase):
         self.assertEqual(statuses, ['In Store', 'Not In Store'])
 
     def test_export_filename_single_brand_single_week(self):
-        # All inspections in ISO week 5 of 2026, same division.
+        # All inspections in ISO week 5 of 2026, same brand.
         inspections = [
             self._make_inspection_with_devices(self.locations[0], date.fromisocalendar(2026, 5, 1)),
             self._make_inspection_with_devices(self.locations[1], date.fromisocalendar(2026, 5, 2)),
@@ -268,8 +268,7 @@ class AssetListExportTests(InspectionFrontendTestBase):
 
     def test_export_filename_falls_back_to_batch_name(self):
         batch = InspectionBatch.objects.create(
-            name='Multi Week Batch', company=self.company, division=self.division,
-            start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+            name='Multi Week Batch', company=self.company, brand='Gucci', start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
         )
         inspections = [
             self._make_inspection_with_devices(self.locations[0], date(2026, 1, 5), batch=batch),
@@ -294,8 +293,7 @@ class AssetListExportTests(InspectionFrontendTestBase):
 
     def test_export_view_post_streams_xlsx(self):
         batch = InspectionBatch.objects.create(
-            name='Export Batch', company=self.company, division=self.division,
-            start_date=date.today(), end_date=date.today() + timedelta(days=1),
+            name='Export Batch', company=self.company, brand='Gucci', start_date=date.today(), end_date=date.today() + timedelta(days=1),
         )
         self._make_inspection_with_devices(self.locations[0], date.today(), batch=batch)
         self.client.force_login(self.superadmin)
@@ -323,13 +321,13 @@ class DashboardPermissionTests(InspectionFrontendTestBase):
     def test_engineer_sees_only_own_inspections(self):
         # One inspection assigned to the engineer, one to someone else.
         StoreInspection.objects.create(
-            company=self.company, division=self.division, location=self.locations[0],
+            company=self.company, location=self.locations[0],
             jda_code='22001', brand_name='Gucci', store_name='Store1',
             inspection_date=date.today(), engineer=self.engineer,
             status=StoreInspection.Status.PLANNED,
         )
         StoreInspection.objects.create(
-            company=self.company, division=self.division, location=self.locations[1],
+            company=self.company, location=self.locations[1],
             jda_code='22002', brand_name='Gucci', store_name='Store2',
             inspection_date=date.today(), engineer=self.it_admin,
             status=StoreInspection.Status.PLANNED,
@@ -344,7 +342,7 @@ class DashboardPermissionTests(InspectionFrontendTestBase):
 
     def test_admin_sees_all_inspections(self):
         StoreInspection.objects.create(
-            company=self.company, division=self.division, location=self.locations[0],
+            company=self.company, location=self.locations[0],
             jda_code='22001', brand_name='Gucci', store_name='Store1',
             inspection_date=date.today(), engineer=self.engineer,
             status=StoreInspection.Status.PLANNED,
@@ -356,17 +354,16 @@ class DashboardPermissionTests(InspectionFrontendTestBase):
 
     def test_dashboard_batch_filter(self):
         batch = InspectionBatch.objects.create(
-            name='Filtered Batch', company=self.company, division=self.division,
-            start_date=date.today(), end_date=date.today() + timedelta(days=1),
+            name='Filtered Batch', company=self.company, brand='Gucci', start_date=date.today(), end_date=date.today() + timedelta(days=1),
         )
         StoreInspection.objects.create(
-            company=self.company, division=self.division, location=self.locations[0],
+            company=self.company, location=self.locations[0],
             jda_code='22001', brand_name='Gucci', store_name='Store1',
             inspection_date=date.today(), batch=batch,
             status=StoreInspection.Status.PLANNED,
         )
         StoreInspection.objects.create(
-            company=self.company, division=self.division, location=self.locations[1],
+            company=self.company, location=self.locations[1],
             jda_code='22002', brand_name='Gucci', store_name='Store2',
             inspection_date=date.today(),
             status=StoreInspection.Status.PLANNED,
@@ -383,7 +380,7 @@ class DashboardPermissionTests(InspectionFrontendTestBase):
 class InspectionListDetailTests(InspectionFrontendTestBase):
     def test_list_view_renders(self):
         StoreInspection.objects.create(
-            company=self.company, division=self.division, location=self.locations[0],
+            company=self.company, location=self.locations[0],
             jda_code='22001', brand_name='Gucci', store_name='Store1',
             inspection_date=date.today(), status=StoreInspection.Status.PLANNED,
         )
@@ -394,7 +391,7 @@ class InspectionListDetailTests(InspectionFrontendTestBase):
 
     def test_detail_view_renders_devices(self):
         inspection = StoreInspection.objects.create(
-            company=self.company, division=self.division, location=self.locations[0],
+            company=self.company, location=self.locations[0],
             jda_code='22001', brand_name='Gucci', store_name='Store1',
             inspection_date=date.today(), status=StoreInspection.Status.PLANNED,
         )
@@ -410,7 +407,7 @@ class InspectionListDetailTests(InspectionFrontendTestBase):
 
     def test_engineer_cannot_see_others_inspection_detail(self):
         inspection = StoreInspection.objects.create(
-            company=self.company, division=self.division, location=self.locations[0],
+            company=self.company, location=self.locations[0],
             jda_code='22001', brand_name='Gucci', store_name='Store1',
             inspection_date=date.today(), engineer=self.it_admin,
             status=StoreInspection.Status.PLANNED,

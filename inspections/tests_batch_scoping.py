@@ -33,10 +33,8 @@ class BatchScopingTestBase(TestCase):
         # Company the IT admin manages, and a client company they do not.
         self.home = Company.objects.create(name='iStore Tech', code='IST')
         self.client_company = Company.objects.create(name='Kering', code='KER')
-        self.division = Division.objects.create(
-            company=self.client_company, name='YSL', code='YSL')
         self.location = Location.objects.create(
-            company=self.client_company, division=self.division, name='Store', code='38076',
+            company=self.client_company, name='Store', code='38076',
             location_type=Location.LocationType.STORE,
         )
 
@@ -53,11 +51,11 @@ class BatchScopingTestBase(TestCase):
 
         # A batch in the client company: outside the IT admin's accessible companies.
         self.batch = InspectionBatch.objects.create(
-            name='Kering 2026-09', company=self.client_company, division=self.division,
+            name='Kering 2026-09', company=self.client_company, brand='YSL',
             start_date=date(2026, 9, 1), end_date=date(2026, 9, 30),
         )
         self.inspection = StoreInspection.objects.create(
-            company=self.client_company, division=self.division, location=self.location,
+            company=self.client_company, location=self.location,
             jda_code='38076', brand_name='YSL', store_name='Store',
             store_label='38076 YSL Store', inspection_date=date(2026, 9, 10),
             batch=self.batch, engineer=self.engineer,
@@ -112,7 +110,7 @@ class BatchScopingTests(BatchScopingTestBase):
 class UnbatchedHintTests(BatchScopingTestBase):
     def test_batch_list_reports_unbatched_inspections(self):
         StoreInspection.objects.create(
-            company=self.client_company, division=self.division, location=self.location,
+            company=self.client_company, location=self.location,
             jda_code='38114', brand_name='YSL', store_name='Other',
             store_label='38114 YSL Other', inspection_date=date(2026, 9, 11),
         )
@@ -133,7 +131,7 @@ class GroupUnbatchedInspectionsTests(BatchScopingTestBase):
         self.inspection.batch = None
         self.inspection.save(update_fields=['batch', 'updated_at'])
         self.later = StoreInspection.objects.create(
-            company=self.client_company, division=self.division, location=self.location,
+            company=self.client_company, location=self.location,
             jda_code='38114', brand_name='YSL', store_name='Other',
             store_label='38114 YSL Other', inspection_date=date(2026, 10, 5),
         )
@@ -148,7 +146,7 @@ class GroupUnbatchedInspectionsTests(BatchScopingTestBase):
         self.later.refresh_from_db()
         self.assertEqual(self.inspection.batch_id, september.id)
         self.assertEqual(self.later.batch_id, october.id)
-        self.assertEqual(september.division_id, self.division.id)
+        self.assertEqual(september.brand, 'YSL')
         self.assertIn('Adopting 2 inspection(s) into 2 batch(es)', out.getvalue())
 
     def test_existing_batch_is_reused_and_widened(self):
@@ -199,7 +197,7 @@ class GroupUnbatchedInspectionsTests(BatchScopingTestBase):
         self.assertEqual(batch.start_date, date(2026, 9, 10))
         self.assertEqual(batch.end_date, date(2026, 10, 5))
         self.assertEqual(batch.company_id, self.client_company.id)
-        self.assertEqual(batch.division_id, self.division.id)
+        self.assertEqual(batch.brand, 'YSL')
         self.assertIn('Adopting 2 inspection(s) into 1 batch(es)', out.getvalue())
 
     def test_single_named_batch_rejects_mixed_companies(self):

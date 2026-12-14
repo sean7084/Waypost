@@ -25,13 +25,13 @@ Waypost (驿) is a store IT operations platform built with Django. It carries a 
 
 ## Overview
 
-Waypost is the operations backbone for an IT services company whose work happens in other people's stores. It ties together three things that used to live in separate tools: the **commercial chain** (RFQ → quotation → purchase → delivery → invoice → dispatch email), the **asset ledger** those orders draw from and deposit into, and the **field reality** engineers verify onsite. Everything shares one company/division/location model, so a store is the same object whether it appears on a quotation, a delivery order or an inspection.
+Waypost is the operations backbone for an IT services company whose work happens in other people's stores. It ties together three things that used to live in separate tools: the **commercial chain** (RFQ → quotation → purchase → delivery → invoice → dispatch email), the **asset ledger** those orders draw from and deposit into, and the **field reality** engineers verify onsite. Everything shares one company/location model, so a store is the same object whether it appears on a quotation, a delivery order or an inspection.
 
 The name is deliberate: a waypost is a marker along a route where status is recorded and handed on. Every entity in the system is exactly that - a `DeliveryOrder` moves `Pending → Dispatched → Delivered`, a `StoreInspection` moves `planned → in_progress → completed → submitted`.
 
 ### Key Capabilities
 
-- Multi-company, multi-division asset management
+- Multi-company asset management with client groups
 - Additive administrator roles (Superadmin, IT Administrator, Viewer, Order Management Specialist, Order Management Manager)
 - 2FA authentication enforcement
 - Asset lifecycle tracking (assignment, return, maintenance, disposal)
@@ -66,7 +66,7 @@ The name is deliberate: a waypost is a marker along a route where status is reco
 ### User Management
 
 - Additive admin-role system with persistent role records and multi-role assignment
-- Company-division-location based access control
+- Company/location based access control, with client groups
 - Authorized RFQ-sender controls on company contacts for mailbox automation
 - 2FA enforcement for all users
 - Mailbox and order-management settings integrated into the account settings page
@@ -118,7 +118,7 @@ component rules and CI-enforced guardrails live in
 |-----|---------|
 | `accounts` | User authentication, 2FA, mailbox sync, RFQ classification, profile management, role management |
 | `assets` | Asset CRUD, categories, brands, models, assignments, maintenance |
-| `companies` | Company, Division, Location, Company-User associations |
+| `companies` | Company, Location, Company-User associations (clients form groups via `parent_company`) |
 | `audit` | System audit logging and compliance tracking |
 | `reports` | Analytics and reporting views |
 | `dashboard` | Main landing page, workflow dashboard, pending tasks |
@@ -285,7 +285,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 
 - User authentication with role-based permissions
 - Dashboard with role-filtered statistics
-- Company, Division & Location management
+- Company (client) & Location management
 - Complete Asset CRUD operations
 - Asset Assignment & Return with audit trails
 - Asset activity log with field-level change tracking (`assets.AssetActivityLog` / `AssetFieldChange`)
@@ -364,7 +364,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 
 - `accounts.User` - Custom user with roles and 2FA
 - `companies.Company` - Organization management
-- `companies.Division` - Department/division within company
+- `Company.parent_company` - groups clients (e.g. a holding company over its brand clients)
 - `companies.Location` - Physical locations with hierarchy
 - `companies.CompanyUser` - Company contacts with optional linked user associations
 - `companies.ImportRun` - Import execution ledger for rollback tracking

@@ -33,7 +33,7 @@ def create_payload(**overrides):
         'manager': '',
         'roles': [],
         'managed_company': '',
-        'managed_divisions': [],
+        
         'managed_locations': [],
         'language_preference': 'zh-cn',
         'timezone': 'Asia/Shanghai',
