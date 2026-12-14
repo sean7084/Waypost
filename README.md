@@ -274,12 +274,13 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 
 | Version | Date | Focus |
 |---------|------|-------|
+| v0.5.1 | December 2026 | Division model removed — brands are clients, with free-text brand labels on batches and inspections |
 | v0.5.0 | December 2026 | Admin redesign — self-service password reset, Waypost/Hongwen role split with a unified user directory, client groups, multi-client management, IT Warehouse type, Kering re-home tooling |
 | v0.4.1 | November 2026 | Fix Hongwen chat Chinese mojibake — force UTF-8 decoding of LLM provider responses |
 | v0.4.0 | November 2026 | Hongwen (泓问) customer helpdesk merged into Waypost — native WeChat mini program, RAG chat with SSE, guided triage, staff admin; ams→waypost domain cutover |
 | v0.3.0 | November 2026 | Quotation Excel import with per-line review and rollback, RFQ LLM spend metering/cap, gated OSS media backend, deploy checkpoint + runner-drift hardening, debug-only security guards |
 
-### Current Status (v0.5.0)
+### Current Status (v0.5.1)
 
 #### Fully Operational Features
 
