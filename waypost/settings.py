@@ -390,6 +390,9 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# Self-service password reset tokens expire after 1 hour (Django default is 3 days).
+PASSWORD_RESET_TIMEOUT = 3600
+
 
 # Django REST Framework configuration
 REST_FRAMEWORK = {

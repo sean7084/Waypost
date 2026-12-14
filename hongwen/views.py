@@ -239,6 +239,12 @@ class HongwenUserDeleteView(HongwenAdminMixin, DeleteView):
     def form_valid(self, form):
         user = self.object.user
         name = self.object.external_id
+        if user.is_staff or user.is_superuser or user.roles.exists():
+            messages.error(
+                self.request,
+                _('This account holds staff roles and must be deleted from the users directory, not here.'),
+            )
+            return redirect('hongwen:user_list')
         user.delete()
         messages.success(self.request, _('Customer user %(name)s deleted.') % {'name': name})
         return redirect(self.success_url)
