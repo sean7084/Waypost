@@ -155,6 +155,18 @@ class Company(models.Model):
         help_text=_('Grouping parent (e.g. Kering for its sub-brand clients); empty = top level')
     )
     
+    HONGWEN_CUSTOMER = 'hongwen-customer'
+    TAG_CHOICES = [
+        (HONGWEN_CUSTOMER, _('Hongwen customer')),
+    ]
+
+    tags = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name=_('Tags'),
+        help_text=_('Labels that change how a client is treated, e.g. mark it a Hongwen customer.')
+    )
+
     # Asset numbering settings
     asset_prefix = models.CharField(
         max_length=10,
@@ -206,6 +218,26 @@ class Company(models.Model):
                 Company.objects.filter(parent_company_id=current).values_list('pk', flat=True)
             )
         return seen
+
+    @property
+    def is_hongwen_customer(self):
+        """True when this client is served by the Hongwen helpdesk.
+
+        Replaces the separate ``hongwen.Customer`` entity: a customer is an ordinary
+        client that carries this tag, so orders/assets/locations keep working for it.
+        """
+        return Company.HONGWEN_CUSTOMER in (self.tags or [])
+
+    @classmethod
+    def hongwen_customers(cls):
+        """Every client marked as a Hongwen customer (used to scope chat and KB).
+
+        Filtered in Python rather than with ``tags__contains`` because that JSONField
+        lookup is unavailable on SQLite, which is what local test runs use.
+        """
+        ids = [c.pk for c in cls.objects.all()
+               if cls.HONGWEN_CUSTOMER in (c.tags or [])]
+        return cls.objects.filter(pk__in=ids)
 
     def generate_next_asset_number(self):
         """Generate the next asset number for this company."""

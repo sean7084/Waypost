@@ -66,8 +66,17 @@ class CompanyForm(forms.ModelForm):
             })
         }
 
+    tags_input = forms.MultipleChoiceField(
+        required=False,
+        choices=Company.TAG_CHOICES,
+        widget=forms.CheckboxSelectMultiple(attrs={'class': 'form-check-input'}),
+        label=_('Tags'),
+        help_text=_('Marks how this client is treated, e.g. served by the Hongwen helpdesk.'),
+    )
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['tags_input'].initial = list(self.instance.tags or [])
         self.fields['primary_contact_company_user'].required = False
         self.fields['primary_contact_company_user'].empty_label = _('Select primary contact (optional)')
 
@@ -95,6 +104,15 @@ class CompanyForm(forms.ModelForm):
         if contact and self.instance.pk and contact.company_id != self.instance.pk:
             raise forms.ValidationError(_('Selected contact must belong to this company.'))
         return contact
+
+    def save(self, commit=True):
+        company = super().save(commit=False)
+        # tags is a JSON list, so it is written from the checkbox field rather than
+        # through ModelMeta.fields.
+        company.tags = list(self.cleaned_data.get('tags_input') or [])
+        if commit:
+            company.save()
+        return company
 
 
 class LocationForm(forms.ModelForm):

@@ -24,6 +24,7 @@ also why they are ``TransactionTestCase`` - the schema editor cannot run inside 
 per-test transaction SQLite wraps tests in.
 """
 import json
+import unittest
 from datetime import date, datetime, timedelta, timezone as dt_timezone
 from io import StringIO
 
@@ -31,8 +32,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import IntegrityError, connection, transaction
-from django.db.migrations.executor import MigrationExecutor
+from django.db import IntegrityError, connection, models, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 
 from companies.models import Company, Location
@@ -111,58 +111,50 @@ class InspectionFixtureMixin:
 
 
 class PreConstraintTestCase(InspectionFixtureMixin, TransactionTestCase):
-    """Base for tests that must be able to write a duplicate (store, date) pair."""
+    """Base for tests that must be able to write a duplicate (store, date) pair.
 
-    BRAND_TABLE = 'inspections_inspectionbatch'
-    CONSTRAINT = 'uniq_store_inspection_location_date_slot'
+    The constraint is dropped through the schema editor rather than by rewinding
+    migrations. Rewinding is unsafe: ``inspections/0008`` depends on ``companies/0018``,
+    so unapplying it also unapplies every later migration hanging off that chain in
+    *other* apps — which silently deleted the ``company.tags`` column these models still
+    declare, and would do the same to any future one.
+
+    SQLite skips this class: there the constraint is an inline table ``UNIQUE`` (it shows
+    up as ``sqlite_autoindex_inspections_storeinspection_2`` rather than a droppable
+    index), so removing it requires rebuilding the table. Production and CI run
+    PostgreSQL, which is where the guarantee lives, and ``UniqueConstraintTests`` still
+    exercises the constraint on every backend.
+    """
+
+    CONSTRAINT_NAME = 'uniq_store_inspection_location_date_slot'
 
     @classmethod
-    def _has_batch_brand(cls):
-        with connection.cursor() as c:
-            cols = [f.name for f in connection.introspection.get_table_description(
-                c, cls.BRAND_TABLE)]
-        return 'brand' in cols
+    def _constraint(cls):
+        return models.UniqueConstraint(
+            fields=('location', 'inspection_date', 'slot'), name=cls.CONSTRAINT_NAME)
 
     @classmethod
     def setUpClass(cls):
+        if connection.vendor != 'postgresql':
+            raise unittest.SkipTest(
+                "relaxing an inline UNIQUE needs PostgreSQL; runs on the CI/prod backend")
         super().setUpClass()
-        if connection.vendor == 'postgresql':
-            # PostgreSQL can simply drop the constraint that 0007 added.
-            with connection.cursor() as c:
-                c.execute(f"ALTER TABLE inspections_storeinspection "
-                          f"DROP CONSTRAINT IF EXISTS {cls.CONSTRAINT}")
-            return
-        # SQLite keeps a plain UniqueConstraint inside the table definition, so the only
-        # way to remove it without hand-editing a model's Meta is to unapply 0007.
-        MigrationExecutor(connection).migrate([('inspections', '0006_remove_photo_zip')])
-        # Unapplying later migrations also drops columns the model still declares, so any
-        # InspectionBatch read would fail; re-create the one this suite needs and drop it
-        # again in teardown so re-applying the migration stays valid.
-        if not cls._has_batch_brand():
-            with connection.cursor() as c:
-                c.execute(f"ALTER TABLE {cls.BRAND_TABLE} "
-                          "ADD COLUMN brand varchar(100) NULL DEFAULT ''")
+        with connection.schema_editor() as editor:
+            editor.remove_constraint(StoreInspection, cls._constraint())
 
     @classmethod
     def tearDownClass(cls):
         try:
             # The refusal tests deliberately leave duplicates behind, and re-adding the
             # constraint would (correctly) fail on them. This debris is the test's, not
-            # production's, so it is cleared before the schema goes back.
+            # production's, so it is cleared before the constraint goes back.
             StoreInspection.objects.all().delete()
-            if connection.vendor == 'postgresql':
-                with connection.cursor() as c:
-                    c.execute(f"ALTER TABLE inspections_storeinspection "
-                              f"ADD CONSTRAINT {cls.CONSTRAINT} UNIQUE "
-                              "(location_id, inspection_date, slot)")
-            else:
-                if cls._has_batch_brand():
-                    with connection.cursor() as c:
-                        c.execute(f"ALTER TABLE {cls.BRAND_TABLE} DROP COLUMN brand")
-                executor = MigrationExecutor(connection)
-                executor.migrate(executor.loader.graph.leaf_nodes())
+            with connection.schema_editor() as editor:
+                editor.add_constraint(StoreInspection, cls._constraint())
         finally:
             super().tearDownClass()
+
+
 
 
 

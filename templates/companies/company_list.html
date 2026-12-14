@@ -78,6 +78,9 @@
                         <tr>
                             <td>
                                 <div class="fw-semibold">{{ company.name }}</div>
+                                {% if company.is_hongwen_customer %}
+                                    <span class="badge bg-info-subtle text-info-emphasis">{% trans "Hongwen customer" %}</span>
+                                {% endif %}
                                 {% if company.description %}
                                 <div class="small text-muted">{{ company.description|truncatechars:70 }}</div>
                                 {% endif %}

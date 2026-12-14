@@ -171,6 +171,35 @@
                     </div>
                     
                     <div class="mb-3">
+                        <label for="{{ form.parent_company.id_for_label }}" class="form-label">
+                            {% trans "Parent Group" %}
+                        </label>
+                        {{ form.parent_company }}
+                        {% if form.parent_company.help_text %}
+                            <div class="form-text">{{ form.parent_company.help_text }}</div>
+                        {% endif %}
+                        {% if form.parent_company.errors %}
+                            <div class="invalid-feedback d-block">
+                                {{ form.parent_company.errors.0 }}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label d-block">{{ form.tags_input.label }}</label>
+                        <div class="form-check">
+                            {% for choice in form.tags_input %}
+                                <label class="form-check-label">
+                                    {{ choice.tag }} {{ choice.label }}
+                                </label>
+                            {% endfor %}
+                        </div>
+                        {% if form.tags_input.help_text %}
+                            <div class="form-text">{{ form.tags_input.help_text }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
                         <label for="{{ form.asset_prefix.id_for_label }}" class="form-label">
                             {% trans "Asset Prefix" %}
                         </label>
