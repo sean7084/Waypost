@@ -275,7 +275,9 @@ class UserRegistrationForm(UserCreationForm):
         if self.is_edit_mode():
             queryset = queryset.exclude(pk=self.instance.pk)
         if queryset.exists():
-            raise ValidationError(_('A user with that username already exists.'))
+            raise ValidationError(_(
+                'A user with that username already exists. Check the user directory '
+                '(it now lists Hongwen customer accounts too) before creating another.'))
         return username
     
     def save(self, commit=True):
@@ -572,7 +574,9 @@ class SuperuserUserForm(UserCreationForm):
         if self.is_edit_mode():
             queryset = queryset.exclude(pk=self.instance.pk)
         if queryset.exists():
-            raise ValidationError(_('A user with that username already exists.'))
+            raise ValidationError(_(
+                'A user with that username already exists. Check the user directory '
+                '(it now lists Hongwen customer accounts too) before creating another.'))
         return username
     
     def save(self, commit=True):

@@ -68,3 +68,25 @@ class UserTypeColumnTests(TestCase):
         response = self.client.get(reverse('accounts:user_list'), {'user_type': 'customer'})
         self.assertContains(response, 'cust3')
         self.assertNotContains(response, 'plain_staff')
+
+
+class DuplicateUsernameGuidanceTests(TestCase):
+    """The original complaint: an account invisible in the list still blocked creation."""
+
+    def setUp(self):
+        AdminRole.objects.get_or_create(code='viewer', defaults={'name': 'Viewer'})
+
+    def test_message_points_at_the_directory(self):
+        User.objects.create_user(username='dup@x.com', password='pw')
+        form = UserRegistrationForm(data={
+            'username': 'dup@x.com', 'email': 'other@example.com',
+            'first_name': 'A', 'last_name': 'B',
+            'language_preference': 'zh-cn', 'timezone': 'Asia/Shanghai',
+            'password1': 'Str0ngPass!23', 'password2': 'Str0ngPass!23',
+            'roles': [], 'phone_number': '', 'chinese_name': '',
+            'service_cities': [], 'must_change_password': True,
+        })
+        self.assertFalse(form.is_valid())
+        message = str(form.errors['username'][0])
+        self.assertIn('user directory', message)
+        self.assertIn('already exists', message)
