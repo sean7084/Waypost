@@ -649,16 +649,28 @@ class UserListView(LoginRequiredMixin, UserPassesTestMixin, ListView):
     paginate_by = 20
     
     def test_func(self):
-        return self.request.user.can_manage_users()
+        return self.request.user.can_manage_users() or self.request.user.can_manage_hongwen()
     
     def get_queryset(self):
         queryset = User.objects.all().select_related(
-            'managed_company', 'company', 'division'
+            'managed_company', 'company', 'division', 'hongwen_profile', 'hongwen_profile__customer'
         ).prefetch_related('roles', 'managed_divisions', 'managed_locations').order_by('username')
-        # Hongwen customers share the accounts.User table but are not staff: anyone
-        # with a hongwen_profile is an external helpdesk customer and must never
-        # appear in the employee directory.
-        queryset = queryset.filter(hongwen_profile__isnull=True)
+        # Unified directory: staff and Hongwen customers share the accounts.User table.
+        # Visibility is by role — Waypost admins see staff, Hongwen admins see customers,
+        # superadmins / users with both see all.
+        user = self.request.user
+        if not user.is_superadmin():
+            if user.can_manage_users() and user.can_manage_hongwen():
+                pass
+            elif user.can_manage_users():
+                queryset = queryset.filter(hongwen_profile__isnull=True)
+            else:
+                queryset = queryset.filter(hongwen_profile__isnull=False)
+        user_type = self.request.GET.get('user_type')
+        if user_type == 'staff':
+            queryset = queryset.filter(hongwen_profile__isnull=True)
+        elif user_type == 'customer':
+            queryset = queryset.filter(hongwen_profile__isnull=False)
         
         # Search filter
         search = self.request.GET.get('search')

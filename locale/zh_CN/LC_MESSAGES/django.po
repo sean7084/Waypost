@@ -8626,3 +8626,14 @@ msgstr "系统角色"
 
 msgid "Field Engineer Evaluation"
 msgstr "现场工程师评价"
+
+msgid "Waypost Administrator"
+msgstr "Waypost 管理员"
+
+msgid "Hongwen Administrator"
+msgstr "泓问管理员"
+
+msgid ""
+"This account holds staff roles and must be deleted from the users directory,"
+" not here."
+msgstr "该账户拥有管理员角色，请在用户目录中删除，而非此处。"
