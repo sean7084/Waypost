@@ -433,7 +433,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!locationTypeSelect || !warehouseSection) {
             return;
         }
-        const isWarehouse = locationTypeSelect.value === 'warehouse';
+        const isWarehouse = locationTypeSelect.value === 'it_warehouse';
         warehouseSection.style.display = isWarehouse ? '' : 'none';
         if (warehouseHelp) {
             warehouseHelp.style.display = isWarehouse ? '' : 'none';

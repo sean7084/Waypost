@@ -335,6 +335,7 @@ class Location(models.Model):
     
     class LocationType(models.TextChoices):
         WAREHOUSE = 'warehouse', _('Warehouse')
+        IT_WAREHOUSE = 'it_warehouse', _('IT Warehouse')
         OFFICE = 'office', _('Office')
         STORE = 'store', _('Store')
         OTHER = 'other', _('Other')
@@ -618,7 +619,9 @@ class Location(models.Model):
         return deduped
 
     def is_warehouse(self):
-        return self.location_type == self.LocationType.WAREHOUSE
+        # Physical slot details (zone/rack/shelf) apply only to the IT Warehouse type;
+        # legacy "warehouse" locations are treated like store/office (no slots).
+        return self.location_type == self.LocationType.IT_WAREHOUSE
 
     def expanded_zones(self):
         return self._expand_range_expression(self.zone) if self.is_warehouse() else []

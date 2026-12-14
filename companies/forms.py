@@ -356,7 +356,7 @@ class LocationForm(forms.ModelForm):
         company = cleaned_data.get('company')
         contact = cleaned_data.get('contact')
 
-        if location_type != Location.LocationType.WAREHOUSE:
+        if location_type != Location.LocationType.IT_WAREHOUSE:
             cleaned_data['zone'] = None
             cleaned_data['rack'] = None
             cleaned_data['shelf'] = None

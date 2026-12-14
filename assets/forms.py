@@ -242,7 +242,7 @@ class AssetForm(forms.ModelForm):
     def _build_location_slot_map(self, location_qs):
         slot_map = {}
         for location in location_qs:
-            if location.location_type != Location.LocationType.WAREHOUSE:
+            if location.location_type != Location.LocationType.IT_WAREHOUSE:
                 continue
             zones = location.expanded_zones()
             racks = location.expanded_racks()
@@ -291,7 +291,7 @@ class AssetForm(forms.ModelForm):
         if not location:
             return cleaned_data
 
-        if location.location_type != Location.LocationType.WAREHOUSE:
+        if location.location_type != Location.LocationType.IT_WAREHOUSE:
             cleaned_data['location_zone'] = None
             cleaned_data['location_rack'] = None
             cleaned_data['location_shelf'] = None
@@ -443,7 +443,7 @@ class AssetBulkEditForm(forms.Form):
 
     def _set_slot_choices(self, location=None):
         no_change = [('', _('No change'))]
-        if not location or location.location_type != Location.LocationType.WAREHOUSE:
+        if not location or location.location_type != Location.LocationType.IT_WAREHOUSE:
             self.fields['location_zone'].choices = no_change
             self.fields['location_rack'].choices = no_change
             self.fields['location_shelf'].choices = no_change
@@ -521,7 +521,7 @@ class AssetBulkEditForm(forms.Form):
             self.add_error('location', _('Please select a location when setting zone/rack/shelf.'))
 
         if location:
-            if location.location_type != Location.LocationType.WAREHOUSE:
+            if location.location_type != Location.LocationType.IT_WAREHOUSE:
                 cleaned_data['location_zone'] = None
                 cleaned_data['location_rack'] = None
                 cleaned_data['location_shelf'] = None
