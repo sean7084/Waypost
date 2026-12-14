@@ -36,6 +36,12 @@ from django_otp.decorators import otp_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.views import LogoutView as DjangoLogoutView
+from django.contrib.auth.views import (
+    PasswordResetView as DjangoPasswordResetView,
+    PasswordResetDoneView as DjangoPasswordResetDoneView,
+    PasswordResetConfirmView as DjangoPasswordResetConfirmView,
+    PasswordResetCompleteView as DjangoPasswordResetCompleteView,
+)
 
 from .models import AdminRole, ReceivedEmailMessage, User, UserMailboxSettings, UserSession
 from .models import SystemSMTPSettings
@@ -585,6 +591,54 @@ class ChangePasswordView(LoginRequiredMixin, FormView):
         return context
 
 
+class PasswordResetView(DjangoPasswordResetView):
+    """Self-service forgot-password: emails a reset link via the DB SMTP backend."""
+    template_name = 'accounts/password_reset_form.html'
+    email_template_name = 'accounts/password_reset_email.html'
+    subject_template_name = 'accounts/password_reset_subject.txt'
+    success_url = reverse_lazy('accounts:password_reset_done')
+    from_email = ''  # DatabaseSMTPEmailBackend fills this from SystemSMTPSettings
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['login_page'] = True
+        context['title'] = _('Reset your password')
+        return context
+
+
+class PasswordResetDoneView(DjangoPasswordResetDoneView):
+    template_name = 'accounts/password_reset_done.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['login_page'] = True
+        context['title'] = _('Check your email')
+        return context
+
+
+class PasswordResetConfirmView(DjangoPasswordResetConfirmView):
+    template_name = 'accounts/password_reset_confirm.html'
+    success_url = reverse_lazy('accounts:password_reset_complete')
+    # Keep False so the app's manual 2FA / force-2FA flow still applies on next login.
+    post_reset_login = False
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['login_page'] = True
+        context['title'] = _('Set a new password')
+        return context
+
+
+class PasswordResetCompleteView(DjangoPasswordResetCompleteView):
+    template_name = 'accounts/password_reset_complete.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['login_page'] = True
+        context['title'] = _('Password reset complete')
+        return context
+
+
 # Admin-only views for user management
 class UserListView(LoginRequiredMixin, UserPassesTestMixin, ListView):
     """
@@ -595,16 +649,28 @@ class UserListView(LoginRequiredMixin, UserPassesTestMixin, ListView):
     paginate_by = 20
     
     def test_func(self):
-        return self.request.user.can_manage_users()
+        return self.request.user.can_manage_users() or self.request.user.can_manage_hongwen()
     
     def get_queryset(self):
         queryset = User.objects.all().select_related(
-            'managed_company', 'company', 'division'
+            'managed_company', 'company', 'division', 'hongwen_profile', 'hongwen_profile__customer'
         ).prefetch_related('roles', 'managed_divisions', 'managed_locations').order_by('username')
-        # Hongwen customers share the accounts.User table but are not staff: anyone
-        # with a hongwen_profile is an external helpdesk customer and must never
-        # appear in the employee directory.
-        queryset = queryset.filter(hongwen_profile__isnull=True)
+        # Unified directory: staff and Hongwen customers share the accounts.User table.
+        # Visibility is by role — Waypost admins see staff, Hongwen admins see customers,
+        # superadmins / users with both see all.
+        user = self.request.user
+        if not user.is_superadmin():
+            if user.can_manage_users() and user.can_manage_hongwen():
+                pass
+            elif user.can_manage_users():
+                queryset = queryset.filter(hongwen_profile__isnull=True)
+            else:
+                queryset = queryset.filter(hongwen_profile__isnull=False)
+        user_type = self.request.GET.get('user_type')
+        if user_type == 'staff':
+            queryset = queryset.filter(hongwen_profile__isnull=True)
+        elif user_type == 'customer':
+            queryset = queryset.filter(hongwen_profile__isnull=False)
         
         # Search filter
         search = self.request.GET.get('search')
@@ -701,6 +767,7 @@ class UserCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
         context = super().get_context_data(**kwargs)
         context['title'] = _('Create User')
         context['is_superuser'] = self.request.user.is_superuser
+        context['role_code_map'] = {str(r.pk): r.code for r in AdminRole.objects.filter(is_active=True)}
         return context
 
 
@@ -762,6 +829,7 @@ class UserEditView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
         context = super().get_context_data(**kwargs)
         context['title'] = _('Edit User')
         context['is_superuser'] = self.request.user.is_superuser
+        context['role_code_map'] = {str(r.pk): r.code for r in AdminRole.objects.filter(is_active=True)}
         return context
 
 
