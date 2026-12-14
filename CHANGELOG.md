@@ -1,5 +1,101 @@
 # Waypost - Changelog
 
+## Release Notes v0.5.5
+
+**Version:** 0.5.5
+**Release Date:** December 14, 2026
+**Focus:** Finish the deferred admin polish items
+
+---
+
+### Highlights
+
+1. **Directory Type column.** `/accounts/users/` now shows a per-row **Staff / Customer** badge,
+   with the customer's client name underneath, plus a matching **Type** filter bound to the
+   `user_type` query parameter the view already supported.
+2. **API exposes the same distinction.** `UserSerializer` adds `user_type` (`staff` / `customer`)
+   and `hongwen_customer_name`, so API clients no longer infer it from a nested profile.
+3. **Registration can set a timezone.** `UserRegistrationForm` gained the `timezone` field the
+   superuser form already had, defaulting to `Asia/Shanghai`; the public-facing path previously
+   could not set one at all.
+
+### Deployment notes
+
+- No migrations: model state is unchanged, so `companies/0020`, `accounts/0029` and `assets/0017`
+  from v0.5.4 remain the last in each app.
+- New strings translated for both zh catalogs and compiled.
+
+---
+
+## Release Notes v0.5.4
+
+**Version:** 0.5.4
+**Release Date:** December 14, 2026
+**Focus:** Present Company as Client throughout the interface
+
+---
+
+### Highlights
+
+1. **Terminology, not structure.** Once each brand became its own client and a helpdesk customer
+   became a tagged client, "company" was the last word implying an employer entity. Labels, page
+   titles, messages and model `verbose_name`s now read **Client / Clients**.
+2. **Frozen names stayed frozen.** Field names, related names, URL names, permission codenames,
+   database tables and the CSV/API column keys are untouched, so imports, exports and existing API
+   consumers are unaffected.
+3. Chinese catalog extended for the new strings (`客户`, `客户名称`, `客户联系人`, `管理的客户`, …).
+
+### Migrations
+
+- `companies/0020_alter_company_options_alter_companyuser_options_and_more`
+- `accounts/0029_alter_user_managed_company`
+- `assets/0017_alter_asset_company_alter_assetactivitylog_company`
+
+`verbose_name` is part of Django's migration state, so a label-only change still requires
+recorded migrations; the operations are state-only and emit no SQL on PostgreSQL.
+
+---
+
+## Release Notes v0.5.3
+
+**Version:** 0.5.3
+**Release Date:** December 14, 2026
+**Focus:** Ship the customer merge with migrations PostgreSQL can actually apply
+
+---
+
+### Highlights
+
+1. **Hongwen customers are now clients.** `hongwen.Customer` is removed; a customer is an ordinary
+   `companies.Company` carrying the `hongwen-customer` tag. Chat identification proposes tagged
+   clients only, and the legacy note text is carried onto the client's description.
+2. **`customer_id` was preserved deliberately.** The knowledge-base vector search and the triage
+   engine filter on `d.customer_id` in raw SQL, so the merge ends by renaming the new field back to
+   `customer` instead of introducing a different column name.
+3. **Production data moved without loss.** Profiles mapped HENGJI 5 / MCM 3 with 9 left global;
+   `Acme Corp` became a new tagged client; every count is unchanged
+   (638 locations, 5,266 assets, 178 inspections, 10,534 photos, 5 batches).
+
+### Migrations
+
+- `hongwen/0003_customer_to_company` — add the parallel client FK
+- `hongwen/0004_remap_customers_to_clients` — resolve, tag and copy (data only)
+- `hongwen/0005_finalize_customer_is_client` — drop the legacy FK, rename, delete the model
+
+### Why this release exists
+
+The original `v0.5.2` combined those three kinds of work in **one** migration transaction. Its data
+step wrote to `companies_company`, and the DDL that followed then failed on PostgreSQL with
+*"cannot ALTER TABLE companies_company because it has pending trigger events"*. The container never
+became healthy and both deploys auto-rolled back; production stayed consistent on v0.5.1 throughout.
+
+Splitting the work into three migrations gives each its own transaction. SQLite has no such rule and
+CI's database starts empty — so neither surfaced the defect; it was reproduced and then verified by
+replaying the migrations against a scratch database restored from a production dump. `v0.5.2` is
+left pointing at the failing commit rather than re-pointed, so the history records what was tried.
+
+---
+
 ## Release Notes v0.5.2
 
 **Version:** 0.5.2
