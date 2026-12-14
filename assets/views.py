@@ -349,7 +349,7 @@ class AssetListView(LoginRequiredMixin, ListView):
     def _build_location_slot_map(location_queryset):
         slot_map = {}
         for location in location_queryset:
-            if location.location_type != Location.LocationType.WAREHOUSE:
+            if location.location_type != Location.LocationType.IT_WAREHOUSE:
                 continue
             zones = location.expanded_zones()
             racks = location.expanded_racks()

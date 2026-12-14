@@ -102,9 +102,9 @@
                                 {% endif %}
                             </div>
 
-                            <!-- Field Engineer profile -->
+                            <!-- Field Engineer profile (shown only when Field Engineer role is selected) -->
                             {% if form.wechat_id %}
-                            <div class="form-section mb-3">
+                            <div class="form-section mb-3" id="fe-profile-section">
                                 <h6>{% trans "Field Engineer Profile" %}</h6>
                                 <div class="row">
                                     <div class="col-md-3 mb-2">
@@ -120,7 +120,9 @@
                                         <label class="form-label small">{{ form.fe_rating.label }}</label>
                                         {{ form.fe_rating }}
                                     </div>
-                                    <div class="col-md-4 mb-2">
+                                </div>
+                                <div class="row">
+                                    <div class="col-12 mb-2">
                                         <label class="form-label small">{{ form.fe_notes.label }}</label>
                                         {{ form.fe_notes }}
                                     </div>
@@ -228,23 +230,23 @@
                         </div>
 
                         <!-- Company and Division Management -->
-                        {% if form.managed_company or form.managed_divisions or form.managed_locations %}
+                        {% if form.managed_companies or form.managed_divisions or form.managed_locations %}
                         <hr class="my-4">
                         <h6 class="mb-3">{% trans "Access Management" %}</h6>
                         
                         <div class="row">
                             <!-- Managed Company -->
-                            {% if form.managed_company %}
+                            {% if form.managed_companies %}
                             <div class="col-md-6 mb-3">
-                                <label for="{{ form.managed_company.id_for_label }}" class="form-label">
-                                    {{ form.managed_company.label }}
+                                <label for="{{ form.managed_companies.id_for_label }}" class="form-label">
+                                    {{ form.managed_companies.label }}
                                 </label>
-                                {{ form.managed_company }}
-                                {% if form.managed_company.help_text %}
-                                <div class="form-text">{{ form.managed_company.help_text }}</div>
+                                {{ form.managed_companies }}
+                                {% if form.managed_companies.help_text %}
+                                <div class="form-text">{{ form.managed_companies.help_text }}</div>
                                 {% endif %}
-                                {% if form.managed_company.errors %}
-                                <div class="text-danger">{{ form.managed_company.errors }}</div>
+                                {% if form.managed_companies.errors %}
+                                <div class="text-danger">{{ form.managed_companies.errors }}</div>
                                 {% endif %}
                             </div>
                             {% endif %}
@@ -371,4 +373,33 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_css %}
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+{% if role_code_map %}{{ role_code_map|json_script:"role-code-map" }}{% endif %}
+<script>
+(function () {
+    var mapEl = document.getElementById('role-code-map');
+    var roleMap = mapEl ? JSON.parse(mapEl.textContent) : {};
+    var rolesSel = document.getElementById('id_roles');
+    var feSection = document.getElementById('fe-profile-section');
+    function feSelected() {
+        if (!rolesSel) { return true; }
+        var codes = Array.prototype.map.call(rolesSel.selectedOptions, function (o) { return roleMap[o.value]; });
+        return codes.indexOf('inspection_engineer') !== -1;
+    }
+    function toggleFE() { if (feSection) { feSection.style.display = feSelected() ? '' : 'none'; } }
+    if (rolesSel) { rolesSel.addEventListener('change', toggleFE); toggleFE(); }
+    var mgr = document.getElementById('id_manager');
+    if (mgr && window.TomSelect) {
+        new TomSelect(mgr, { create: false, allowEmptyOption: true, maxOptions: 300,
+            searchField: ['text'], sortField: [{ field: 'text', direction: 'asc' }] });
+    }
+})();
+</script>
 {% endblock %}

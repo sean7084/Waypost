@@ -300,8 +300,8 @@ class CanManageHongwenTests(TestCase):
         self.assertFalse(plain.can_manage_hongwen())
 
 
-class StaffDirectoryExcludesCustomersTests(TestCase):
-    def test_web_user_list_excludes_hongwen_customers(self):
+class StaffDirectoryUnifiedTests(TestCase):
+    def test_web_user_list_includes_customers_for_superadmin(self):
         admin = User.objects.create_user(username='admin', password='pw', is_superuser=True, is_staff=True)
         staff = User.objects.create_user(username='staffer', password='pw')
         customer, _profile = _make_customer(username='wx_external')
@@ -310,7 +310,17 @@ class StaffDirectoryExcludesCustomersTests(TestCase):
         self.assertEqual(res.status_code, 200)
         listed = {u.username for u in res.context['users']}
         self.assertIn('staffer', listed)
-        self.assertNotIn('wx_external', listed)
+        self.assertIn('wx_external', listed)  # unified directory surfaces customers
+
+    def test_user_type_staff_filter_hides_customers(self):
+        admin = User.objects.create_user(username='admin2', password='pw', is_superuser=True, is_staff=True)
+        User.objects.create_user(username='staffer2', password='pw')
+        _make_customer(username='wx_external2')
+        self.client.force_login(admin)
+        res = self.client.get(reverse('accounts:user_list') + '?user_type=staff')
+        listed = {u.username for u in res.context['users']}
+        self.assertIn('staffer2', listed)
+        self.assertNotIn('wx_external2', listed)
 
 
 @skipUnless(connection.vendor == 'postgresql', 'pgvector requires PostgreSQL')

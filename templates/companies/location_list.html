@@ -107,7 +107,7 @@
                             <td>{{ location.company.name }}</td>
                             <td>{{ location.get_location_type_display }}</td>
                             <td>
-                                {% if location.location_type == 'warehouse' %}
+                                {% if location.location_type == 'it_warehouse' %}
                                     <div class="small">
                                         <div>{% trans "Zone" %}: {{ location.zone|default:"-" }}</div>
                                         <div>{% trans "Rack" %}: {{ location.rack|default:"-" }}</div>

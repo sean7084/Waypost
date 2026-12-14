@@ -277,7 +277,7 @@ class LocationListView(LoginRequiredMixin, UserPassesTestMixin, ListView):
 
         all_locations = context.get('locations')
         if all_locations is not None:
-            warehouses = [location for location in all_locations if location.location_type == Location.LocationType.WAREHOUSE]
+            warehouses = [location for location in all_locations if location.location_type == Location.LocationType.IT_WAREHOUSE]
             context['warehouse_count'] = len(warehouses)
             context['slot_total'] = sum(location.get_slot_count() for location in warehouses)
         return context
@@ -996,7 +996,7 @@ def location_import_csv_view(request):
                         'state_province', 'postal_code', 'country', 'chinese_address',
                         'email', 'phone_number', 'contact_email', 'contact_name', 'contact_phone'
                     ],
-                    'accepted_values_hint': _('Accepted values: location_type = warehouse, office, store, other; status = active, closed, under_construction. Contact can be matched by contact_email or contact_name/contact_phone; unmatched contacts are created in company contacts.'),
+                    'accepted_values_hint': _('Accepted values: location_type = warehouse, it_warehouse, office, store, other; status = active, closed, under_construction. Contact can be matched by contact_email or contact_name/contact_phone; unmatched contacts are created in company contacts.'),
                 })
 
             headers = reader.fieldnames or []
@@ -1021,7 +1021,7 @@ def location_import_csv_view(request):
                         'state_province', 'postal_code', 'country', 'chinese_address',
                         'email', 'phone_number', 'contact_email', 'contact_name', 'contact_phone'
                     ],
-                    'accepted_values_hint': _('Accepted values: location_type = warehouse, office, store, other; status = active, closed, under_construction. Contact can be matched by contact_email or contact_name/contact_phone; unmatched contacts are created in company contacts.'),
+                    'accepted_values_hint': _('Accepted values: location_type = warehouse, it_warehouse, office, store, other; status = active, closed, under_construction. Contact can be matched by contact_email or contact_name/contact_phone; unmatched contacts are created in company contacts.'),
                     'preview_mode': True,
                     'show_update_existing': True,
                     'preview_headers': normalized_headers,
@@ -1044,7 +1044,7 @@ def location_import_csv_view(request):
             'state_province', 'postal_code', 'country', 'chinese_address',
             'email', 'phone_number', 'contact_email', 'contact_name', 'contact_phone'
         ],
-        'accepted_values_hint': _('Accepted values: location_type = warehouse, office, store, other; status = active, closed, under_construction. Contact can be matched by contact_email or contact_name/contact_phone; unmatched contacts are created in company contacts.'),
+        'accepted_values_hint': _('Accepted values: location_type = warehouse, it_warehouse, office, store, other; status = active, closed, under_construction. Contact can be matched by contact_email or contact_name/contact_phone; unmatched contacts are created in company contacts.'),
     })
 
 
@@ -1298,9 +1298,9 @@ def location_import_sample_csv_view(request):
     ])
 
     sample_rows = [
-        {'company': 'ACME', 'name': '主仓库', 'name_en': 'Main Warehouse', 'code': 'WH-01', 'code_2': 'WH-A', 'description': 'Central warehouse', 'location_type': 'warehouse', 'status': 'active', 'zone': 'Z1', 'rack': 'R1', 'shelf': 'S1', 'address_line1': '100 Logistics Rd', 'address_line2': '', 'city': 'Shanghai', 'state_province': 'Shanghai', 'postal_code': '200000', 'country': 'China', 'chinese_address': '上海市浦东新区物流路100号', 'email': 'warehouse@acme.com', 'phone_number': '+8613800001001', 'contact_email': 'leo.yao@acme.com', 'contact_name': 'Leo Yao', 'contact_phone': '+8613700000001'},
-        {'company': 'NORTH', 'name': '北区仓', 'name_en': 'North Storage', 'code': 'WH-02', 'code_2': 'WH-B', 'description': 'North inventory site', 'location_type': 'warehouse', 'status': 'active', 'zone': 'Z2', 'rack': 'R2', 'shelf': 'S2', 'address_line1': '200 North Rd', 'address_line2': '', 'city': 'Beijing', 'state_province': 'Beijing', 'postal_code': '100000', 'country': 'China', 'chinese_address': '北京市朝阳区北路200号', 'email': 'north.storage@north.com', 'phone_number': '+8613800001002', 'contact_email': 'mina.chen@north.com', 'contact_name': 'Mina Chen', 'contact_phone': '+8613700000002'},
-        {'company': 'SOUTH', 'name': '南区分拨', 'name_en': 'South Dispatch', 'code': '', 'code_2': 'WH-C', 'description': 'South dispatch site', 'location_type': 'warehouse', 'status': 'closed', 'zone': 'Z3', 'rack': 'R3', 'shelf': 'S3', 'address_line1': '300 South Rd', 'address_line2': '', 'city': 'Guangzhou', 'state_province': 'Guangdong', 'postal_code': '510000', 'country': 'China', 'chinese_address': '广州市天河区南路300号', 'email': 'dispatch@south.com', 'phone_number': '+8613800001003', 'contact_email': 'kai.lin@south.com', 'contact_name': 'Kai Lin', 'contact_phone': '+8613700000003'},
+        {'company': 'ACME', 'name': '主仓库', 'name_en': 'Main Warehouse', 'code': 'WH-01', 'code_2': 'WH-A', 'description': 'Central warehouse', 'location_type': 'it_warehouse', 'status': 'active', 'zone': 'Z1', 'rack': 'R1', 'shelf': 'S1', 'address_line1': '100 Logistics Rd', 'address_line2': '', 'city': 'Shanghai', 'state_province': 'Shanghai', 'postal_code': '200000', 'country': 'China', 'chinese_address': '上海市浦东新区物流路100号', 'email': 'warehouse@acme.com', 'phone_number': '+8613800001001', 'contact_email': 'leo.yao@acme.com', 'contact_name': 'Leo Yao', 'contact_phone': '+8613700000001'},
+        {'company': 'NORTH', 'name': '北区仓', 'name_en': 'North Storage', 'code': 'WH-02', 'code_2': 'WH-B', 'description': 'North inventory site', 'location_type': 'it_warehouse', 'status': 'active', 'zone': 'Z2', 'rack': 'R2', 'shelf': 'S2', 'address_line1': '200 North Rd', 'address_line2': '', 'city': 'Beijing', 'state_province': 'Beijing', 'postal_code': '100000', 'country': 'China', 'chinese_address': '北京市朝阳区北路200号', 'email': 'north.storage@north.com', 'phone_number': '+8613800001002', 'contact_email': 'mina.chen@north.com', 'contact_name': 'Mina Chen', 'contact_phone': '+8613700000002'},
+        {'company': 'SOUTH', 'name': '南区分拨', 'name_en': 'South Dispatch', 'code': '', 'code_2': 'WH-C', 'description': 'South dispatch site', 'location_type': 'it_warehouse', 'status': 'closed', 'zone': 'Z3', 'rack': 'R3', 'shelf': 'S3', 'address_line1': '300 South Rd', 'address_line2': '', 'city': 'Guangzhou', 'state_province': 'Guangdong', 'postal_code': '510000', 'country': 'China', 'chinese_address': '广州市天河区南路300号', 'email': 'dispatch@south.com', 'phone_number': '+8613800001003', 'contact_email': 'kai.lin@south.com', 'contact_name': 'Kai Lin', 'contact_phone': '+8613700000003'},
         {'company': 'EAST', 'name': '东区办公室', 'name_en': 'East Office', 'code': 'OFF-01', 'code_2': 'OFF-E1', 'description': 'Sales and admin office', 'location_type': 'office', 'status': 'active', 'zone': '', 'rack': '', 'shelf': '', 'address_line1': '88 Business St', 'address_line2': 'Suite 5', 'city': 'Shanghai', 'state_province': 'Shanghai', 'postal_code': '200001', 'country': 'China', 'chinese_address': '上海市静安区商务街88号5室', 'email': 'office@east.com', 'phone_number': '+8613800001004', 'contact_email': 'iris.tan@east.com', 'contact_name': 'Iris Tan', 'contact_phone': '+8613700000004'},
         {'company': 'WEST', 'name': '西区办公室', 'name_en': 'West Office', 'code': '', 'code_2': 'OFF-W1', 'description': 'Regional support office', 'location_type': 'office', 'status': 'under_construction', 'zone': '', 'rack': '', 'shelf': '', 'address_line1': '12 Harbor Ave', 'address_line2': 'Floor 3', 'city': 'Shenzhen', 'state_province': 'Guangdong', 'postal_code': '518000', 'country': 'China', 'chinese_address': '深圳市南山区港湾大道12号3层', 'email': 'support@west.com', 'phone_number': '+8613800001005', 'contact_email': 'noah.wu@west.com', 'contact_name': 'Noah Wu', 'contact_phone': '+8613700000005'},
         {'company': 'CENTRAL', 'name': '中央门店', 'name_en': 'Central Storefront', 'code': 'STR-01', 'code_2': 'STR-C1', 'description': 'Customer pickup store', 'location_type': 'store', 'status': 'active', 'zone': '', 'rack': '', 'shelf': '', 'address_line1': '66 Market Ave', 'address_line2': '', 'city': 'Chengdu', 'state_province': 'Sichuan', 'postal_code': '610000', 'country': 'China', 'chinese_address': '成都市锦江区市场大道66号', 'email': 'store@central.com', 'phone_number': '+8613800001006', 'contact_email': 'ava.guo@central.com', 'contact_name': 'Ava Guo', 'contact_phone': '+8613700000006'},

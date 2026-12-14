@@ -8565,3 +8565,113 @@ msgstr "客户 / 公司"
 
 msgid "Client / User"
 msgstr "客户 / 用户"
+
+msgid "IT Warehouse"
+msgstr "IT 仓库"
+
+msgid "Parent Group"
+msgstr "上级集团"
+
+msgid "Group"
+msgstr "集团"
+
+msgid "Top level (no group)"
+msgstr "顶级（无集团）"
+
+msgid "A company cannot be grouped under one of its own descendants."
+msgstr "公司不能归属于其自身的下级。"
+
+msgid "Forgot your password?"
+msgstr "忘记密码？"
+
+msgid "Reset your password"
+msgstr "重置密码"
+
+msgid "Enter your email and we'll send you a link to set a new password."
+msgstr "请输入您的邮箱，我们将向您发送设置新密码的链接。"
+
+msgid "Send reset link"
+msgstr "发送重置链接"
+
+msgid "Back to login"
+msgstr "返回登录"
+
+msgid "Check your email"
+msgstr "请查看您的邮箱"
+
+msgid ""
+"If an account exists for the email you entered, we have sent a link to reset"
+" your password. It expires in one hour."
+msgstr "如果您输入的邮箱存在对应账户，我们已发送密码重置链接，该链接将在一小时后失效。"
+
+msgid "If you did not request this, you can safely ignore the email."
+msgstr "如果您没有提出此请求，可以安全地忽略此邮件。"
+
+msgid "Set a new password"
+msgstr "设置新密码"
+
+msgid "Save new password"
+msgstr "保存新密码"
+
+msgid ""
+"This password reset link is invalid or has expired. Please request a new "
+"one."
+msgstr "此密码重置链接无效或已过期，请重新申请。"
+
+msgid "Request a new link"
+msgstr "申请新链接"
+
+msgid "Password reset complete"
+msgstr "密码重置完成"
+
+msgid "Your password has been set. You can now sign in."
+msgstr "您的密码已设置成功，现在可以登录。"
+
+msgid "Sign in"
+msgstr "登录"
+
+msgid "Reset your Waypost password"
+msgstr "重置您的 Waypost 密码"
+
+msgid ""
+"You (or someone else) requested a password reset for the Waypost account "
+"associated with %(email)s."
+msgstr "您（或他人）申请重置与 %(email)s 关联的 Waypost 账户密码。"
+
+msgid ""
+"Open the link below, or paste it into your browser, to choose a new "
+"password. This link expires in one hour."
+msgstr "请打开下方链接，或将其粘贴到浏览器中，以选择新密码。该链接将在一小时后失效。"
+
+msgid ""
+"If you did not request this, you can safely ignore this email and your "
+"password will not change."
+msgstr "如果您没有提出此请求，可以安全地忽略此邮件，您的密码不会改变。"
+
+msgid "System Roles"
+msgstr "系统角色"
+
+msgid "Field Engineer Evaluation"
+msgstr "现场工程师评价"
+
+msgid "Waypost Administrator"
+msgstr "Waypost 管理员"
+
+msgid "Hongwen Administrator"
+msgstr "泓问管理员"
+
+msgid ""
+"This account holds staff roles and must be deleted from the users directory,"
+" not here."
+msgstr "该账户拥有管理员角色，请在用户目录中删除，而非此处。"
+
+msgid "Managed Clients"
+msgstr "管理的客户"
+
+msgid ""
+"Clients this administrator manages. Selecting a group client also grants its"
+" sub-clients."
+msgstr "该管理员可管理的客户；选择集团客户会同时授予其所有下属客户。"
+
+msgid "Legacy single company; superseded by Managed Clients."
+msgstr "遗留的单一公司设置，已由“管理的客户”取代。"

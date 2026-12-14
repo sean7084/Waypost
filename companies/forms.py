@@ -20,7 +20,8 @@ class CompanyForm(forms.ModelForm):
         model = Company
         fields = [
             'name', 'code', 'description', 'phone_number', 'email', 'website',
-            'primary_contact_company_user', 'status', 'logo', 'asset_prefix'
+            'primary_contact_company_user', 'status', 'logo', 'asset_prefix',
+            'parent_company',
         ]
         widgets = {
             'name': forms.TextInput(attrs={
@@ -74,8 +75,20 @@ class CompanyForm(forms.ModelForm):
             self.fields['primary_contact_company_user'].queryset = self.instance.company_users.filter(
                 status=CompanyUser.UserStatus.ACTIVE
             ).order_by('name', 'id')
+            # A company cannot be its own group nor a descendant's — prevents cycles.
+            exclude_ids = self.instance.get_descendant_ids()
+            self.fields['parent_company'].queryset = Company.objects.exclude(pk__in=exclude_ids).order_by('name')
         else:
             self.fields['primary_contact_company_user'].queryset = CompanyUser.objects.none()
+            self.fields['parent_company'].queryset = Company.objects.order_by('name')
+        self.fields['parent_company'].required = False
+        self.fields['parent_company'].empty_label = _('Top level (no group)')
+
+    def clean_parent_company(self):
+        parent = self.cleaned_data.get('parent_company')
+        if parent and self.instance.pk and parent.pk in self.instance.get_descendant_ids():
+            raise forms.ValidationError(_('A company cannot be grouped under one of its own descendants.'))
+        return parent
 
     def clean_primary_contact_company_user(self):
         contact = self.cleaned_data.get('primary_contact_company_user')
@@ -356,7 +369,7 @@ class LocationForm(forms.ModelForm):
         company = cleaned_data.get('company')
         contact = cleaned_data.get('contact')
 
-        if location_type != Location.LocationType.WAREHOUSE:
+        if location_type != Location.LocationType.IT_WAREHOUSE:
             cleaned_data['zone'] = None
             cleaned_data['rack'] = None
             cleaned_data['shelf'] = None

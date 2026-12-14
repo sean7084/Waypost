@@ -49,9 +49,11 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
             return User.objects.filter(hongwen_profile__isnull=True)
         # IT administrators can only see users in their company
         elif user.is_it_administrator():
+            gids = user.managed_group_company_ids()
             return User.objects.filter(
-                Q(company=user.managed_company) |
-                Q(managed_company=user.managed_company)
+                Q(company_id__in=gids) |
+                Q(managed_company_id__in=gids) |
+                Q(managed_companies__id__in=gids)
             ).filter(hongwen_profile__isnull=True).distinct()
         # Viewers can only see themselves
         return User.objects.filter(id=user.id)
@@ -108,7 +110,7 @@ class DivisionViewSet(viewsets.ModelViewSet):
             return Division.objects.all()
         elif user.is_it_administrator():
             return Division.objects.filter(
-                Q(company=user.managed_company) |
+                Q(company_id__in=user.managed_group_company_ids()) |
                 Q(id__in=user.managed_divisions.all())
             ).distinct()
         elif user.is_viewer_admin():
@@ -137,7 +139,7 @@ class LocationViewSet(viewsets.ModelViewSet):
             queryset = Location.objects.all()
         elif user.is_it_administrator():
             queryset = Location.objects.filter(
-                Q(company=user.managed_company) |
+                Q(company_id__in=user.managed_group_company_ids()) |
                 Q(division__in=user.managed_divisions.all())
             ).distinct()
         elif user.is_viewer_admin():

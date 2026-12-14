@@ -77,7 +77,7 @@ class UserEditViewTests(TestCase):
 		self.assertLabelMarkedRequired(response, 'id_email', 'Email Address')
 		self.assertLabelMarkedRequired(response, 'id_language_preference', 'Language Preference')
 		self.assertLabelMarkedRequired(response, 'id_timezone', 'Timezone')
-		self.assertLabelNotMarkedRequired(response, 'id_roles', 'Administrator Roles')
+		self.assertLabelNotMarkedRequired(response, 'id_roles', 'System Roles')
 
 	def test_edit_page_renders_required_settings_fields(self):
 		self.client.force_login(self.admin_user)
@@ -98,7 +98,7 @@ class UserEditViewTests(TestCase):
 		self.assertLabelMarkedRequired(response, 'id_email', 'Email Address')
 		self.assertLabelMarkedRequired(response, 'id_language_preference', 'Language Preference')
 		self.assertLabelMarkedRequired(response, 'id_timezone', 'Timezone')
-		self.assertLabelNotMarkedRequired(response, 'id_roles', 'Administrator Roles')
+		self.assertLabelNotMarkedRequired(response, 'id_roles', 'System Roles')
 
 	@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 	def test_create_user_allows_blank_employee_id_with_legacy_blank_record(self):

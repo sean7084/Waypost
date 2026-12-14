@@ -144,6 +144,16 @@ class Company(models.Model):
         verbose_name=_('Company Logo'),
         help_text=_('Upload company logo (optional)')
     )
+
+    parent_company = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='child_companies',
+        verbose_name=_('Parent Group'),
+        help_text=_('Grouping parent (e.g. Kering for its sub-brand clients); empty = top level')
+    )
     
     # Asset numbering settings
     asset_prefix = models.CharField(
@@ -182,7 +192,21 @@ class Company(models.Model):
             self.country
         ]
         return ', '.join(filter(None, address_parts))
-    
+
+    def get_descendant_ids(self):
+        """Return the ids of this company and all descendants (the group), for
+        authorization: assigning a user to a group grants access to every sub-brand."""
+        seen, frontier = set(), [self.pk]
+        while frontier:
+            current = frontier.pop()
+            if current in seen:
+                continue
+            seen.add(current)
+            frontier.extend(
+                Company.objects.filter(parent_company_id=current).values_list('pk', flat=True)
+            )
+        return seen
+
     def generate_next_asset_number(self):
         """Generate the next asset number for this company."""
         asset_number = f"{self.asset_prefix}{self.next_asset_number}"
@@ -335,6 +359,7 @@ class Location(models.Model):
     
     class LocationType(models.TextChoices):
         WAREHOUSE = 'warehouse', _('Warehouse')
+        IT_WAREHOUSE = 'it_warehouse', _('IT Warehouse')
         OFFICE = 'office', _('Office')
         STORE = 'store', _('Store')
         OTHER = 'other', _('Other')
@@ -618,7 +643,9 @@ class Location(models.Model):
         return deduped
 
     def is_warehouse(self):
-        return self.location_type == self.LocationType.WAREHOUSE
+        # Physical slot details (zone/rack/shelf) apply only to the IT Warehouse type;
+        # legacy "warehouse" locations are treated like store/office (no slots).
+        return self.location_type == self.LocationType.IT_WAREHOUSE
 
     def expanded_zones(self):
         return self._expand_range_expression(self.zone) if self.is_warehouse() else []
