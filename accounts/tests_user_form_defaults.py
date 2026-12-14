@@ -8,8 +8,10 @@ the dropdown existed. Both are asserted behaviourally.
 from zoneinfo import ZoneInfo
 
 from django import forms
+from django.conf import settings
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
 
 from .forms import COMMON_TIMEZONES, SuperuserUserForm, UserSettingsForm
 from .models import User
@@ -129,6 +131,13 @@ class UserSettingsFormTests(TestCase):
     def setUp(self):
         self.client.force_login(self.user)
 
+    def tearDown(self):
+        # The settings view activates the saved language for the whole process (right for
+        # a real request, since the response is rendered in it). Django does not reset the
+        # active language between tests, so a zh-cn save here leaks Chinese into every
+        # later test in the run and breaks their English assertions.
+        translation.activate(settings.LANGUAGE_CODE)
+
     def preferences_payload(self, **overrides):
         payload = {
             'save_preferences': '1',
@@ -153,9 +162,13 @@ class UserSettingsFormTests(TestCase):
         self.assertEqual(self.user.language_preference, 'en-us')
 
     def test_valid_zone_and_language_are_saved(self):
-        response = self.client.post(reverse('accounts:settings'), self.preferences_payload())
+        # Saving activates the chosen language, so the redirect lands on the zh-cn URL.
+        # Pin that language for the assertion rather than depending on the activation
+        # leaking out of the request.
+        with translation.override('zh-cn'):
+            response = self.client.post(reverse('accounts:settings'), self.preferences_payload())
+            self.assertRedirects(response, reverse('accounts:settings'))
 
-        self.assertRedirects(response, reverse('accounts:settings'))
         self.user.refresh_from_db()
         self.assertEqual(self.user.timezone, 'Asia/Tokyo')
         self.assertEqual(self.user.language_preference, 'zh-cn')
