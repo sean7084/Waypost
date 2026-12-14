@@ -113,11 +113,14 @@ class InspectionFixtureMixin:
 class PreConstraintTestCase(InspectionFixtureMixin, TransactionTestCase):
     """Base for tests that must be able to write a duplicate (store, date) pair."""
 
-    @staticmethod
-    def _has_batch_brand():
+    BRAND_TABLE = 'inspections_inspectionbatch'
+
+    @classmethod
+    def _has_batch_brand(cls):
         with connection.cursor() as c:
-            c.execute("PRAGMA table_info('inspections_inspectionbatch')")
-            return any(row[1] == 'brand' for row in c.fetchall())
+            cols = [f.name for f in connection.introspection.get_table_description(
+                c, cls.BRAND_TABLE)]
+        return 'brand' in cols
 
     @classmethod
     def setUpClass(cls):
@@ -126,13 +129,14 @@ class PreConstraintTestCase(InspectionFixtureMixin, TransactionTestCase):
         # UniqueConstraint lives inside the table definition, so this is the only
         # route that does not hand-edit a model's Meta from a test.
         MigrationExecutor(connection).migrate([('inspections', '0006_remove_photo_zip')])
-        # Rolling back also removes columns added by later migrations, but the model
-        # still declares them, so every InspectionBatch read would fail. Re-create the
-        # one this suite needs; teardown drops it again so re-applying the migration works.
+        # Rolling back also drops columns added by later migrations, but the model still
+        # declares them, so any InspectionBatch read would fail. Re-create the one this
+        # suite needs; teardown drops it so re-applying the migration stays valid.
+        # Portable SQL: the CI database is PostgreSQL, not SQLite.
         if not cls._has_batch_brand():
             with connection.cursor() as c:
-                c.execute("ALTER TABLE inspections_inspectionbatch"
-                          " ADD COLUMN brand varchar(100) NOT NULL DEFAULT ''")
+                c.execute(f"ALTER TABLE {cls.BRAND_TABLE} "
+                          "ADD COLUMN brand varchar(100) NULL DEFAULT ''")
 
     @classmethod
     def tearDownClass(cls):
@@ -144,11 +148,12 @@ class PreConstraintTestCase(InspectionFixtureMixin, TransactionTestCase):
             StoreInspection.objects.all().delete()
             if cls._has_batch_brand():
                 with connection.cursor() as c:
-                    c.execute("ALTER TABLE inspections_inspectionbatch DROP COLUMN brand")
+                    c.execute(f"ALTER TABLE {cls.BRAND_TABLE} DROP COLUMN brand")
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
         finally:
             super().tearDownClass()
+
 
 
 
