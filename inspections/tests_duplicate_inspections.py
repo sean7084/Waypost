@@ -17,11 +17,11 @@ Three things are pinned here, because all three are load-bearing for
    adopted prior round for the *same* store, date and slot, and removes that round's
    media through the storage API - a row ``delete()`` leaves the bytes behind.
 
-The classes that need duplicate rows run the database at ``inspections/0006`` (see
-``PreConstraintTestCase``): those rows exist only because 0007 had not landed, and
-with the index live the ORM refuses to write the very data the cleanup command
-reads. That is also why they are ``TransactionTestCase`` - the schema editor cannot
-run inside the per-test transaction SQLite wraps tests in.
+The classes that need duplicate rows relax that constraint in ``PreConstraintTestCase``:
+PostgreSQL drops and re-adds it directly, while SQLite keeps the constraint inside the
+table definition, so there the migrations are unapplied and re-applied instead. That is
+also why they are ``TransactionTestCase`` - the schema editor cannot run inside the
+per-test transaction SQLite wraps tests in.
 """
 import json
 from datetime import date, datetime, timedelta, timezone as dt_timezone
@@ -114,6 +114,7 @@ class PreConstraintTestCase(InspectionFixtureMixin, TransactionTestCase):
     """Base for tests that must be able to write a duplicate (store, date) pair."""
 
     BRAND_TABLE = 'inspections_inspectionbatch'
+    CONSTRAINT = 'uniq_store_inspection_location_date_slot'
 
     @classmethod
     def _has_batch_brand(cls):
@@ -125,14 +126,18 @@ class PreConstraintTestCase(InspectionFixtureMixin, TransactionTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        # Unapplies 0007, which is what drops the unique index. On SQLite a plain
-        # UniqueConstraint lives inside the table definition, so this is the only
-        # route that does not hand-edit a model's Meta from a test.
+        if connection.vendor == 'postgresql':
+            # PostgreSQL can simply drop the constraint that 0007 added.
+            with connection.cursor() as c:
+                c.execute(f"ALTER TABLE inspections_storeinspection "
+                          f"DROP CONSTRAINT IF EXISTS {cls.CONSTRAINT}")
+            return
+        # SQLite keeps a plain UniqueConstraint inside the table definition, so the only
+        # way to remove it without hand-editing a model's Meta is to unapply 0007.
         MigrationExecutor(connection).migrate([('inspections', '0006_remove_photo_zip')])
-        # Rolling back also drops columns added by later migrations, but the model still
-        # declares them, so any InspectionBatch read would fail. Re-create the one this
-        # suite needs; teardown drops it so re-applying the migration stays valid.
-        # Portable SQL: the CI database is PostgreSQL, not SQLite.
+        # Unapplying later migrations also drops columns the model still declares, so any
+        # InspectionBatch read would fail; re-create the one this suite needs and drop it
+        # again in teardown so re-applying the migration stays valid.
         if not cls._has_batch_brand():
             with connection.cursor() as c:
                 c.execute(f"ALTER TABLE {cls.BRAND_TABLE} "
@@ -141,18 +146,24 @@ class PreConstraintTestCase(InspectionFixtureMixin, TransactionTestCase):
     @classmethod
     def tearDownClass(cls):
         try:
-            # The refusal tests deliberately leave duplicates behind, and
-            # re-applying 0007 would (correctly) fail on them. This debris is the
-            # test's, not production's, so it is cleared before the schema goes
-            # back for every other class in the suite.
+            # The refusal tests deliberately leave duplicates behind, and re-adding the
+            # constraint would (correctly) fail on them. This debris is the test's, not
+            # production's, so it is cleared before the schema goes back.
             StoreInspection.objects.all().delete()
-            if cls._has_batch_brand():
+            if connection.vendor == 'postgresql':
                 with connection.cursor() as c:
-                    c.execute(f"ALTER TABLE {cls.BRAND_TABLE} DROP COLUMN brand")
-            executor = MigrationExecutor(connection)
-            executor.migrate(executor.loader.graph.leaf_nodes())
+                    c.execute(f"ALTER TABLE inspections_storeinspection "
+                              f"ADD CONSTRAINT {cls.CONSTRAINT} UNIQUE "
+                              "(location_id, inspection_date, slot)")
+            else:
+                if cls._has_batch_brand():
+                    with connection.cursor() as c:
+                        c.execute(f"ALTER TABLE {cls.BRAND_TABLE} DROP COLUMN brand")
+                executor = MigrationExecutor(connection)
+                executor.migrate(executor.loader.graph.leaf_nodes())
         finally:
             super().tearDownClass()
+
 
 
 
