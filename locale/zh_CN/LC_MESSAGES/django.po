@@ -8684,3 +8684,20 @@ msgstr "自由文本品牌标签，会写入该批次生成的每条巡检。"
 
 msgid "Client management"
 msgstr "客户管理"
+
+msgid "Hongwen customer"
+msgstr "泓问客户"
+
+msgid "Tags"
+msgstr "标签"
+
+msgid ""
+"Labels that change how a client is treated, e.g. mark it a Hongwen customer."
+msgstr "用于改变客户处理方式的标签，例如标记为泓问客户。"
+
+msgid "Marks how this client is treated, e.g. served by the Hongwen helpdesk."
+msgstr "标记该客户的处理方式，例如由泓问服务台服务。"
+
+msgid ""
+"Grouping parent (e.g. Kering for its sub-brand clients); empty = top level"
+msgstr "上级集团（如 Kering 对应其子品牌客户）；留空表示顶级客户"
