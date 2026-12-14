@@ -319,7 +319,7 @@ class Asset(models.Model):
         'companies.Company',
         on_delete=models.CASCADE,
         related_name='assets',
-        verbose_name=_('Company')
+        verbose_name=_('Client')
     )
 
     assigned_to = models.ForeignKey(
@@ -1005,7 +1005,7 @@ class AssetActivityLog(models.Model):
         null=True,
         blank=True,
         related_name='asset_activity_logs',
-        verbose_name=_('Company'),
+        verbose_name=_('Client'),
     )
     operation = models.CharField(
         max_length=20,

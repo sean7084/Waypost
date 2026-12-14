@@ -56,7 +56,7 @@ class CompanyListView(LoginRequiredMixin, UserPassesTestMixin, ListView):
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['title'] = _('Company Management')
+        context['title'] = _('Client Management')
         context['search'] = self.request.GET.get('search', '')
         context['import_url'] = reverse('companies:company_import_csv')
         return context
@@ -75,12 +75,12 @@ class CompanyCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
         return self.request.user.can_manage_companies()
     
     def form_valid(self, form):
-        messages.success(self.request, _('Company created successfully.'))
+        messages.success(self.request, _('Client created successfully.'))
         return super().form_valid(form)
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['title'] = _('Create Company')
+        context['title'] = _('Create Client')
         context['action'] = _('Create')
         return context
 
@@ -98,12 +98,12 @@ class CompanyUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
         return self.request.user.can_manage_companies()
     
     def form_valid(self, form):
-        messages.success(self.request, _('Company updated successfully.'))
+        messages.success(self.request, _('Client updated successfully.'))
         return super().form_valid(form)
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['title'] = _('Edit Company')
+        context['title'] = _('Edit Client')
         context['action'] = _('Update')
         return context
 
@@ -120,12 +120,12 @@ class CompanyDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
         return self.request.user.can_manage_companies()
     
     def delete(self, request, *args, **kwargs):
-        messages.success(request, _('Company deleted successfully.'))
+        messages.success(request, _('Client deleted successfully.'))
         return super().delete(request, *args, **kwargs)
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['title'] = _('Delete Company')
+        context['title'] = _('Delete Client')
         return context
 
 
@@ -290,7 +290,7 @@ class CompanyUserListView(LoginRequiredMixin, UserPassesTestMixin, ListView):
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['title'] = _('Company Contact Management')
+        context['title'] = _('Client Contact Management')
         context['search'] = self.request.GET.get('search', '')
         context['rfq_sender'] = self.request.GET.get('rfq_sender', '')
         context['import_url'] = reverse('companies:company_contact_import_csv')
@@ -308,14 +308,14 @@ class CompanyUserCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView)
         return self.request.user.can_manage_companies()
 
     def form_valid(self, form):
-        messages.success(self.request, _('Company contact added successfully.'))
+        messages.success(self.request, _('Client contact added successfully.'))
         return super().form_valid(form)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['title'] = _('Add Company Contact')
+        context['title'] = _('Add Client Contact')
         context['action'] = _('Create')
-        context['required_fields'] = [_('Name'), _('Company'), _('Role')]
+        context['required_fields'] = [_('Name'), _('Client'), _('Role')]
         return context
 
 
@@ -330,14 +330,14 @@ class CompanyUserUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView)
         return self.request.user.can_manage_companies()
 
     def form_valid(self, form):
-        messages.success(self.request, _('Company contact updated successfully.'))
+        messages.success(self.request, _('Client contact updated successfully.'))
         return super().form_valid(form)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['title'] = _('Edit Company Contact')
+        context['title'] = _('Edit Client Contact')
         context['action'] = _('Update')
-        context['required_fields'] = [_('Name'), _('Company'), _('Role')]
+        context['required_fields'] = [_('Name'), _('Client'), _('Role')]
         return context
 
 
@@ -459,7 +459,7 @@ def company_contact_remove_view(request, pk):
     contact.delete()
     messages.success(
         request,
-        _('Company contact "%(name)s" was removed. User database records were not modified.') % {'name': contact_name}
+        _('Client contact "%(name)s" was removed. User database records were not modified.') % {'name': contact_name}
     )
     return redirect('companies:companyuser_list')
 
@@ -583,7 +583,7 @@ def company_import_csv_view(request):
         if skipped:
             messages.info(request, _('Skipped %(count)s duplicate companies.') % {'count': skipped})
         return render(request, 'common/import_result.html', {
-            'title': _('Company Import Result'),
+            'title': _('Client Import Result'),
             'total_rows': total_rows,
             'processed_rows': created + skipped + len(errors),
             'created': created,
@@ -603,7 +603,7 @@ def company_import_csv_view(request):
             except ValueError as exc:
                 messages.error(request, str(exc))
                 return render(request, 'companies/import_csv.html', {
-                    'title': _('Import Companies from CSV'),
+                    'title': _('Import Clients from CSV'),
                     'form': form,
                     'back_url': reverse('companies:company_list'),
                     'rollback_url': rollback_url,
@@ -623,7 +623,7 @@ def company_import_csv_view(request):
                 normalized_headers, normalized_rows = _normalize_csv_headers_and_rows(headers, rows)
                 _store_import_preview(request, 'company', normalized_headers, normalized_rows)
                 return render(request, 'companies/import_csv.html', {
-                    'title': _('Import Companies from CSV'),
+                    'title': _('Import Clients from CSV'),
                     'form': CSVImportForm(),
                     'back_url': reverse('companies:company_list'),
                     'rollback_url': rollback_url,
@@ -640,7 +640,7 @@ def company_import_csv_view(request):
         form = CSVImportForm()
 
     return render(request, 'companies/import_csv.html', {
-        'title': _('Import Companies from CSV'),
+        'title': _('Import Clients from CSV'),
         'form': form,
         'back_url': reverse('companies:company_list'),
         'rollback_url': rollback_url,
@@ -1062,7 +1062,7 @@ def company_contact_import_csv_view(request):
         if skipped:
             messages.info(request, _('Skipped %(count)s duplicate company contacts.') % {'count': skipped})
         return render(request, 'common/import_result.html', {
-            'title': _('Company Contact Import Result'),
+            'title': _('Client Contact Import Result'),
             'total_rows': total_rows,
             'processed_rows': created + skipped + len(errors),
             'created': created,
@@ -1082,7 +1082,7 @@ def company_contact_import_csv_view(request):
             except ValueError as exc:
                 messages.error(request, str(exc))
                 return render(request, 'companies/import_csv.html', {
-                    'title': _('Import Company Contacts from CSV'),
+                    'title': _('Import Client Contacts from CSV'),
                     'form': form,
                     'back_url': reverse('companies:companyuser_list'),
                     'rollback_url': rollback_url,
@@ -1105,7 +1105,7 @@ def company_contact_import_csv_view(request):
                 normalized_headers, normalized_rows = _normalize_csv_headers_and_rows(headers, rows)
                 _store_import_preview(request, 'company_contact', normalized_headers, normalized_rows)
                 return render(request, 'companies/import_csv.html', {
-                    'title': _('Import Company Contacts from CSV'),
+                    'title': _('Import Client Contacts from CSV'),
                     'form': CSVImportForm(),
                     'back_url': reverse('companies:companyuser_list'),
                     'rollback_url': rollback_url,
@@ -1125,7 +1125,7 @@ def company_contact_import_csv_view(request):
         form = CSVImportForm()
 
     return render(request, 'companies/import_csv.html', {
-        'title': _('Import Company Contacts from CSV'),
+        'title': _('Import Client Contacts from CSV'),
         'form': form,
         'back_url': reverse('companies:companyuser_list'),
         'rollback_url': rollback_url,

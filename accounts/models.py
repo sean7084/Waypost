@@ -224,7 +224,7 @@ class User(AbstractUser):
         null=True,
         blank=True,
         related_name='it_administrators',
-        verbose_name=_('Managed Company'),
+        verbose_name=_('Managed Client'),
         help_text=_('Legacy single company; superseded by Managed Clients.')
     )
     # Multiple clients per administrator (item 5). Additive to the legacy FK above so

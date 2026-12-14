@@ -26,12 +26,12 @@ class CompanyForm(forms.ModelForm):
         widgets = {
             'name': forms.TextInput(attrs={
                 'class': 'form-control',
-                'placeholder': _('Enter company name'),
+                'placeholder': _('Enter client name'),
                 'required': True
             }),
             'code': forms.TextInput(attrs={
                 'class': 'form-control',
-                'placeholder': _('Enter company code (e.g., ISTORE)')
+                'placeholder': _('Enter client code (e.g., ISTORE)')
             }),
             'description': forms.Textarea(attrs={
                 'class': 'form-control',
