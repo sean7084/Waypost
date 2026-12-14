@@ -1432,6 +1432,159 @@ the private/public boundary cannot be crossed by a stray idiom that works on a d
 
 ---
 
+## ADR-0025: One Client Entity for Helpdesk Customers, Unified Directory, Split Admin Roles
+
+**Status**: Accepted  
+**Date**: 2026-12-14  
+**Authors**: Sean Liu (with Qoder)
+
+### Context
+
+Three related seams showed up while re-homing the 2026 Kering data:
+
+1. `hongwen.Customer` duplicated `companies.Company`. Two "who is this outside party" tables
+   meant two directories, two admin surfaces, and no way to express "this client is also a
+   helpdesk customer" without inventing a join.
+2. The web user list **excluded** anyone with a `HongwenProfile` (ADR-0021). In practice this hid
+   real accounts: an email visible nowhere in `/accounts/users/` still blocked user creation as
+   "username already exists".
+3. One `it_administrator` role governed both Waypost operations and Hongwen helpdesk
+   administration, so a helpdesk-only admin had to be granted platform-wide authority.
+
+### Decision
+
+- **Customers become tagged clients.** `Company.tags` (JSON list) with a `hongwen-customer` marker;
+  `Company.is_hongwen_customer` and `Company.hongwen_customers()` are the only scoping hooks.
+  Chat identification proposes tagged clients only. `hongwen.Customer` is deleted
+  (`hongwen/0003`–`0005`).
+- **The column name stays `customer_id`.** `vector_store.py` and `triage/engine.py` filter on
+  `d.customer_id` in raw SQL, so stage 3 renames `customer_company` back to `customer` rather than
+  introducing a new name. `NULL` continues to mean global.
+- **One directory.** The profile-based exclusion from ADR-0021 is reversed: staff and customers
+  share `/accounts/users/`, with role-based row visibility and a `user_type` filter. ADR-0021 is
+  superseded **in that respect only** — its single-user-table and `tv` claim decisions stand.
+- **Role split.** `it_administrator` is relabelled **Waypost Administrator** and a new
+  `hongwen_administrator` is introduced. The *code* is unchanged and a data migration grants every
+  existing IT administrator the new Hongwen role, so the release cannot lock anyone out.
+
+### Consequences
+
+- Positive: one client record per outside party; the directory matches reality; helpdesk admin no
+  longer implies platform admin.
+- Trade-off: `tags` is a JSON list, so `tags__contains` cannot be used on SQLite. The helper filters
+  in Python instead — acceptable at client counts of tens, and it keeps one code path for both
+  backends.
+- Trade-off: relabelled role text changes existing tests that assert on strings; updated rather than
+  special-cased.
+- **Migration ordering is load-bearing.** Adding FKs, then `RunPython` writes to
+  `companies_company`, then further DDL in one transaction fails on PostgreSQL with *"cannot ALTER
+  TABLE ... because it has pending trigger events"*. It passes on SQLite and passes in CI (empty
+  database, so the mapping is a no-op) and only reproduces when replayed against a real data copy.
+  Hence DDL / DML / DDL are three separate migrations.
+
+### References
+
+`companies/models.py`, `hongwen/models.py`, `hongwen/migrations/0003`–`0005`,
+`accounts/models.py`, `accounts/views.py`, `templates/accounts/user_list.html`,
+`docs/OPERATIONS_RUNBOOK.md` §9, ADR-0021 (superseded in part)
+
+---
+
+## ADR-0026: Self-Service Password Reset Reusing the Database SMTP Config
+
+**Status**: Accepted  
+**Date**: 2026-12-14  
+**Authors**: Sean Liu (with Qoder)
+
+### Context
+
+`accounts/login/` had no recovery path: a locked-out user needed an administrator. Production
+SMTP is configured **per row** in `SystemSMTPSettings` (not via settings/env), and Hongwen staff
+and customers share one user table with optional 2FA and some accounts carrying unusable passwords.
+
+### Decision
+
+- Use Django's stock reset views, subclassed and namespaced under `accounts:` so URLs, templates and
+  the login-card shell stay consistent with the rest of the app.
+- `PASSWORD_RESET_TIMEOUT = 3600`: the plan asked for one hour rather than Django's 3-day default.
+- **`post_reset_login = False`.** Auto-login after reset would silently bypass the 2FA step this
+  deployment relies on; the user must sign in again.
+- Mail is sent through the same active `SystemSMTPSettings` backend the rest of the app uses, so no
+  new credential is introduced and rotation stays in one place.
+- Response shape is uniform (unknown address, inactive and unusable-password accounts all render the
+  same "check your email" page) to avoid account enumeration.
+- Templates are rendered inside the login card with the site language; the email body is translated.
+
+### Consequences
+
+- Positive: no admin round-trip for lockouts; no new secret to manage; enumeration resistance kept.
+- Trade-off: a reset link is a 1-hour bearer credential. Mitigated by the short window,
+  single-use token and no auto-login.
+- Trade-off: because 2FA is preserved, reset is not a 2FA recovery path — a user who lost their
+  second factor still needs an administrator. Documented rather than silently allowed.
+
+### References
+
+`accounts/views.py`, `accounts/urls.py`, `accounts/templates/accounts/password_reset_*`,
+`waypost/settings.py`, `accounts/tests_password_reset.py`
+
+---
+
+## ADR-0027: Client Groups, Multi-Client Scope, and Removal of the Division Layer
+
+**Status**: Accepted  
+**Date**: 2026-12-14  
+**Authors**: Sean Liu (with Qoder)
+
+### Context
+
+The 2026 Kering import put every brand under one umbrella client with one `Division` per brand.
+That made brand-scoping work but conflicted with the target model, where each brand is a **client**
+that owns its own orders, assets and locations, while a holding company provides unified visibility.
+`Division` then became a second way to say the same thing: choosing a brand and choosing a client
+were the same decision twice.
+
+### Decision
+
+- **Hierarchy:** `Company.parent_company` (self FK) with `get_descendant_ids()`. Assigning an
+  administrator to a group grants every descendant; group cycles are rejected in the form.
+- **Multi-client scope:** `User.managed_companies` M2M. Shipped **additively** — the legacy
+  `managed_company` FK is retained and seeded by migration, and scoping unions both, so no existing
+  assignment changes meaning.
+- **Division removed.** `InspectionBatch.brand` and `StoreInspection.brand_name` carry the brand as
+  free text; `get_accessible_divisions()` and the `managed_divisions` arms of scoping are deleted.
+  API surface (`/api/v1/divisions/`, `?division=`, `division`/`division_name` keys) was removed after
+  confirming the WeChat mini-program reads none of it.
+- **IT Warehouse is a location type, not a flag.** Only `it_warehouse` renders zone/rack/shelf;
+  legacy `warehouse` rows keep their type and lose the slot fields, which is what the physical
+  reality (one warehouse with real racking, 45 without) required.
+- **Re-home is an operator command**, `rehome_kering_to_subbrands`, dry-run by default, with
+  unmatched brands reported rather than guessed. Batch ownership is computed **before** the bulk
+  updates, and a batch is only claimed when every one of its inspections maps to the same client.
+
+### Consequences
+
+- Positive: one authoritative structure (client + optional group); no double selection; fewer tables.
+- Trade-off: brand labels are now free text, so consistency depends on the importer and on admin
+  discipline. Chosen deliberately over keeping a whole model layer.
+- Trade-off: removing the `Division` model makes historical import reporting depend on `brand_name`;
+  verified populated for 178/178 inspections before the drop.
+- **Deleting a prod row requires an FK/CASCADE audit.** The umbrella client looked empty (0
+  locations, 0 assets, 0 inspections) yet five `InspectionBatch` rows still pointed at it with
+  `on_delete=CASCADE`; deleting it would have destroyed them. The guard enumerates concrete FK
+  columns instead of trusting the obvious children.
+- Migration numbers collided twice during integration (`companies/0016`, `accounts/0025`); both were
+  renumbered with corrected dependencies rather than resolved by an automatic merge.
+
+### References
+
+`companies/models.py`, `accounts/models.py`, `inspections/models.py`, `hongwen/models.py`,
+`inspections/management/commands/rehome_kering_to_subbrands.py`, migrations
+`accounts/0025`–`0028`, `companies/0016`–`0018`, `assets/0016`, `inspections/0008`,
+PRs #132, #133, #136, #139, #143
+
+---
+
 ## ADR Template
 
 When creating new ADRs, follow this template:
@@ -1460,4 +1613,4 @@ Links to related files, migrations, discussions
 
 ---
 
-*Last Updated: November 19, 2026*
+*Last Updated: December 14, 2026*
