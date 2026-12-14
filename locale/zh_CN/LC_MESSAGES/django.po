@@ -7838,13 +7838,17 @@ msgstr "从Excel导入"
 msgid "Import Quotations from Excel"
 msgstr "从Excel导入报价单"
 
-msgid "Upload quotations issued outside the system, review every line, then confirm."
+msgid ""
+"Upload quotations issued outside the system, review every line, then "
+"confirm."
 msgstr "上传系统外开具的报价单，逐行核对后再确认。"
 
 msgid "Upload files"
 msgstr "上传文件"
 
-msgid "Applied to every file in this batch; you can change it per file in the preview."
+msgid ""
+"Applied to every file in this batch; you can change it per file in the "
+"preview."
 msgstr "应用于本批次的每个文件；可在预览中按文件单独修改。"
 
 msgid "Quotation Excel files"
@@ -7859,7 +7863,9 @@ msgstr "上传并预览"
 msgid "Expected layout"
 msgstr "期望的表格布局"
 
-msgid "The first visible sheet containing a quotation header row is read. Other sheets are ignored."
+msgid ""
+"The first visible sheet containing a quotation header row is read. Other "
+"sheets are ignored."
 msgstr "只读取第一个含报价单表头行的可见工作表，其余工作表忽略。"
 
 msgid "Required columns"
@@ -7874,7 +7880,9 @@ msgstr "To/Attn/Tel 标签对应的客户、联系人与电话"
 msgid "Quote date and validity date, the VAT totals and the Remark line"
 msgstr "报价日期与有效期、税金合计以及 Remark 备注行"
 
-msgid "Limits: 10 files per batch, 10MB per file, 15MB per batch, 200 lines per file."
+msgid ""
+"Limits: 10 files per batch, 10MB per file, 15MB per batch, 200 lines per "
+"file."
 msgstr "限制：每批最多10个文件，单文件10MB，整批15MB，单文件200行。"
 
 msgid "Import was not confirmed."
@@ -7955,7 +7963,9 @@ msgstr "请至少选择一个 .xlsx 文件。"
 msgid "Too many files. Maximum is %(count)s per batch."
 msgstr "文件过多，每批最多 %(count)s 个。"
 
-msgid "%(name)s: only .xlsx files are supported. Legacy .xls must be re-saved as .xlsx."
+msgid ""
+"%(name)s: only .xlsx files are supported. Legacy .xls must be re-saved as "
+".xlsx."
 msgstr "%(name)s：仅支持 .xlsx 文件，旧版 .xls 请另存为 .xlsx。"
 
 msgid "%(name)s: only .xlsx files are supported."
@@ -8051,7 +8061,8 @@ msgstr "%(file)s 第 %(row)s 行"
 msgid "%(where)s: the selected catalog item is no longer available."
 msgstr "%(where)s：所选目录条目已不可用。"
 
-msgid "%(where)s: every line must be mapped, created, or skipped before confirming."
+msgid ""
+"%(where)s: every line must be mapped, created, or skipped before confirming."
 msgstr "%(where)s：确认前每行必须映射、新建或跳过。"
 
 msgid "All lines in %(name)s are skipped — nothing to import."
@@ -8063,13 +8074,14 @@ msgstr "已创建 %(count)s 张报价单：%(numbers)s。"
 msgid "Quotation Import Result"
 msgstr "报价单导入结果"
 
-msgid "Rollback blocked: imported catalog entries are referenced by other records."
+msgid ""
+"Rollback blocked: imported catalog entries are referenced by other records."
 msgstr "回滚被阻止：导入创建的目录条目已被其他记录引用。"
 
 msgid "Import status"
 msgstr "导入状态"
-# Hongwen staff admin (PR5)
 
+# Hongwen staff admin (PR5)
 msgid "%(success)s uploaded, %(failure)s failed."
 msgstr "已上传 %(success)s 个，失败 %(failure)s 个。"
 
@@ -8160,7 +8172,8 @@ msgstr "客户名称"
 msgid "Customer Users"
 msgstr "客户用户"
 
-msgid "Customer accounts sign in through WeChat; permissions gate the customer API."
+msgid ""
+"Customer accounts sign in through WeChat; permissions gate the customer API."
 msgstr "客户账号通过微信登录；权限位控制客户 API 的访问。"
 
 msgid "Customer accounts, permission bits and token versions"
@@ -8178,7 +8191,9 @@ msgstr "客户用户 %(name)s 已创建。"
 msgid "Customer user %(name)s deleted."
 msgstr "客户用户 %(name)s 已删除。"
 
-msgid "Customer users, knowledge-base documents and playbooks scoped to this company become global (unassigned); chat history is kept."
+msgid ""
+"Customer users, knowledge-base documents and playbooks scoped to this "
+"company become global (unassigned); chat history is kept."
 msgstr "归属于该公司的客户用户、知识库文档与排障剧本将变为全局（未分配）；聊天记录会保留。"
 
 msgid "Customers"
@@ -8457,7 +8472,8 @@ msgstr "标题过长（最多 255 个字符）。"
 msgid "Token Version"
 msgstr "令牌版本"
 
-msgid "Token version bumped for %(name)s; all existing sign-ins are now invalid."
+msgid ""
+"Token version bumped for %(name)s; all existing sign-ins are now invalid."
 msgstr "已提升 %(name)s 的令牌版本；其现有登录全部失效。"
 
 msgid "Type a message and press Enter..."
@@ -8481,7 +8497,8 @@ msgstr "上传失败。"
 msgid "Upload rejected."
 msgstr "上传被拒绝。"
 
-msgid "Upload source documents, inspect extracted chunks, replace or remove them"
+msgid ""
+"Upload source documents, inspect extracted chunks, replace or remove them"
 msgstr "上传源文档、查看提取的分块、替换或删除文档"
 
 msgid "Uploaded %(name)s."
@@ -8517,7 +8534,9 @@ msgstr "泓问知识库"
 msgid "Hongwen profile updated."
 msgstr "泓问客户资料已更新。"
 
-msgid "Hongwen staff console - every question answered, living water from the source. What would you like to test today?"
+msgid ""
+"Hongwen staff console - every question answered, living water from the "
+"source. What would you like to test today?"
 msgstr "泓问管理台——有问必答，源头活水。今天想测试点什么？"
 
 msgid "When a document has the same name"
@@ -8535,3 +8554,14 @@ msgstr "个文档"
 msgid "session_id is required."
 msgstr "必须提供 session_id。"
 
+msgid "Parent Group"
+msgstr "上级集团"
+
+msgid "Group"
+msgstr "集团"
+
+msgid "Top level (no group)"
+msgstr "顶级（无集团）"
+
+msgid "A company cannot be grouped under one of its own descendants."
+msgstr "公司不能归属于其自身的下级。"
