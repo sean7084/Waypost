@@ -15,8 +15,8 @@ from django.views.decorators.http import require_POST
 from django.urls import reverse_lazy, reverse
 from django.utils.translation import gettext_lazy as _
 from django.db.models import Q
-from .models import Company, Division, Location, CompanyUser, ImportRunChange
-from .forms import CompanyForm, DivisionForm, LocationForm, CompanyUserForm, CSVImportForm
+from .models import Company, Location, CompanyUser, ImportRunChange
+from .forms import CompanyForm, LocationForm, CompanyUserForm, CSVImportForm
 from accounts.models import User
 from utils.csv_import import read_csv_rows_with_fallback, normalize_headers_and_rows
 from utils.import_rollback import (
@@ -126,106 +126,6 @@ class CompanyDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['title'] = _('Delete Company')
-        return context
-
-
-class DivisionListView(LoginRequiredMixin, UserPassesTestMixin, ListView):
-    """
-    View for listing divisions.
-    """
-    model = Division
-    template_name = 'companies/division_list.html'
-    context_object_name = 'divisions'
-    paginate_by = 20
-    
-    def test_func(self):
-        return self.request.user.can_manage_companies()
-    
-    def get_queryset(self):
-        queryset = Division.objects.select_related('company').all()
-        
-        # Search functionality
-        search = self.request.GET.get('search')
-        if search:
-            queryset = queryset.filter(
-                Q(name__icontains=search) |
-                Q(description__icontains=search) |
-                Q(company__name__icontains=search)
-            )
-        
-        return queryset.order_by('company__name', 'name')
-    
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['title'] = _('Division Management')
-        context['search'] = self.request.GET.get('search', '')
-        return context
-
-
-class DivisionCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
-    """
-    View for creating new divisions.
-    """
-    model = Division
-    form_class = DivisionForm
-    template_name = 'companies/division_form.html'
-    success_url = reverse_lazy('companies:division_list')
-    
-    def test_func(self):
-        return self.request.user.can_manage_companies()
-    
-    def form_valid(self, form):
-        messages.success(self.request, _('Division created successfully.'))
-        return super().form_valid(form)
-    
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['title'] = _('Create Division')
-        context['action'] = _('Create')
-        return context
-
-
-class DivisionUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
-    """
-    View for updating divisions.
-    """
-    model = Division
-    form_class = DivisionForm
-    template_name = 'companies/division_form.html'
-    success_url = reverse_lazy('companies:division_list')
-    
-    def test_func(self):
-        return self.request.user.can_manage_companies()
-    
-    def form_valid(self, form):
-        messages.success(self.request, _('Division updated successfully.'))
-        return super().form_valid(form)
-    
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['title'] = _('Edit Division')
-        context['action'] = _('Update')
-        return context
-
-
-class DivisionDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
-    """
-    View for deleting divisions.
-    """
-    model = Division
-    template_name = 'companies/division_confirm_delete.html'
-    success_url = reverse_lazy('companies:division_list')
-    
-    def test_func(self):
-        return self.request.user.can_manage_companies()
-    
-    def delete(self, request, *args, **kwargs):
-        messages.success(request, _('Division deleted successfully.'))
-        return super().delete(request, *args, **kwargs)
-    
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['title'] = _('Delete Division')
         return context
 
 

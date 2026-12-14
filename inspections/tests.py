@@ -17,7 +17,7 @@ from django.test import SimpleTestCase, TestCase
 from openpyxl import load_workbook
 
 from assets.models import Asset
-from companies.models import Company, Division, Location
+from companies.models import Company, Location
 from inspections.constants import (
     COVER_PAGE_DEVICE_LABELS,
     COVER_PAGE_SUMMARY_LABELS,

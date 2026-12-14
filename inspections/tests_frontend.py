@@ -15,7 +15,7 @@ from django.urls import reverse
 from openpyxl import load_workbook
 
 from accounts.models import AdminRole
-from companies.models import Company, Division, Location
+from companies.models import Company, Location
 from inspections.forms import AssetListExportForm, InspectionBatchByBrandForm
 from inspections.models import InspectionBatch, InspectionDevice, StoreInspection
 from inspections.services.asset_list_export import export_asset_list

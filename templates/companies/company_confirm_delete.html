@@ -146,7 +146,6 @@
                 </p>
                 
                 <ul class="mb-2">
-                    <li>{% blocktrans count divisions=object.divisions.count %}{{ divisions }} division{% plural %}{{ divisions }} divisions{% endblocktrans %}</li>
                     <li>{% blocktrans count locations=object.locations.count %}{{ locations }} location{% plural %}{{ locations }} locations{% endblocktrans %}</li>
                     <li>{% blocktrans count users=object.companyuser_set.count %}{{ users }} company user assignment{% plural %}{{ users }} company user assignments{% endblocktrans %}</li>
                     <li>{% trans "All associated assets and audit records" %}</li>
@@ -163,10 +162,6 @@
         <div class="col-lg-4">
             <!-- Statistics -->
             <div class="stat-card">
-                <div class="stat-number text-primary">{{ object.divisions.count }}</div>
-                <div class="stat-label">
-                    {% blocktrans count divisions=object.divisions.count %}Division{% plural %}Divisions{% endblocktrans %}
-                </div>
             </div>
             
             <div class="stat-card">

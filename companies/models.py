@@ -1,7 +1,7 @@
 """
-Company and Division models for Waypost.
+Company models for Waypost.
 This module defines the organizational structure models that support
-multi-company and multi-division asset management.
+multi-company asset management.
 """
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -18,7 +18,7 @@ from quotations.template_registry import (
 class Company(models.Model):
     """
     Company model representing different organizations using the system.
-    Each company can have multiple divisions and manage their own assets.
+    Each company manages its own assets.
     """
     
     # Company status choices
@@ -219,137 +219,6 @@ class Company(models.Model):
         return self.primary_contact_company_user
 
 
-class Division(models.Model):
-    """
-    Division model representing departments or divisions within a company.
-    Each division can have its own asset management and user access controls.
-    """
-    
-    # Division status choices
-    class DivisionStatus(models.TextChoices):
-        ACTIVE = 'active', _('Active')
-        INACTIVE = 'inactive', _('Inactive')
-        MERGED = 'merged', _('Merged')
-    
-    # Basic division information
-    company = models.ForeignKey(
-        Company,
-        on_delete=models.CASCADE,
-        related_name='divisions',
-        verbose_name=_('Company'),
-        help_text=_('Company this division belongs to')
-    )
-    
-    name = models.CharField(
-        max_length=200,
-        verbose_name=_('Division Name'),
-        help_text=_('Name of the division or department')
-    )
-    
-    code = models.CharField(
-        max_length=20,
-        blank=True,
-        verbose_name=_('Division Code'),
-        help_text=_('Unique identifier code for the division within the company (optional)')
-    )
-    
-    description = models.TextField(
-        blank=True,
-        verbose_name=_('Description'),
-        help_text=_('Brief description of the division')
-    )
-    
-    # Division hierarchy
-    parent_division = models.ForeignKey(
-        'self',
-        on_delete=models.CASCADE,
-        blank=True,
-        null=True,
-        related_name='subdivisions',
-        verbose_name=_('Parent Division'),
-        help_text=_('Parent division if this is a sub-division')
-    )
-    
-    # Contact information
-    manager = models.ForeignKey(
-        'accounts.User',
-        on_delete=models.SET_NULL,
-        blank=True,
-        null=True,
-        related_name='division_manager_for',
-        verbose_name=_('Division Manager'),
-        help_text=_('User responsible for managing this division')
-    )
-    
-    phone_regex = RegexValidator(
-        regex=r'^\+?1?\d{9,15}$',
-        message=_("Phone number must be entered in the format: '+999999999'. Up to 15 digits allowed.")
-    )
-    
-    phone_number = models.CharField(
-        validators=[phone_regex],
-        max_length=17,
-        blank=True,
-        verbose_name=_('Phone Number')
-    )
-    
-    email = models.EmailField(
-        blank=True,
-        verbose_name=_('Email'),
-        help_text=_('Division contact email')
-    )
-    
-    # Location information
-    location = models.CharField(
-        max_length=200,
-        blank=True,
-        verbose_name=_('Location'),
-        help_text=_('Physical location of the division')
-    )
-    
-    building = models.CharField(
-        max_length=100,
-        blank=True,
-        verbose_name=_('Building'),
-        help_text=_('Building name or number')
-    )
-    
-    floor = models.CharField(
-        max_length=50,
-        blank=True,
-        verbose_name=_('Floor'),
-        help_text=_('Floor number or name')
-    )
-    
-    room = models.CharField(
-        max_length=50,
-        blank=True,
-        verbose_name=_('Room'),
-        help_text=_('Room number or name')
-    )
-    
-    # Division settings
-    status = models.CharField(
-        max_length=20,
-        choices=DivisionStatus.choices,
-        default=DivisionStatus.ACTIVE,
-        verbose_name=_('Status'),
-        help_text=_('Current status of the division')
-    )
-    
-    # Budget and cost center
-    budget_code = models.CharField(
-        max_length=50,
-        blank=True,
-        verbose_name=_('Budget Code'),
-        help_text=_('Budget or cost center code for this division')
-    )
-    
-    # Metadata
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_('Created At'))
-    updated_at = models.DateTimeField(auto_now=True, verbose_name=_('Updated At'))
-
-
 class Location(models.Model):
     """
     Location model representing physical locations within companies.
@@ -436,14 +305,6 @@ class Location(models.Model):
         verbose_name=_('Company')
     )
     
-    division = models.ForeignKey(
-        'Division',
-        on_delete=models.CASCADE,
-        related_name='locations',
-        blank=True,
-        null=True,
-        verbose_name=_('Division')
-    )
     
     parent_location = models.ForeignKey(
         'self',
@@ -785,15 +646,6 @@ class CompanyUser(models.Model):
         help_text=_('User role within the company')
     )
     
-    division = models.ForeignKey(
-        Division,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='division_users',
-        verbose_name=_('Division'),
-        help_text=_('Primary division for this user')
-    )
     
     location = models.ForeignKey(
         Location,
@@ -946,8 +798,6 @@ class CompanyUser(models.Model):
         """Return locations this user can access."""
         if self.role == self.CompanyRole.ADMIN:
             return self.company.locations.all()
-        elif self.division:
-            return self.division.locations.all()
         elif self.location:
             return Location.objects.filter(pk=self.location.pk)
         return Location.objects.none()

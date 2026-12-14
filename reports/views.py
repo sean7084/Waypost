@@ -12,7 +12,7 @@ from django.utils.translation import gettext_lazy as _
 from datetime import datetime, timedelta
 
 from assets.models import Asset, AssetCategory, AssetBrand, AssetAssignment, AssetMaintenance
-from companies.models import Company, Division, Location
+from companies.models import Company, Location
 from quotations.models import Quotation
 from .models import ReportTemplate, GeneratedReport
 

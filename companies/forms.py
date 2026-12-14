@@ -6,7 +6,7 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 from django.core.exceptions import ValidationError
 from django.contrib.auth import get_user_model
-from .models import Company, Division, Location, CompanyUser
+from .models import Company, Location, CompanyUser
 
 User = get_user_model()
 
@@ -95,104 +95,6 @@ class CompanyForm(forms.ModelForm):
         if contact and self.instance.pk and contact.company_id != self.instance.pk:
             raise forms.ValidationError(_('Selected contact must belong to this company.'))
         return contact
-
-
-class DivisionForm(forms.ModelForm):
-    """
-    Form for creating and updating divisions.
-    """
-    
-    class Meta:
-        model = Division
-        fields = [
-            'company', 'name', 'code', 'description', 'parent_division',
-            'manager', 'phone_number', 'email', 'location', 'building',
-            'floor', 'room', 'status', 'budget_code'
-        ]
-        widgets = {
-            'company': forms.Select(attrs={
-                'class': 'form-select',
-                'required': True
-            }),
-            'name': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': _('Enter division name'),
-                'required': True
-            }),
-            'code': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': _('Enter division code (optional, e.g., IT, HR, FIN)')
-            }),
-            'description': forms.Textarea(attrs={
-                'class': 'form-control',
-                'rows': 3,
-                'placeholder': _('Enter division description')
-            }),
-            'parent_division': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'manager': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'phone_number': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': _('+1234567890')
-            }),
-            'email': forms.EmailInput(attrs={
-                'class': 'form-control',
-                'placeholder': _('division@company.com')
-            }),
-            'location': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': _('Enter location')
-            }),
-            'building': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': _('Building name or number')
-            }),
-            'floor': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': _('Floor number')
-            }),
-            'room': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': _('Room number')
-            }),
-            'status': forms.Select(attrs={
-                'class': 'form-select'
-            }),
-            'budget_code': forms.TextInput(attrs={
-                'class': 'form-control',
-                'placeholder': _('Budget or cost center code')
-            })
-        }
-    
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        
-        # Filter parent divisions based on selected company
-        if 'company' in self.data:
-            try:
-                company_id = int(self.data.get('company'))
-                self.fields['parent_division'].queryset = Division.objects.filter(company_id=company_id)
-            except (ValueError, TypeError):
-                pass
-        elif self.instance.pk and self.instance.company:
-            self.fields['parent_division'].queryset = Division.objects.filter(
-                company=self.instance.company
-            ).exclude(pk=self.instance.pk)
-        else:
-            self.fields['parent_division'].queryset = Division.objects.none()
-        
-        # Filter managers to users with appropriate roles
-        self.fields['manager'].queryset = self.fields['manager'].queryset.filter(
-            roles__code__in=['superadmin', 'it_administrator']
-        ).distinct()
-        self.fields['manager'].empty_label = _('Select manager (optional)')
-        
-        # Make code field explicitly optional
-        self.fields['code'].required = False
-        self.fields['code'].help_text = _('Optional: Unique identifier code for the division within the company')
 
 
 class LocationForm(forms.ModelForm):

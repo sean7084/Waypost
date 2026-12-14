@@ -321,14 +321,7 @@ class Asset(models.Model):
         related_name='assets',
         verbose_name=_('Company')
     )
-    division = models.ForeignKey(
-        'companies.Division',
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='assets',
-        verbose_name=_('Division')
-    )
+
     assigned_to = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

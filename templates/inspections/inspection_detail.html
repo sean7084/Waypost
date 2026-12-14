@@ -24,7 +24,7 @@
             </h1>
             <div class="text-muted small d-flex flex-wrap gap-3">
                 <span><i class="fas fa-hashtag me-1"></i>{{ inspection.jda_code|default:"-" }}</span>
-                <span><i class="fas fa-tag me-1"></i>{{ inspection.brand_name|default:inspection.division.name|default:"-" }}</span>
+                <span><i class="fas fa-tag me-1"></i>{{ inspection.brand_name|default:"-" }}</span>
                 <span><i class="fas fa-calendar me-1"></i>{{ inspection.inspection_date|date:"SHORT_DATE_FORMAT" }}</span>
                 <span><i class="fas fa-user-cog me-1"></i>{{ inspection.engineer.get_full_name|default:"-" }}</span>
                 {% with status=inspection.status %}

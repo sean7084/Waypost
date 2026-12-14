@@ -7,7 +7,7 @@ from assets.models import (
     Asset, AssetCategory, AssetBrand, AssetModel,
     AssetAssignment, AssetMaintenance
 )
-from companies.models import Company, Division, Location, CompanyUser
+from companies.models import Company, Location, CompanyUser
 from accounts.models import User
 
 
@@ -49,31 +49,14 @@ class CompanySerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at', 'updated_at']
 
 
-class DivisionSerializer(serializers.ModelSerializer):
-    """Serializer for Division model."""
-    company_name = serializers.CharField(source='company.name', read_only=True)
-
-    class Meta:
-        model = Division
-        fields = [
-            'id', 'name', 'code', 'description', 'company',
-            'company_name', 'parent_division', 'manager', 'phone_number',
-            'email', 'location', 'building', 'floor', 'room',
-            'status', 'budget_code', 'created_at', 'updated_at'
-        ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
-
-
 class LocationSerializer(serializers.ModelSerializer):
     """Serializer for Location model."""
     company_name = serializers.CharField(source='company.name', read_only=True)
-    division_name = serializers.CharField(source='division.name', read_only=True)
-
     class Meta:
         model = Location
         fields = [
             'id', 'name', 'name_en', 'code', 'code_2', 'description', 'company', 'company_name',
-            'division', 'division_name', 'parent_location', 'location_type',
+            'parent_location', 'location_type',
             'status', 'area_size', 'capacity', 'address_line1', 'address_line2',
             'city', 'state_province', 'postal_code', 'country', 'chinese_address',
             'contact', 'manager', 'phone_number', 'email', 'latitude', 'longitude',
@@ -167,7 +150,6 @@ class AssetSerializer(serializers.ModelSerializer):
     brand_name = serializers.CharField(source='brand.name', read_only=True)
     model_name = serializers.CharField(source='model.name', read_only=True)
     company_name = serializers.CharField(source='company.name', read_only=True)
-    division_name = serializers.CharField(source='division.name', read_only=True)
     assigned_to_name = serializers.SerializerMethodField()
     location_name = serializers.CharField(source='location.name', read_only=True)
     created_by_name = serializers.CharField(source='created_by.get_full_name', read_only=True)
@@ -178,7 +160,7 @@ class AssetSerializer(serializers.ModelSerializer):
             'id', 'asset_number', 'description', 'category', 'category_name',
             'brand', 'brand_name', 'model', 'model_name',
             'serial_number', 'barcode', 'company', 'company_name',
-            'division', 'division_name', 'assigned_to', 'assigned_to_name',
+            'assigned_to', 'assigned_to_name',
             'location', 'location_name', 'current_location',
             'status', 'condition', 'purchase_price', 'current_value',
             'purchase_date', 'warranty_start_date', 'warranty_end_date',

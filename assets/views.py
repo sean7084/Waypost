@@ -41,7 +41,7 @@ from .forms import (
     hardware_category_queryset,
     hardware_model_queryset,
 )
-from companies.models import Company, Division, Location, ImportRunChange
+from companies.models import Company, Location, ImportRunChange
 from utils.csv_import import read_csv_rows_with_fallback
 from utils.import_rollback import (
     snapshot_instance,

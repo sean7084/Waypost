@@ -20,7 +20,7 @@
             </h1>
             <div class="text-muted small">
                 <span class="badge bg-light text-dark border me-2">{{ batch.get_source_display }}</span>
-                {% if batch.division %}<span class="me-2"><i class="fas fa-tag me-1"></i>{{ batch.division.name }}</span>{% endif %}
+                {% if batch.brand %}<span class=\"me-2\"><i class=\"fas fa-tag me-1\"></i>{{ batch.brand }}</span>{% endif %}
                 <span class="me-2"><i class="fas fa-calendar me-1"></i>{{ batch.start_date|date:"DATE_FORMAT" }} - {{ batch.end_date|date:"DATE_FORMAT" }}</span>
                 {% if batch.engineer %}<span class="me-2"><i class="fas fa-user-cog me-1"></i>{{ batch.engineer.get_full_name }}</span>{% endif %}
             </div>
@@ -115,7 +115,7 @@
                                 </a>
                             </td>
                             <td><code>{{ inspection.jda_code|default:"-" }}</code></td>
-                            <td>{{ inspection.brand_name|default:inspection.division.name|default:"-" }}</td>
+                            <td>{{ inspection.brand_name|default:"-" }}</td>
                             <td>{{ inspection.engineer.get_full_name|default:"-" }}</td>
                             <td>
                                 {% with status=inspection.status %}

@@ -15,7 +15,7 @@ from PIL import Image
 from rest_framework.test import APIClient
 
 from accounts.models import AdminRole
-from companies.models import Company, Division, Location
+from companies.models import Company, Location
 from inspections.forms import WifiWeakPointFormSet
 from inspections.models import (
     InspectionBatch, InspectionDevice, InspectionWifiWeakPoint, StoreInspection,

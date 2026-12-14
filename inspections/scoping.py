@@ -18,7 +18,7 @@ from inspections.models import InspectionBatch
 def scoped_inspections(user):
     """Return the ``StoreInspection`` queryset the given user may see."""
     return user.get_assigned_inspections().select_related(
-        'batch', 'company', 'division', 'location', 'engineer'
+        'batch', 'company', 'location', 'engineer'
     )
 
 

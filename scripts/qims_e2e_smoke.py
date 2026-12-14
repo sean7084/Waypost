@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.contrib.auth import get_user_model
 
 from assets.models import AssetBrand, AssetCategory, AssetModel
-from companies.models import Company, CompanyUser, Division, Location
+from companies.models import Company, CompanyUser, Location
 from deliveries.models import DeliveryOrder
 from invoices.models import EmailDispatch, InvoiceInfo, WeeklyOrderBatch
 from products.models import ProductPrice

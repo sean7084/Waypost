@@ -9,7 +9,7 @@ from django.test import Client
 from django.urls import reverse
 
 from assets.models import AssetBrand, AssetModel
-from companies.models import Company, CompanyUser, Division, Location
+from companies.models import Company, CompanyUser, Location
 from products.models import ProductPrice
 from quotations.models import Quotation, QuotationItem
 

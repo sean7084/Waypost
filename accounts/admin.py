@@ -34,7 +34,7 @@ class UserAdmin(BaseUserAdmin):
     list_filter = ('roles', 'service_cities', 'two_factor_enabled', 'is_active', 'is_staff', 'is_superuser', 'date_joined', 'language_preference')
     search_fields = ('username', 'first_name', 'last_name', 'chinese_name', 'email', 'phone_number', 'employee_id')
     ordering = ('username',)
-    filter_horizontal = ('roles', 'groups', 'user_permissions', 'managed_divisions', 'managed_locations', 'service_cities')
+    filter_horizontal = ('roles', 'groups', 'user_permissions', 'managed_companies', 'managed_locations', 'service_cities')
     
     # Define fieldsets for the admin form
     fieldsets = (
@@ -45,7 +45,7 @@ class UserAdmin(BaseUserAdmin):
             'fields': ('first_name', 'last_name', 'chinese_name', 'email', 'phone_number', 'profile_image', 'employee_id')
         }),
         (_('Administrator Role System'), {
-            'fields': ('roles', 'managed_company', 'managed_divisions', 'managed_locations'),
+            'fields': ('roles', 'managed_companies', 'managed_locations'),
             'description': _('Configure administrator access levels and scope')
         }),
         (_('Field Engineer (Mini Program)'), {
@@ -54,9 +54,9 @@ class UserAdmin(BaseUserAdmin):
             'description': _('Cities/regions this field engineer covers; used by the WeChat mini program.')
         }),
         (_('Company Association'), {
-            'fields': ('company', 'division'),
+            'fields': ('company',),
             'classes': ('collapse',),
-            'description': _('Associate user with company and division')
+            'description': _('Associate user with company')
         }),
         (_('Work Information'), {
             'fields': ('department', 'job_title', 'manager'),
@@ -89,8 +89,8 @@ class UserAdmin(BaseUserAdmin):
     def get_queryset(self, request):
         """Optimize queryset with related objects."""
         return super().get_queryset(request).select_related(
-            'company', 'division', 'managed_company', 'manager'
-        ).prefetch_related('roles', 'managed_divisions', 'managed_locations', 'service_cities')
+            'company', 'managed_company', 'manager'
+        ).prefetch_related('roles', 'managed_companies', 'managed_locations', 'service_cities')
 
     def admin_roles_display(self, obj):
         return obj.get_admin_roles_display()
@@ -101,16 +101,6 @@ class UserAdmin(BaseUserAdmin):
         return obj.get_access_scope_display()
     get_access_scope.short_description = _('Access Scope')
     
-    def get_managed_divisions_display(self, obj):
-        """Display managed divisions."""
-        divisions = obj.managed_divisions.all()
-        if divisions.count() == 0:
-            return "-"
-        elif divisions.count() <= 3:
-            return ", ".join([d.name for d in divisions])
-        else:
-            return f"{divisions.count()} divisions"
-    get_managed_divisions_display.short_description = _('Managed Divisions')
     
     def get_managed_locations_display(self, obj):
         """Display managed locations."""
@@ -135,13 +125,7 @@ class UserAdmin(BaseUserAdmin):
     
     def formfield_for_manytomany(self, db_field, request, **kwargs):
         """Customize many-to-many fields."""
-        if db_field.name == "managed_divisions":
-            # Only show divisions for IT administrator role
-            if hasattr(request, '_editing_user'):
-                user = request._editing_user
-                if user and not user.has_admin_role(User.AdminRole.IT_ADMINISTRATOR):
-                    kwargs["queryset"] = kwargs["queryset"].none()
-        elif db_field.name == "managed_locations":
+        if db_field.name == "managed_locations":
             # Only show locations for viewer role
             if hasattr(request, '_editing_user'):
                 user = request._editing_user

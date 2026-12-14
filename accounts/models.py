@@ -215,16 +215,7 @@ class User(AbstractUser):
         blank=True,
         related_name='employees',
         verbose_name=_('Company')
-    )
-    division = models.ForeignKey(
-        'companies.Division',
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='employees',
-        verbose_name=_('Division')
-    )
-    
+    )    
     # Administrator access control
     # For IT Administrator role: company and/or division access
     managed_company = models.ForeignKey(
@@ -248,15 +239,7 @@ class User(AbstractUser):
                     'grants its sub-clients.')
     )
     
-    # For IT Administrator role: division-specific access
-    managed_divisions = models.ManyToManyField(
-        'companies.Division',
-        blank=True,
-        related_name='it_administrators',
-        verbose_name=_('Managed Divisions'),
-        help_text=_('Divisions this IT administrator has access to')
-    )
-    
+    # For IT Administrator role: division-specific access    
     # For Viewer role: location-specific access
     managed_locations = models.ManyToManyField(
         'companies.Location',
@@ -453,28 +436,10 @@ class User(AbstractUser):
         company_ids = set()
         if self.is_it_administrator():
             company_ids.update(self.managed_group_company_ids())
-        if self.is_it_administrator():
-            company_ids.update(self.managed_divisions.values_list('company_id', flat=True))
         if self.is_viewer_admin():
             company_ids.update(self.managed_locations.values_list('company_id', flat=True))
         return Company.objects.filter(id__in=company_ids)
-    
-    def get_accessible_divisions(self):
-        """Get divisions this admin can access."""
-        from companies.models import Division
-
-        if self.is_superadmin():
-            return Division.objects.all()
-
-        division_ids = set()
-        if self.is_it_administrator():
-            division_ids.update(Division.objects.filter(company_id__in=self.managed_group_company_ids()).values_list('id', flat=True))
-        if self.is_it_administrator():
-            division_ids.update(self.managed_divisions.values_list('id', flat=True))
-        if self.is_viewer_admin():
-            division_ids.update(self.managed_locations.exclude(division__isnull=True).values_list('division_id', flat=True))
-        return Division.objects.filter(id__in=division_ids)
-    
+        
     def get_accessible_locations(self):
         """Get locations this admin can access."""
         from companies.models import Location
@@ -485,8 +450,6 @@ class User(AbstractUser):
         location_ids = set()
         if self.is_it_administrator():
             location_ids.update(Location.objects.filter(company_id__in=self.managed_group_company_ids()).values_list('id', flat=True))
-        if self.is_it_administrator():
-            location_ids.update(Location.objects.filter(division__in=self.managed_divisions.all()).values_list('id', flat=True))
         if self.is_viewer_admin():
             location_ids.update(self.managed_locations.values_list('id', flat=True))
         return Location.objects.filter(id__in=location_ids)
@@ -501,8 +464,6 @@ class User(AbstractUser):
         asset_queryset = Asset.objects.none()
         if self.is_it_administrator():
             asset_queryset = asset_queryset | Asset.objects.filter(company_id__in=self.managed_group_company_ids())
-        if self.is_it_administrator():
-            asset_queryset = asset_queryset | Asset.objects.filter(division__in=self.managed_divisions.all())
         if self.is_viewer_admin():
             asset_queryset = asset_queryset | Asset.objects.filter(location__in=self.managed_locations.all())
         return asset_queryset.distinct()
@@ -636,11 +597,6 @@ class User(AbstractUser):
             )
             for name in client_names:
                 scopes.append(_("Company: {company}").format(company=name))
-            divisions = self.managed_divisions.all()
-            if divisions.count() == 1:
-                scopes.append(_("Division: {division}").format(division=divisions.first().name))
-            elif divisions.count() > 1:
-                scopes.append(_("{count} divisions").format(count=divisions.count()))
         if self.is_viewer_admin():
             locations = self.managed_locations.all()
             if locations.count() == 1:

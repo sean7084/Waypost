@@ -16,14 +16,14 @@ from assets.models import (
     Asset, AssetCategory, AssetBrand, AssetModel,
     AssetAssignment, AssetMaintenance
 )
-from companies.models import Company, Division, Location, CompanyUser
+from companies.models import Company, Location, CompanyUser
 from accounts.models import User
 
 from .serializers import (
     AssetSerializer, AssetListSerializer,
     AssetCategorySerializer, AssetBrandSerializer, AssetModelSerializer,
     AssetAssignmentSerializer, AssetMaintenanceSerializer,
-    CompanySerializer, DivisionSerializer, LocationSerializer,
+    CompanySerializer, LocationSerializer,
     UserSerializer
 )
 
@@ -92,34 +92,6 @@ class CompanyViewSet(viewsets.ModelViewSet):
         serializer.save()
 
 
-class DivisionViewSet(viewsets.ModelViewSet):
-    """
-    ViewSet for viewing and managing divisions.
-    """
-    queryset = Division.objects.all()
-    serializer_class = DivisionSerializer
-    permission_classes = [IsAuthenticated]
-    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
-    search_fields = ['name', 'code', 'company__name']
-    ordering_fields = ['name', 'code', 'company__name', 'created_at']
-    ordering = ['company__name', 'name']
-
-    def get_queryset(self):
-        user = self.request.user
-        if user.is_superadmin():
-            return Division.objects.all()
-        elif user.is_it_administrator():
-            return Division.objects.filter(
-                Q(company_id__in=user.managed_group_company_ids()) |
-                Q(id__in=user.managed_divisions.all())
-            ).distinct()
-        elif user.is_viewer_admin():
-            return Division.objects.filter(
-                locations__in=user.managed_locations.all()
-            ).distinct()
-        return Division.objects.none()
-
-
 class LocationViewSet(viewsets.ModelViewSet):
     """
     ViewSet for viewing and managing locations.
@@ -139,8 +111,7 @@ class LocationViewSet(viewsets.ModelViewSet):
             queryset = Location.objects.all()
         elif user.is_it_administrator():
             queryset = Location.objects.filter(
-                Q(company_id__in=user.managed_group_company_ids()) |
-                Q(division__in=user.managed_divisions.all())
+                Q(company_id__in=user.managed_group_company_ids())
             ).distinct()
         elif user.is_viewer_admin():
             queryset = user.managed_locations.all()
@@ -263,11 +234,6 @@ class AssetViewSet(viewsets.ModelViewSet):
         location = self.request.query_params.get('location')
         if location:
             queryset = queryset.filter(location_id=location)
-
-        # Filter by division
-        division = self.request.query_params.get('division')
-        if division:
-            queryset = queryset.filter(division_id=division)
 
         # Filter by assigned_to
         assigned_to = self.request.query_params.get('assigned_to')
@@ -449,16 +415,6 @@ class APIDocumentationView(LoginRequiredMixin, TemplateView):
                     {'method': 'GET', 'url': '/api/v1/companies/{id}/', 'description': 'Get company details'},
                     {'method': 'PUT', 'url': '/api/v1/companies/{id}/', 'description': 'Update a company'},
                     {'method': 'DELETE', 'url': '/api/v1/companies/{id}/', 'description': 'Delete a company'},
-                ]
-            },
-            {
-                'category': 'Divisions',
-                'items': [
-                    {'method': 'GET', 'url': '/api/v1/divisions/', 'description': 'List all divisions'},
-                    {'method': 'POST', 'url': '/api/v1/divisions/', 'description': 'Create a new division'},
-                    {'method': 'GET', 'url': '/api/v1/divisions/{id}/', 'description': 'Get division details'},
-                    {'method': 'PUT', 'url': '/api/v1/divisions/{id}/', 'description': 'Update a division'},
-                    {'method': 'DELETE', 'url': '/api/v1/divisions/{id}/', 'description': 'Delete a division'},
                 ]
             },
             {

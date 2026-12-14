@@ -9,7 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from django.contrib import messages
 from django.http import JsonResponse
 from assets.models import Asset, AssetCategory, AssetBrand, AssetMaintenance
-from companies.models import Company, Division
+from companies.models import Company
 from accounts.models import User
 from deliveries.models import DeliveryOrder
 from invoices.models import InvoiceInfo

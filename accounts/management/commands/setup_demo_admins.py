@@ -3,7 +3,7 @@ Management command to set up demo admin users with different roles.
 """
 from django.core.management.base import BaseCommand
 from django.contrib.auth import get_user_model
-from companies.models import Company, Division, Location
+from companies.models import Company, Location
 
 User = get_user_model()
 
@@ -53,33 +53,8 @@ class Command(BaseCommand):
             }
         )
         
-        # Create divisions
-        it_division, created = Division.objects.get_or_create(
-            company=company1,
-            code='IT',
-            defaults={
-                'name': 'Information Technology',
-                'description': 'IT department handling all technology needs'
-            }
-        )
         
-        hr_division, created = Division.objects.get_or_create(
-            company=company1,
-            code='HR',
-            defaults={
-                'name': 'Human Resources',
-                'description': 'HR department handling personnel and administration'
-            }
-        )
         
-        ops_division, created = Division.objects.get_or_create(
-            company=company2,
-            code='OPS',
-            defaults={
-                'name': 'Operations',
-                'description': 'Operations department handling manufacturing'
-            }
-        )
         
         # Create locations
         try:
@@ -89,7 +64,6 @@ class Command(BaseCommand):
                 defaults={
                     'name': 'San Francisco Headquarters',
                     'location_type': Location.LocationType.OFFICE,
-                    'division': it_division,
                     'address_line1': '123 Tech Street',
                     'city': 'San Francisco',
                     'state_province': 'CA',
@@ -112,7 +86,6 @@ class Command(BaseCommand):
                 defaults={
                     'name': 'Chicago Warehouse',
                     'location_type': Location.LocationType.WAREHOUSE,
-                    'division': ops_division,
                     'address_line1': '456 Industrial Ave',
                     'city': 'Chicago',
                     'state_province': 'IL',
@@ -148,8 +121,8 @@ class Command(BaseCommand):
                 self.stdout.write(f'IT Administrator already exists: {it_administrator.username}')
             it_administrator.set_admin_roles([User.AdminRole.IT_ADMINISTRATOR])
             
-            # Set managed divisions (this is safe to run multiple times)
-            it_administrator.managed_divisions.set([it_division, hr_division])
+            # Scope the admin to the company (group expansion covers sub-clients)
+            it_administrator.managed_companies.set([company1])
         except Exception as e:
             self.stdout.write(self.style.ERROR(f'Error creating IT Administrator: {e}'))
         
@@ -182,5 +155,5 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS('\nDemo admin users created successfully!'))
         self.stdout.write('Users created:')
         self.stdout.write('  - admin (superadmin): full access')
-        self.stdout.write('  - itadmin1 (IT Administrator): access to IT and HR divisions')
+        self.stdout.write('  - itadmin1 (IT Administrator): access to Company 1 clients')
         self.stdout.write('  - viewer1 (viewer): read-only access to Chicago Warehouse')

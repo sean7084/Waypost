@@ -283,8 +283,8 @@
                             {% endif %}
                         </div>
 
-                        <!-- Company and Division Management -->
-                        {% if form.managed_companies or form.managed_divisions or form.managed_locations %}
+                        <!-- Client management -->
+                        {% if form.managed_companies or form.managed_locations %}
                         <hr class="my-4">
                         <h6 class="mb-3">{% trans "Access Management" %}</h6>
                         
@@ -305,37 +305,10 @@
                             </div>
                             {% endif %}
 
-                            <!-- Division -->
-                            {% if form.division %}
-                            <div class="col-md-6 mb-3">
-                                <label for="{{ form.division.id_for_label }}" class="form-label">
-                                    {{ form.division.label }}
-                                </label>
-                                {{ form.division }}
-                                {% if form.division.errors %}
-                                <div class="text-danger">{{ form.division.errors }}</div>
-                                {% endif %}
-                            </div>
-                            {% endif %}
-                        </div>
+                                                    </div>
 
                         <div class="row">
-                            <!-- Managed Divisions -->
-                            {% if form.managed_divisions %}
-                            <div class="col-md-6 mb-3">
-                                <label for="{{ form.managed_divisions.id_for_label }}" class="form-label">
-                                    {{ form.managed_divisions.label }}
-                                </label>
-                                {{ form.managed_divisions }}
-                                {% if form.managed_divisions.help_text %}
-                                <div class="form-text">{{ form.managed_divisions.help_text }}</div>
-                                {% endif %}
-                                {% if form.managed_divisions.errors %}
-                                <div class="text-danger">{{ form.managed_divisions.errors }}</div>
-                                {% endif %}
-                            </div>
-                            {% endif %}
-
+                            
                             <!-- Managed Locations -->
                             {% if form.managed_locations %}
                             <div class="col-md-6 mb-3">

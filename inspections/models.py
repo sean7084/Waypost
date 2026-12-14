@@ -73,14 +73,13 @@ class InspectionBatch(models.Model):
         related_name='inspection_batches',
         verbose_name=_('Company'),
     )
-    division = models.ForeignKey(
-        'companies.Division',
-        on_delete=models.SET_NULL,
-        null=True,
+    brand = models.CharField(
+        max_length=100,
         blank=True,
-        related_name='inspection_batches',
-        verbose_name=_('Brand / Division'),
+        verbose_name=_('Brand'),
+        help_text=_('Free-text brand label stamped onto the inspections this batch spreads.'),
     )
+
     engineer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -123,7 +122,6 @@ class InspectionBatch(models.Model):
         ordering = ['-start_date', '-created_at']
         indexes = [
             models.Index(fields=['company', '-start_date']),
-            models.Index(fields=['division', '-start_date']),
         ]
 
     def __str__(self):
@@ -182,14 +180,7 @@ class StoreInspection(models.Model):
         related_name='store_inspections',
         verbose_name=_('Company'),
     )
-    division = models.ForeignKey(
-        'companies.Division',
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='store_inspections',
-        verbose_name=_('Brand / Division'),
-    )
+
     location = models.ForeignKey(
         'companies.Location',
         on_delete=models.SET_NULL,

@@ -384,15 +384,6 @@ class SuperuserUserForm(UserCreationForm):
         label=_('Company'),
         help_text=_('Company this user belongs to')
     )
-    division = forms.ModelChoiceField(
-        queryset=None,  # Will be set in __init__
-        required=False,
-        widget=forms.Select(attrs={
-            'class': 'form-control',
-        }),
-        label=_('Division'),
-        help_text=_('Division this user belongs to')
-    )
     manager = forms.ModelChoiceField(
         queryset=None,  # Will be set in __init__
         required=False,
@@ -430,16 +421,6 @@ class SuperuserUserForm(UserCreationForm):
         }),
         label=_('Managed Clients'),
         help_text=_('Company this IT administrator has access to')
-    )
-    managed_divisions = forms.ModelMultipleChoiceField(
-        queryset=None,  # Will be set in __init__
-        required=False,
-        widget=forms.SelectMultiple(attrs={
-            'class': 'form-control',
-            'size': '5',
-        }),
-        label=_('Managed Divisions'),
-        help_text=_('Divisions this IT administrator has access to (hold Ctrl/Cmd for multiple)')
     )
     managed_locations = forms.ModelMultipleChoiceField(
         queryset=None,  # Will be set in __init__
@@ -521,8 +502,8 @@ class SuperuserUserForm(UserCreationForm):
         fields = (
             'username', 'email', 'first_name', 'last_name', 'chinese_name', 'employee_id',
             'phone_number', 'wechat_id', 'invite_code', 'fe_rating', 'fe_notes',
-            'department', 'job_title', 'company', 'division', 'manager',
-            'roles', 'managed_companies', 'managed_divisions', 'managed_locations', 'service_cities',
+            'department', 'job_title', 'company', 'manager',
+            'roles', 'managed_companies', 'managed_locations', 'service_cities',
             'language_preference', 'timezone', 'is_active', 'is_staff',
             'password1', 'password2', 'use_random_password', 'must_change_password'
         )
@@ -546,15 +527,13 @@ class SuperuserUserForm(UserCreationForm):
             )
         
         # Import here to avoid circular imports
-        from companies.models import Company, Division, Location
+        from companies.models import Company, Location
         
         # Set up querysets for foreign key fields
         self.fields['company'].queryset = Company.objects.filter(status='active')
-        self.fields['division'].queryset = Division.objects.filter(status='active')
         self.fields['manager'].queryset = User.objects.filter(is_active=True)
         self.fields['roles'].queryset = AdminRole.objects.filter(is_active=True).order_by('name')
         self.fields['managed_companies'].queryset = Company.objects.filter(status='active')
-        self.fields['managed_divisions'].queryset = Division.objects.filter(status='active')
         self.fields['managed_locations'].queryset = Location.objects.filter(status='active')
         self.fields['service_cities'].queryset = ServiceCity.objects.filter(is_active=True)
 
@@ -572,8 +551,6 @@ class SuperuserUserForm(UserCreationForm):
 
         if self.is_edit_mode():
             self.fields['roles'].initial = self.instance.roles.all()
-            self.fields.pop('division', None)
-            self.fields.pop('managed_divisions', None)
     
     def clean(self):
         cleaned_data = forms.ModelForm.clean(self)
@@ -603,8 +580,6 @@ class SuperuserUserForm(UserCreationForm):
         user.department = self.cleaned_data.get('department', '')
         user.job_title = self.cleaned_data.get('job_title', '')
         user.company = self.cleaned_data.get('company')
-        if 'division' in self.cleaned_data:
-            user.division = self.cleaned_data.get('division')
         user.manager = self.cleaned_data.get('manager')
         user.language_preference = self.cleaned_data.get('language_preference', 'zh-cn')
         user.timezone = self.cleaned_data.get('timezone', 'Asia/Shanghai')
@@ -622,8 +597,6 @@ class SuperuserUserForm(UserCreationForm):
             # Save many-to-many fields
             if 'managed_companies' in self.cleaned_data:
                 user.managed_companies.set(self.cleaned_data['managed_companies'])
-            if 'managed_divisions' in self.cleaned_data:
-                user.managed_divisions.set(self.cleaned_data['managed_divisions'])
             if 'managed_locations' in self.cleaned_data:
                 user.managed_locations.set(self.cleaned_data['managed_locations'])
             if 'service_cities' in self.cleaned_data:

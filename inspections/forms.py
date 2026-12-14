@@ -11,7 +11,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 
-from companies.models import Company, Division, Location
+from companies.models import Company, Location
 from inspections.models import (
     InspectionBatch,
     InspectionIssue,
@@ -40,14 +40,14 @@ class InspectionBatchByBrandForm(forms.ModelForm):
 
     class Meta:
         model = InspectionBatch
-        fields = ['name', 'company', 'division', 'engineer', 'start_date', 'end_date', 'description']
+        fields = ['name', 'company', 'brand', 'engineer', 'start_date', 'end_date', 'description']
         widgets = {
             'name': forms.TextInput(attrs={
                 'class': 'form-control',
                 'placeholder': _('e.g. Gucci August 2026 Rollout'),
             }),
             'company': forms.Select(attrs={'class': 'form-select'}),
-            'division': forms.Select(attrs={'class': 'form-select'}),
+            'brand': forms.TextInput(attrs={'class': 'form-control', 'placeholder': _('e.g. Gucci')}),
             'engineer': forms.Select(attrs={'class': 'form-select'}),
             'start_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'end_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
@@ -62,11 +62,8 @@ class InspectionBatchByBrandForm(forms.ModelForm):
             self.fields['engineer'].queryset = User.objects.filter(
                 is_active=True
             ).order_by('first_name', 'last_name', 'username')
-            # Limit divisions to those the user can access (superadmin sees all).
-            self.fields['division'].queryset = user.get_accessible_divisions()
         else:
             self.fields['company'].queryset = Company.objects.all()
-            self.fields['division'].queryset = Division.objects.all()
             self.fields['engineer'].queryset = User.objects.filter(is_active=True)
 
         # Default the date range to "today .. today+13" (a two-week window) on
@@ -79,23 +76,15 @@ class InspectionBatchByBrandForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         company = cleaned.get('company')
-        division = cleaned.get('division')
         start = cleaned.get('start_date')
         end = cleaned.get('end_date')
 
-        if division and company and division.company_id != company.id:
-            self.add_error('division', _('The selected brand does not belong to the chosen company.'))
 
         if start and end and end < start:
             self.add_error('end_date', _('End date must be on or after the start date.'))
 
         return cleaned
 
-    def clean_division(self):
-        division = self.cleaned_data.get('division')
-        if division is None:
-            raise forms.ValidationError(_('Select a brand to schedule inspections for.'))
-        return division
 
 
 class ScheduleImportForm(forms.Form):
@@ -192,11 +181,11 @@ class AssetListExportForm(forms.Form):
         required=False,
         widget=forms.Select(attrs={'class': 'form-select'}),
     )
-    division = forms.ModelChoiceField(
-        queryset=Division.objects.all(),
+    brand = forms.CharField(
+        max_length=100,
         label=_('Brand / Division'),
         required=False,
-        widget=forms.Select(attrs={'class': 'form-select'}),
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': _('e.g. Gucci')}),
     )
     date_from = forms.DateField(
         label=_('From'),
@@ -233,7 +222,6 @@ class AssetListExportForm(forms.Form):
         self.user = user
         if user is not None:
             self.fields['batch'].queryset = scoped_batches(user)
-            self.fields['division'].queryset = user.get_accessible_divisions()
 
     def clean_week(self):
         raw = (self.cleaned_data.get('week') or '').strip()
@@ -258,7 +246,7 @@ class AssetListExportForm(forms.Form):
     def clean(self):
         cleaned = super().clean()
         if not any([
-            cleaned.get('batch'), cleaned.get('division'),
+            cleaned.get('batch'), cleaned.get('brand'),
             cleaned.get('date_from'), cleaned.get('date_to'), cleaned.get('week'),
         ]):
             raise forms.ValidationError(
@@ -272,18 +260,18 @@ class AssetListExportForm(forms.Form):
 
     def resolve_inspections(self):
         """Return the StoreInspection queryset matching the cleaned filters."""
-        qs = StoreInspection.objects.select_related('batch', 'division', 'location', 'engineer')
+        qs = StoreInspection.objects.select_related('batch', 'location', 'engineer')
 
         batch = self.cleaned_data.get('batch')
-        division = self.cleaned_data.get('division')
+        brand = (self.cleaned_data.get('brand') or '').strip()
         date_from = self.cleaned_data.get('date_from')
         date_to = self.cleaned_data.get('date_to')
         week = self.cleaned_data.get('week')
 
         if batch:
             qs = qs.filter(batch=batch)
-        if division:
-            qs = qs.filter(division=division)
+        if brand:
+            qs = qs.filter(brand_name__iexact=brand)
 
         if week:
             iso_year, iso_week = week
@@ -307,10 +295,10 @@ class StoreInspectionFilterForm(forms.Form):
         required=False,
         widget=forms.Select(attrs={'class': 'form-select form-select-sm'}),
     )
-    division = forms.ModelChoiceField(
-        queryset=Division.objects.all(),
+    brand = forms.CharField(
+        max_length=100,
         required=False,
-        widget=forms.Select(attrs={'class': 'form-select form-select-sm'}),
+        widget=forms.TextInput(attrs={'class': 'form-control form-control-sm', 'placeholder': _('Brand')}),
     )
     status = forms.ChoiceField(
         choices=[('', _('All statuses'))] + list(StoreInspection.Status.choices),
@@ -343,7 +331,6 @@ class StoreInspectionFilterForm(forms.Form):
         self.user = user
         if user is not None:
             self.fields['batch'].queryset = scoped_batches(user)
-            self.fields['division'].queryset = user.get_accessible_divisions()
 
 
 class StoreInspectionEditForm(forms.ModelForm):

@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import AdminRole
-from companies.models import Company, Division, Location
+from companies.models import Company, Location
 from inspections.models import InspectionBatch, StoreInspection
 
 User = get_user_model()

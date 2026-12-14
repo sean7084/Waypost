@@ -105,7 +105,6 @@ class StoreInspectionSerializer(serializers.ModelSerializer):
 
     engineer_name = serializers.CharField(source='engineer.get_full_name', read_only=True)
     company_name = serializers.CharField(source='company.name', read_only=True)
-    division_name = serializers.CharField(source='division.name', read_only=True)
     location_name = serializers.CharField(source='location.name', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     slot_display = serializers.CharField(source='get_slot_display', read_only=True)
@@ -117,7 +116,7 @@ class StoreInspectionSerializer(serializers.ModelSerializer):
     class Meta:
         model = StoreInspection
         fields = [
-            'id', 'company', 'company_name', 'division', 'division_name',
+            'id', 'company', 'company_name',
             'location', 'location_name', 'jda_code', 'brand_name', 'store_name',
             'store_label', 'inspection_date', 'slot', 'slot_display',
             'engineer', 'engineer_name', 'status',
