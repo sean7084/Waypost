@@ -8554,6 +8554,18 @@ msgstr "个文档"
 msgid "session_id is required."
 msgstr "必须提供 session_id。"
 
+msgid "Parent Group"
+msgstr "上级集团"
+
+msgid "Group"
+msgstr "集团"
+
+msgid "Top level (no group)"
+msgstr "顶级（无集团）"
+
+msgid "A company cannot be grouped under one of its own descendants."
+msgstr "公司不能归属于其自身的下级。"
+
 msgid "Forgot your password?"
 msgstr "忘记密码？"
 

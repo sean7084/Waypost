@@ -1819,6 +1819,18 @@ msgstr "回滚被阻止：导入创建的目录条目已被其他记录引用。
 msgid "Import status"
 msgstr "导入状态"
 
+msgid "Parent Group"
+msgstr "上级集团"
+
+msgid "Group"
+msgstr "集团"
+
+msgid "Top level (no group)"
+msgstr "顶级（无集团）"
+
+msgid "A company cannot be grouped under one of its own descendants."
+msgstr "公司不能归属于其自身的下级。"
+
 msgid "Forgot your password?"
 msgstr "忘记密码？"
 
