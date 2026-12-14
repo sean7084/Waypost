@@ -755,6 +755,7 @@ class UserCreateView(LoginRequiredMixin, UserPassesTestMixin, CreateView):
         context = super().get_context_data(**kwargs)
         context['title'] = _('Create User')
         context['is_superuser'] = self.request.user.is_superuser
+        context['role_code_map'] = {str(r.pk): r.code for r in AdminRole.objects.filter(is_active=True)}
         return context
 
 
@@ -816,6 +817,7 @@ class UserEditView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
         context = super().get_context_data(**kwargs)
         context['title'] = _('Edit User')
         context['is_superuser'] = self.request.user.is_superuser
+        context['role_code_map'] = {str(r.pk): r.code for r in AdminRole.objects.filter(is_active=True)}
         return context
 
 
