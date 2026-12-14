@@ -436,7 +436,8 @@ class User(AbstractUser):
 
         company_ids = set()
         if self.managed_company_id and self.is_it_administrator():
-            company_ids.add(self.managed_company_id)
+            # Group-aware: a managed group grants access to all descendant companies.
+            company_ids.update(self.managed_company.get_descendant_ids())
         if self.is_it_administrator():
             company_ids.update(self.managed_divisions.values_list('company_id', flat=True))
         if self.is_viewer_admin():
@@ -452,7 +453,7 @@ class User(AbstractUser):
 
         division_ids = set()
         if self.managed_company_id and self.is_it_administrator():
-            division_ids.update(self.managed_company.divisions.values_list('id', flat=True))
+            division_ids.update(Division.objects.filter(company_id__in=self.managed_company.get_descendant_ids()).values_list('id', flat=True))
         if self.is_it_administrator():
             division_ids.update(self.managed_divisions.values_list('id', flat=True))
         if self.is_viewer_admin():
@@ -468,7 +469,7 @@ class User(AbstractUser):
 
         location_ids = set()
         if self.managed_company_id and self.is_it_administrator():
-            location_ids.update(self.managed_company.locations.values_list('id', flat=True))
+            location_ids.update(Location.objects.filter(company_id__in=self.managed_company.get_descendant_ids()).values_list('id', flat=True))
         if self.is_it_administrator():
             location_ids.update(Location.objects.filter(division__in=self.managed_divisions.all()).values_list('id', flat=True))
         if self.is_viewer_admin():
@@ -484,7 +485,7 @@ class User(AbstractUser):
 
         asset_queryset = Asset.objects.none()
         if self.managed_company_id and self.is_it_administrator():
-            asset_queryset = asset_queryset | Asset.objects.filter(company=self.managed_company)
+            asset_queryset = asset_queryset | Asset.objects.filter(company_id__in=self.managed_company.get_descendant_ids())
         if self.is_it_administrator():
             asset_queryset = asset_queryset | Asset.objects.filter(division__in=self.managed_divisions.all())
         if self.is_viewer_admin():
