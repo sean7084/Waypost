@@ -1819,6 +1819,9 @@ msgstr "回滚被阻止：导入创建的目录条目已被其他记录引用。
 msgid "Import status"
 msgstr "导入状态"
 
+msgid "IT Warehouse"
+msgstr "IT 仓库"
+
 msgid "Parent Group"
 msgstr "上级集团"
 
