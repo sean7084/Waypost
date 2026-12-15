@@ -9,7 +9,7 @@ from django.core.validators import RegexValidator
 from django.contrib.auth import get_user_model
 import re
 
-from quotations.template_registry import (
+from oms.quotations.template_registry import (
     DEFAULT_QUOTATION_TEMPLATE,
     get_quotation_template_choices,
 )

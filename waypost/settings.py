@@ -294,16 +294,16 @@ INSTALLED_APPS = [
     'companies',  # Company and division management
     'inspections',  # Kering store device-inspection (WeChat mini program backend)
     'reports',  # Reporting and analytics
-    'dashboard',  # Main dashboard and overview
+    'oms.dashboard',  # Main dashboard and overview
     'users',  # User management
     'api',  # REST API
     'mobile',  # Mobile interface
-    'products',  # Product price list
+    'oms.products',  # Product price list
     'customers',  # Customer profiles
-    'quotations',  # Quotation management
-    'purchases',  # Purchase and stock management
-    'deliveries',  # Delivery order management
-    'invoices',  # Weekly sharepoint processing and invoice staging
+    'oms.quotations',  # Quotation management
+    'oms.purchases',  # Purchase and stock management
+    'oms.deliveries',  # Delivery order management
+    'oms.invoices',  # Weekly sharepoint processing and invoice staging
     'hongwen',  # Hongwen (泓问) customer AI helpdesk mini-program backend
 ]
 
@@ -339,7 +339,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'django.template.context_processors.i18n',  # For internationalization
-                'dashboard.context_processors.pending_tasks',
+                'oms.dashboard.context_processors.pending_tasks',
             ],
         },
     },

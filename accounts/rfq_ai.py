@@ -10,9 +10,9 @@ from django.utils import timezone
 
 from assets.models import AssetCategory, AssetModel
 from companies.models import Company, CompanyUser
-from invoices.models import EmailDispatch
-from products.models import ProductPrice
-from quotations.models import Quotation, QuotationItem
+from oms.invoices.models import EmailDispatch
+from oms.products.models import ProductPrice
+from oms.quotations.models import Quotation, QuotationItem
 
 from .llm_client import call_llm_json, record_skipped_call
 from .models import LlmCallRecord

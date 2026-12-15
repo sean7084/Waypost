@@ -53,11 +53,11 @@ from openpyxl import Workbook, load_workbook
 from PIL import Image
 
 from companies.models import Company
-from deliveries.models import DeliveryOrder
-from deliveries.services import fill_delivery_template
-from invoices.models import EmailDispatch, InvoiceInfo, InvoiceInfoItem, WeeklyOrderBatch
-from invoices.services import _open_attachment, collect_email_attachments, fill_invoice_template
-from quotations.models import Quotation, QuotationAttachment
+from oms.deliveries.models import DeliveryOrder
+from oms.deliveries.services import fill_delivery_template
+from oms.invoices.models import EmailDispatch, InvoiceInfo, InvoiceInfoItem, WeeklyOrderBatch
+from oms.invoices.services import _open_attachment, collect_email_attachments, fill_invoice_template
+from oms.quotations.models import Quotation, QuotationAttachment
 from tests.storage import IsolatedMediaTestCase, png_bytes
 from utils.generated_documents import (
     TEMP_DIR_PREFIX,
@@ -637,7 +637,7 @@ class GeneratedDocumentTests(TestCase):
             subject='Dispatch',
             sent_to='client@example.com',
         )
-        with mock.patch('invoices.services.render_quotation_pdf_html', return_value=b'%PDF-1.4 stub'), \
+        with mock.patch('oms.invoices.services.render_quotation_pdf_html', return_value=b'%PDF-1.4 stub'), \
                 mock.patch('utils.generated_documents._find_soffice_binary', return_value=None), \
                 generated_document_dir('dispatch') as output_dir:
             with override_settings(BASE_DIR=self.base_dir.name, MEDIA_ROOT=self.media_root):
@@ -853,7 +853,7 @@ class EmailAttachmentManifestTests(IsolatedMediaTestCase):
         first = self._attachment('quotations/attachments/2026/09', filename, b'september')
         second = self._attachment('quotations/attachments/2026/10', filename, b'october')
 
-        with mock.patch('invoices.services.render_quotation_pdf_html', return_value=b'%PDF-1.4 generated'), \
+        with mock.patch('oms.invoices.services.render_quotation_pdf_html', return_value=b'%PDF-1.4 generated'), \
                 generated_document_dir('manifest') as output_dir:
             manifest = collect_email_attachments(self.dispatch, output_dir=output_dir)
         self.manifest = manifest
