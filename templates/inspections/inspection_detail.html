@@ -166,6 +166,8 @@
                         {% if inspection.engineer %}
                         <dt class="col-5">{% trans "Phone" %}</dt>
                         <dd class="col-7">{{ inspection.engineer.phone_number|default:"-" }}</dd>
+                        <dt class="col-5">{% trans "Invite Code" %}</dt>
+                        <dd class="col-7"><code>{{ inspection.engineer.invite_code|default:"-" }}</code></dd>
                         <dt class="col-5">{% trans "Rating" %}</dt>
                         <dd class="col-7">{{ inspection.engineer.fe_rating|default:"-" }} / 5</dd>
                         {% if inspection.engineer.fe_notes %}
@@ -174,18 +176,15 @@
                         {% endif %}
                         {% endif %}
                     </dl>
-                    <form method="post" action="{% url 'inspections:assign_fe' inspection.id %}" class="row g-2">
+                    <form method="post" action="{% url 'inspections:assign_fe' inspection.id %}" id="fe-assign-form" class="row g-2">
                         {% csrf_token %}
+                        <input type="hidden" name="query" id="fe-query" value="">
+                        <input type="hidden" name="engineer_id" id="fe-engineer-id" value="">
                         <div class="col-8">
-                            <input type="text" name="query" class="form-control form-control-sm"
-                                   placeholder="{% trans 'Chinese name / phone / WeChat id / invite code' %}">
+                            <select id="fe-picker"></select>
                         </div>
                         <div class="col-4">
                             <button type="submit" class="btn btn-sm btn-primary w-100">{% trans "Assign" %}</button>
-                        </div>
-                        <div class="col-12 form-check">
-                            <input type="checkbox" name="create_if_missing" value="1" id="createFe" class="form-check-input" checked>
-                            <label for="createFe" class="form-check-label small">{% trans "Create if not exists" %}</label>
                         </div>
                     </form>
                 </div>
@@ -364,12 +363,51 @@
                 <div class="card-body small">{{ inspection.notes|linebreaksbr }}</div>
             </div>
             {% endif %}
+
+            <div class="card mt-4">
+                <div class="card-header bg-light">
+                    <h5 class="card-title mb-0"><i class="fas fa-comments me-2"></i>{% trans "Comments" %}</h5>
+                </div>
+                <div class="card-body">
+                    {% for comment in comments %}
+                    <div class="border-bottom pb-2 mb-2">
+                        <div class="small text-muted">
+                            {% if comment.author %}{{ comment.author.get_display_name }}{% else %}{% trans "Removed user" %}{% endif %}
+                            · {{ comment.created_at|date:"SHORT_DATETIME_FORMAT" }}
+                            {% if comment.author_id == request.user.pk or can_manage %}
+                            <form method="post" action="{% url 'inspections:comment_delete' inspection.id comment.pk %}" class="d-inline"
+                                  onsubmit="return confirm('{% trans 'Delete this comment?' %}');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="{% trans 'Delete comment' %}">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                        <div class="small">{{ comment.body|linebreaksbr }}</div>
+                    </div>
+                    {% empty %}
+                    <p class="text-muted small mb-2">{% trans "No comments yet." %}</p>
+                    {% endfor %}
+                    <form method="post" action="{% url 'inspections:comment_create' inspection.id %}">
+                        {% csrf_token %}
+                        <textarea name="body" class="form-control form-control-sm mb-2" rows="2"
+                                  placeholder="{% trans 'Add a comment...' %}"></textarea>
+                        <button type="submit" class="btn btn-sm btn-primary">{% trans "Post comment" %}</button>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 {% endblock %}
 
+{% block extra_css %}
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+{% endblock %}
+
 {% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const KEY = 'inspections.devices.visibleColumns';
@@ -393,6 +431,40 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
     apply();
+});
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const FE_OPTIONS = {{ fe_options_json|safe }};
+    const CREATE_LABEL = '{% trans "Person not found - press Enter or click Assign to create" %}';
+    const sel = document.getElementById('fe-picker');
+    const form = document.getElementById('fe-assign-form');
+    if (!sel || !form) { return; }
+
+    function setFields(value) {
+        const known = FE_OPTIONS.some(function (o) { return String(o.id) === String(value); });
+        document.getElementById('fe-engineer-id').value = known ? value : '';
+        document.getElementById('fe-query').value = known ? '' : String(value == null ? '' : value);
+    }
+
+    if (!window.TomSelect) { return; }
+    const ts = new TomSelect(sel, {
+        options: FE_OPTIONS, items: [], valueField: 'id', labelField: 'label', searchField: ['label'],
+        create: true, createOnBlur: false, persist: false, maxOptions: 200,
+        placeholder: '{% trans "Chinese name / phone / WeChat id / invite code" %}',
+        render: {
+            option_create: function (data, escape) { return '<div class="create">' + escape(CREATE_LABEL) + '</div>'; },
+            no_results: function () { return '<div class="no-results">' + escape(CREATE_LABEL) + '</div>'; }
+        },
+        onChange: function (value) { setFields(value); },
+        onItemAdd: function () { form.requestSubmit(); }
+    });
+    form.addEventListener('submit', function () {
+        const typed = (ts.input && ts.input.value || '').trim();
+        if (!document.getElementById('fe-engineer-id').value && !document.getElementById('fe-query').value && typed) {
+            document.getElementById('fe-query').value = typed;
+        }
+    });
 });
 </script>
 {% endblock %}

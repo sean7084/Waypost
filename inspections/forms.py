@@ -375,16 +375,18 @@ class InspectionIssueUpdateForm(forms.ModelForm):
 
 
 class EngineerAssignForm(forms.Form):
-    """Assign (or create) a field engineer by chinese name / phone / wechat / invite."""
+    """Assign a field engineer from the roster, or create one from free text."""
 
     query = forms.CharField(
+        required=False,
         label=_('Field Engineer'),
         help_text=_('Match by Chinese name, phone number, WeChat id, or invite code.'),
         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': _('e.g. 张三 / 13800000000 / invite code')}),
     )
-    create_if_missing = forms.BooleanField(
-        required=False,
-        initial=True,
-        label=_('Create if not exists'),
-        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
-    )
+    engineer_id = forms.IntegerField(required=False)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if not cleaned_data.get('query') and not cleaned_data.get('engineer_id'):
+            raise forms.ValidationError(_('Enter a field-engineer identifier.'))
+        return cleaned_data

@@ -8812,6 +8812,80 @@ msgstr "该报价单没有可出库的项目。"
 msgid "Invalid file type. Allowed: PDF, JPG, JPEG, PNG."
 msgstr "文件类型无效。允许：PDF、JPG、JPEG、PNG。"
 
+msgid "Week"
+msgstr "周"
+
+msgid "Monday"
+msgstr "周一"
+
+msgid "Tuesday"
+msgstr "周二"
+
+msgid "Wednesday"
+msgstr "周三"
+
+msgid "Thursday"
+msgstr "周四"
+
+msgid "Friday"
+msgstr "周五"
+
+msgid "Weekend and non-working days"
+msgstr "周末及非工作日"
+
+msgid "Person not found - press Enter or click Assign to create"
+msgstr "人员不存在，点击分配或回车新建"
+
+msgid "Assigned %(fe)s. Invite code: %(code)s"
+msgstr "已分配 %(fe)s。邀请码：%(code)s"
+
+msgid "Unknown column."
+msgstr "未知的列。"
+
+msgid "Comments"
+msgstr "评论"
+
+msgid "Inspection Comment"
+msgstr "巡检评论"
+
+msgid "Inspection Comments"
+msgstr "巡检评论"
+
+msgid "Inspection List Preference"
+msgstr "巡检列表偏好"
+
+msgid "Inspection List Preferences"
+msgstr "巡检列表偏好"
+
+msgid "Comment cannot be empty."
+msgstr "评论不能为空。"
+
+msgid "Comment added."
+msgstr "评论已添加。"
+
+msgid "Comment deleted."
+msgstr "评论已删除。"
+
+msgid "You cannot delete this comment."
+msgstr "不能删除此评论。"
+
+msgid "Delete this comment?"
+msgstr "确定删除此评论吗？"
+
+msgid "Delete comment"
+msgstr "删除评论"
+
+msgid "No comments yet."
+msgstr "暂无评论。"
+
+msgid "Add a comment..."
+msgstr "添加评论…"
+
+msgid "Post comment"
+msgstr "发表评论"
+
+msgid "Removed user"
+msgstr "已删除的用户"
 msgid "View user sessions"
 msgstr "查看用户会话"
 

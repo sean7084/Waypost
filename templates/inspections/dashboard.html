@@ -23,6 +23,14 @@
     .summary-tile .count { font-size: 1.6rem; font-weight: 700; line-height: 1; }
     .summary-tile .label { font-size: .78rem; text-transform: uppercase; letter-spacing: .4px; color: var(--wp-color-text-muted); }
     .status-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+    /* Month calendar: five weekday columns of equal width, weeks stacked. */
+    .cal-grid { table-layout: fixed; }
+    .cal-grid td.cal-week { width: 56px; background: var(--wp-color-surface-sunken); }
+    .cal-grid td.cal-day { padding: 4px; }
+    .cal-grid .cal-day .day-cell { min-height: 40px; border: 0; padding: 0; }
+    .cal-grid .cal-day .day-cell + .day-cell { border-top: 1px dashed var(--wp-color-border); }
+    .cal-date { font-size: var(--wp-font-size-xs); }
+    .cal-none { color: var(--wp-color-text-subtle); font-size: var(--wp-font-size-xs); }
 </style>
 {% endblock %}
 
@@ -149,7 +157,7 @@
     </div>
 
     <!-- AM/PM scheduler grid -->
-    <div class="card">
+    <div class="card" id="slotCard">
         <div class="card-body p-0 table-responsive">
             <table class="slot-grid">
                 <thead>
@@ -160,6 +168,29 @@
                     </tr>
                 </thead>
                 <tbody id="slotBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Month view: weekday (Mon-Fri) x week-of-month calendar -->
+    <div class="card" id="calCard" hidden>
+        <div class="card-body p-0 table-responsive">
+            <table class="slot-grid cal-grid">
+                <thead id="calHead"></thead>
+                <tbody id="calBody"></tbody>
+            </table>
+        </div>
+        <div class="card-body pt-0" id="calOverflowWrap" hidden>
+            <h6 class="text-muted small">{% trans "Weekend and non-working days" %}</h6>
+            <table class="slot-grid">
+                <thead>
+                    <tr>
+                        <th style="width:120px;">{% trans "Date" %}</th>
+                        <th>{% trans "AM (Morning)" %}</th>
+                        <th>{% trans "PM (Afternoon)" %}</th>
+                    </tr>
+                </thead>
+                <tbody id="slotBodyOverflow"></tbody>
             </table>
         </div>
     </div>
@@ -195,16 +226,78 @@ function cardHtml(card) {
             (card.engineer ? ' · ' + card.engineer : '') + '</div></a>';
 }
 
-function render() {
-    const body = document.getElementById('slotBody');
-    body.innerHTML = DAYS.map(function (day) {
-        const label = day.date + (day.weekday ? ' <span class="text-muted">(' + day.weekday + ')</span>' : '');
-        return '<tr>' +
-            '<td class="text-nowrap small">' + label + '</td>' +
-            '<td class="day-cell" data-date="' + day.date + '" data-slot="am">' + day.am.map(cardHtml).join('') + '</td>' +
-            '<td class="day-cell" data-date="' + day.date + '" data-slot="pm">' + day.pm.map(cardHtml).join('') + '</td>' +
-            '</tr>';
+const WEEKDAYS = [
+    '{% trans "Monday" %}', '{% trans "Tuesday" %}', '{% trans "Wednesday" %}',
+    '{% trans "Thursday" %}', '{% trans "Friday" %}',
+];
+const WEEK_LABEL = '{% trans "Week" %}';
+
+// Format local dates by hand: the UTC serializer would shift a day in UTC+8.
+function isoLocal(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function dowMon(d) { return (d.getDay() + 6) % 7; }
+
+function dayRow(day) {
+    const label = day.date + (day.weekday ? ' <span class="text-muted">(' + day.weekday + ')</span>' : '');
+    return '<tr>' +
+        '<td class="text-nowrap small">' + label + '</td>' +
+        '<td class="day-cell" data-date="' + day.date + '" data-slot="am">' + day.am.map(cardHtml).join('') + '</td>' +
+        '<td class="day-cell" data-date="' + day.date + '" data-slot="pm">' + day.pm.map(cardHtml).join('') + '</td>' +
+        '</tr>';
+}
+
+function dayCell(day) {
+    const am = day.am.map(cardHtml).join('') || '<span class="cal-none">–</span>';
+    const pm = day.pm.map(cardHtml).join('') || '<span class="cal-none">–</span>';
+    return '<td class="cal-day"><div class="cal-date text-muted mb-1">' + day.date.slice(8) + '</div>' +
+        '<div class="day-cell" data-date="' + day.date + '" data-slot="am">' + am + '</div>' +
+        '<div class="day-cell" data-date="' + day.date + '" data-slot="pm">' + pm + '</div></td>';
+}
+
+function renderMonth() {
+    const byDate = {};
+    DAYS.forEach(function (d) { byDate[d.date] = d; });
+    const mondays = DAYS
+        .filter(function (d) { return dowMon(new Date(d.date + 'T00:00:00')) === 0; })
+        .map(function (d) { return d.date; })
+        .sort();
+    document.getElementById('calHead').innerHTML = '<tr><th class="cal-week">' + WEEK_LABEL + '</th>' +
+        WEEKDAYS.map(function (w) { return '<th>' + w + '</th>'; }).join('') + '</tr>';
+    document.getElementById('calBody').innerHTML = mondays.map(function (mon, i) {
+        const cells = [];
+        for (let k = 0; k < 5; k++) {
+            const d = new Date(mon + 'T00:00:00');
+            d.setDate(d.getDate() + k);
+            const day = byDate[isoLocal(d)];
+            cells.push(day ? dayCell(day) : '<td class="cal-day"></td>');
+        }
+        return '<tr><td class="cal-week small text-muted">' + (i + 1) + '</td>' + cells.join('') + '</tr>';
     }).join('');
+    const overflow = DAYS.filter(function (d) {
+        const dt = new Date(d.date + 'T00:00:00');
+        if (dowMon(dt) > 4) { return true; }
+        const mon = new Date(dt);
+        mon.setDate(dt.getDate() - dowMon(dt));
+        return mondays.indexOf(isoLocal(mon)) === -1;
+    });
+    document.getElementById('calOverflowWrap').hidden = overflow.length === 0;
+    document.getElementById('slotBodyOverflow').innerHTML = overflow.map(dayRow).join('');
+}
+
+function render() {
+    const cal = document.getElementById('calCard');
+    const flat = document.getElementById('slotCard');
+    if (VIEW === 'month') {
+        cal.hidden = false;
+        flat.hidden = true;
+        document.getElementById('slotBody').innerHTML = '';
+        renderMonth();
+    } else {
+        cal.hidden = true;
+        flat.hidden = false;
+        document.getElementById('slotBody').innerHTML = DAYS.map(dayRow).join('');
+    }
     bindDrag();
 }
 

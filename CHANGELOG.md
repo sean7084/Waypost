@@ -1,5 +1,23 @@
 # Waypost - Changelog
 
+## Release Notes v0.6.3 (pending release)
+
+**Version:** 0.6.3
+**Focus:** Inspections scheduling calendar, richer list, assignable roster and a discussion thread
+
+### Highlights
+
+1. **The month view is a calendar.** Weeks run down the side, Mon–Fri across the top, and each day cell keeps the full AM and PM store lists instead of one row per date. Drag-to-reschedule is unchanged — the drop targets still carry the real ISO date and slot, so the move endpoint's validation is untouched. Days that are not Mon–Fri (weekends, and any leading partial week) collect in an overflow strip below the grid so nothing is silently hidden.
+2. **The list reads like a site sheet.** Store address (Chinese address preferred, falling back to the composed address) and the location's contact with a phone number are now columns, and the column set is user-configurable through a Columns dropdown. The choice is stored per user server-side, so it follows the account rather than the browser.
+3. **Assigning a field engineer searches the roster.** The free-text box is now a type-ahead over active field engineers. Typing a name that matches nobody offers "人员不存在，点击分配或回车新建"; Enter creates the account, grants the role and immediately shows the invite code the engineer needs for first login in the mini program. A typed phone number is stored as a phone number and leaves the display name blank for the profile-completion step, rather than inventing a name.
+4. **Inspections have a comment thread.** Managers and the assigned engineer can post notes on the detail page; an author deletes their own, a manager deletes any. Comments are scoped to the inspections the requester can already see.
+
+### Migration Files Added
+
+- `inspections/0009_inspectionlistpreference_inspectioncomment.py` (DDL only: two `CreateModel` operations)
+
+---
+
 ## Release Notes v0.6.2 (pending release)
 
 **Version:** 0.6.2

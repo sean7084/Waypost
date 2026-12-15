@@ -77,6 +77,20 @@
 
         <!-- Results -->
         <div class="col-lg-9">
+            <div class="dropdown mb-2">
+                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                    <i class="fas fa-columns me-1"></i>{% trans "Columns" %}
+                </button>
+                <div class="dropdown-menu p-2">
+                    {% for key, label in optional_columns %}
+                    <div class="form-check">
+                        <input class="form-check-input col-toggle" type="checkbox" data-col="{{ key }}" id="col-{{ key }}"
+                               {% if not visible_columns or key in visible_columns %}checked{% endif %}>
+                        <label class="form-check-label small" for="col-{{ key }}">{{ label }}</label>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
             <div class="card">
                 <div class="card-body p-0">
                     {% if inspections %}
@@ -86,12 +100,30 @@
                                 <tr>
                                     <th>{% trans "Date" %}</th>
                                     <th>{% trans "Store" %}</th>
-                                    <th>{% trans "JDA" %}</th>
-                                    <th>{% trans "Brand" %}</th>
-                                    <th>{% trans "Batch" %}</th>
-                                    <th>{% trans "Engineer" %}</th>
-                                    <th>{% trans "Status" %}</th>
-                                    <th>{% trans "Progress" %}</th>
+                                    {% if not visible_columns or 'address' in visible_columns %}
+                                    <th data-col="address">{% trans "Address" %}</th>
+                                    {% endif %}
+                                    {% if not visible_columns or 'contact' in visible_columns %}
+                                    <th data-col="contact">{% trans "Contact" %}</th>
+                                    {% endif %}
+                                    {% if not visible_columns or 'jda' in visible_columns %}
+                                    <th data-col="jda">{% trans "JDA" %}</th>
+                                    {% endif %}
+                                    {% if not visible_columns or 'brand' in visible_columns %}
+                                    <th data-col="brand">{% trans "Brand" %}</th>
+                                    {% endif %}
+                                    {% if not visible_columns or 'batch' in visible_columns %}
+                                    <th data-col="batch">{% trans "Batch" %}</th>
+                                    {% endif %}
+                                    {% if not visible_columns or 'engineer' in visible_columns %}
+                                    <th data-col="engineer">{% trans "Engineer" %}</th>
+                                    {% endif %}
+                                    {% if not visible_columns or 'status' in visible_columns %}
+                                    <th data-col="status">{% trans "Status" %}</th>
+                                    {% endif %}
+                                    {% if not visible_columns or 'progress' in visible_columns %}
+                                    <th data-col="progress">{% trans "Progress" %}</th>
+                                    {% endif %}
                                     <th class="text-end">{% trans "Actions" %}</th>
                                 </tr>
                             </thead>
@@ -104,26 +136,53 @@
                                             {{ inspection.store_label|default:inspection.store_name|default:"-" }}
                                         </a>
                                     </td>
-                                    <td><code>{{ inspection.jda_code|default:"-" }}</code></td>
-                                    <td>{{ inspection.brand_name|default:"-" }}</td>
-                                    <td>
+                                    {% if not visible_columns or 'address' in visible_columns %}
+                                    <td data-col="address" class="small">
+                                        {% if inspection.location %}
+                                        {{ inspection.location.chinese_address|default:inspection.location.get_full_address|default:"-" }}
+                                        {% else %}-{% endif %}
+                                    </td>
+                                    {% endif %}
+                                    {% if not visible_columns or 'contact' in visible_columns %}
+                                    <td data-col="contact" class="small">
+                                        {% if inspection.location.contact %}
+                                        {{ inspection.location.contact.get_contact_name }}
+                                        <br><span class="text-muted">{{ inspection.location.contact.get_contact_phone|default:inspection.location.phone_number|default:"-" }}</span>
+                                        {% else %}{{ inspection.location.phone_number|default:"-" }}{% endif %}
+                                    </td>
+                                    {% endif %}
+                                    {% if not visible_columns or 'jda' in visible_columns %}
+                                    <td data-col="jda"><code>{{ inspection.jda_code|default:"-" }}</code></td>
+                                    {% endif %}
+                                    {% if not visible_columns or 'brand' in visible_columns %}
+                                    <td data-col="brand">{{ inspection.brand_name|default:"-" }}</td>
+                                    {% endif %}
+                                    {% if not visible_columns or 'batch' in visible_columns %}
+                                    <td data-col="batch">
                                         {% if inspection.batch %}
                                         <a href="{% url 'inspections:batch_detail' inspection.batch.id %}" class="text-decoration-none small">
                                             {{ inspection.batch.name|truncatechars:24 }}
                                         </a>
                                         {% else %}<span class="text-muted small">-</span>{% endif %}
                                     </td>
-                                    <td>{{ inspection.engineer.get_full_name|default:"-" }}</td>
-                                    <td>
+                                    {% endif %}
+                                    {% if not visible_columns or 'engineer' in visible_columns %}
+                                    <td data-col="engineer">{{ inspection.engineer.get_full_name|default:"-" }}</td>
+                                    {% endif %}
+                                    {% if not visible_columns or 'status' in visible_columns %}
+                                    <td data-col="status">
                                         {% with status=inspection.status %}
                                         <span class="badge bg-{% if status == 'planned' %}secondary{% elif status == 'in_progress' %}info{% elif status == 'completed' %}success{% elif status == 'submitted' %}primary{% else %}light text-dark border{% endif %}">
                                             {{ inspection.get_status_display }}
                                         </span>
                                         {% endwith %}
                                     </td>
-                                    <td>
+                                    {% endif %}
+                                    {% if not visible_columns or 'progress' in visible_columns %}
+                                    <td data-col="progress">
                                         <span class="small text-muted">{{ inspection.get_completion_percentage }}%</span>
                                     </td>
+                                    {% endif %}
                                     <td class="text-end">
                                         <div class="d-inline-flex gap-1">
                                             <a href="{% url 'inspections:inspection_detail' inspection.id %}"
@@ -180,4 +239,33 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const SAVE_URL = '{% url "inspections:list_columns" %}';
+    const CSRF = '{{ csrf_token }}';
+    const boxes = Array.prototype.slice.call(document.querySelectorAll('.col-toggle'));
+
+    function apply(box) {
+        document.querySelectorAll('[data-col="' + box.dataset.col + '"]').forEach(function (cell) {
+            cell.style.display = box.checked ? '' : 'none';
+        });
+    }
+
+    function persist() {
+        const columns = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.dataset.col; });
+        return fetch(SAVE_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+            body: JSON.stringify({ columns: columns }),
+        });
+    }
+
+    boxes.forEach(function (box) {
+        box.addEventListener('change', function () { apply(box); persist(); });
+    });
+});
+</script>
 {% endblock %}
