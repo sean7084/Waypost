@@ -9,6 +9,7 @@ app_name = 'quotations'
 urlpatterns = [
     path('', views.QuotationListView.as_view(), name='list'),
     path('default-templates/', views.QuotationDefaultTemplateView.as_view(), name='default_templates'),
+    path('default-templates/preview/', views.QuotationTemplatePreviewView.as_view(), name='template_preview'),
     path('create/', views.QuotationCreateView.as_view(), name='create'),
     path('import/', views.quotation_import_view, name='import'),
     path('import/rollback/', views.quotation_import_rollback_view, name='import_rollback'),

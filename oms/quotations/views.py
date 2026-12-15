@@ -4,7 +4,7 @@ Views for Quotations app.
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse_lazy
 from django.contrib import messages
-from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView, TemplateView
+from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView, TemplateView, View
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
@@ -456,6 +456,37 @@ class QuotationListView(OrderManagementAccessMixin, ListView):
         return context
 
 
+
+
+class QuotationTemplatePreviewView(OrderManagementAccessMixin, View):
+    """Render a registered quotation template (v1/v2_full/v2_mini) from transient sample data.
+
+    Used by the default-templates page so admins can preview/download each style
+    without a real quotation. Nothing is persisted.
+    """
+
+    def get(self, request):
+        from django.http import Http404
+
+        from .services import build_sample_quotation, render_quotation_pdf_html
+        from .template_registry import get_quotation_template_choices
+
+        code = request.GET.get('code', '')
+        valid_codes = {tpl_code for tpl_code, _ in get_quotation_template_choices()}
+        if code not in valid_codes:
+            raise Http404('Unknown quotation template code')
+
+        disposition = 'attachment' if request.GET.get('disposition') == 'attachment' else 'inline'
+        quotation, items = build_sample_quotation(code)
+        try:
+            pdf_bytes = render_quotation_pdf_html(quotation, template_code=code, items=items)
+        except Exception as exc:
+            messages.error(request, _('Quotation template preview failed: %(error)s') % {'error': exc})
+            return redirect('quotations:default_templates')
+
+        response = HttpResponse(pdf_bytes, content_type='application/pdf')
+        response['Content-Disposition'] = f'{disposition}; filename="quotation-template-{code}.pdf"'
+        return response
 
 
 class QuotationDefaultTemplateView(OrderManagementAccessMixin, TemplateView):
@@ -1013,6 +1044,9 @@ def quotation_import_view(request):
             context.update(_import_preview_context(payload))
             context['form'] = QuotationExcelImportForm(initial={'status': payload['default_status']})
             context['confirm_errors'] = errors
+            # Echo the submitted selections back so the client re-checks them after the
+            # error re-render instead of resetting every mapping to parser defaults.
+            context['submitted_mappings'] = submitted
             return render(request, 'quotations/import.html', context)
 
         request.session.pop(IMPORT_PREVIEW_SESSION_KEY, None)

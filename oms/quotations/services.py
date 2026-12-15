@@ -101,9 +101,16 @@ def resolve_quotation_pdf_template(quotation, template_code=None):
     return get_quotation_template_definition(template_code or quotation.pdf_template)
 
 
-def render_quotation_pdf_html(quotation, template_code=None):
-    """Render quotation PDF bytes from Django HTML template (LibreOffice-free path)."""
-    ordered_items = list(quotation.items.all().order_by('id'))
+def render_quotation_pdf_html(quotation, template_code=None, items=None):
+    """Render quotation PDF bytes from Django HTML template (LibreOffice-free path).
+
+    ``items`` lets callers (e.g. the default-template preview) pass a ready list of
+    line items instead of requiring a saved quotation with persisted related rows.
+    """
+    if items is not None:
+        ordered_items = list(items)
+    else:
+        ordered_items = list(quotation.items.all().order_by('id'))
     pdf_sections = split_quotation_items_for_pdf(ordered_items)
     template_definition = resolve_quotation_pdf_template(quotation, template_code=template_code)
 
@@ -125,3 +132,65 @@ def render_quotation_pdf_html(quotation, template_code=None):
     context.update(pdf_sections)
     html = render_to_string(template_definition['template_path'], context)
     return HTML(string=html, base_url=str(settings.BASE_DIR)).write_pdf()
+
+
+def build_sample_quotation(template_code):
+    """Construct a transient (unsaved) quotation + line items for template preview.
+
+    Nothing is written to the DB: the default-template preview must render all three
+    styles with representative data without creating rows in production. The caller
+    passes the returned items to ``render_quotation_pdf_html(..., items=items)``.
+    """
+    import datetime
+
+    from django.utils import timezone
+
+    from companies.models import Company
+    from .models import Quotation, QuotationItem
+
+    today = datetime.date.today()
+    customer = Company(name='示例客户 Sample Client', code='DEMO')
+    quotation = Quotation(
+        quotation_number='QT-DEMO-0001',
+        customer=customer,
+        quotation_date=today,
+        valid_until=today + datetime.timedelta(days=30),
+        status=Quotation.QuotationStatus.SENT,
+        pdf_template=template_code,
+        remarks='',
+        attn='张三',
+        tel='13800000000',
+        created_at=timezone.now(),
+    )
+
+    def _make_item(brand, desc, model, unit, qty, price, *, service=False):
+        item = QuotationItem(
+            quotation=quotation,
+            brand_name=brand,
+            product_description=desc,
+            model_number=model,
+            unit=unit,
+            quantity=qty,
+            unit_price=Decimal(str(price)),
+            tax_rate=Decimal('13.00'),
+        )
+        item.price_without_tax = item.unit_price * item.quantity
+        item.tax_amount = item.price_without_tax * (item.tax_rate / Decimal('100.00'))
+        item.line_total_without_tax = item.price_without_tax
+        item.line_total_with_tax = item.price_without_tax + item.tax_amount
+        if service:
+            # Sentinel id so split_quotation_items_for_pdf routes this row to services
+            # without needing a persisted ServiceItem.
+            item.service_item_id = 1
+        return item
+
+    items = [
+        _make_item('Lenovo', 'ThinkPad X1 Carbon 商用笔记本', 'X1C-G12', '台', 2, '9800.00'),
+        _make_item('Logitech', '无线鼠标 M650', 'M650', '个', 5, '299.00'),
+        _make_item('服务', '现场部署与调试服务', '', '项', 1, '1500.00', service=True),
+    ]
+
+    quotation.total_without_tax = sum((i.line_total_without_tax for i in items), Decimal('0.00'))
+    quotation.total_tax = sum((i.tax_amount for i in items), Decimal('0.00'))
+    quotation.total_with_tax = sum((i.line_total_with_tax for i in items), Decimal('0.00'))
+    return quotation, items

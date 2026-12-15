@@ -24,9 +24,19 @@
                     <div class="row g-3">
                         {% for template_definition in template_definitions %}
                         <div class="col-md-4">
-                            <div class="border rounded p-3 h-100">
+                            <div class="border rounded p-3 h-100 d-flex flex-column">
                                 <div class="fw-semibold">{{ template_definition.label }}</div>
-                                <div class="small text-muted">{{ template_definition.code }}</div>
+                                <div class="small text-muted mb-2">{{ template_definition.code }}</div>
+                                <div class="mt-auto d-flex gap-2">
+                                    <a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener"
+                                       href="{% url 'quotations:template_preview' %}?code={{ template_definition.code }}&disposition=inline">
+                                        {% trans "Preview" %}
+                                    </a>
+                                    <a class="btn btn-sm btn-outline-secondary"
+                                       href="{% url 'quotations:template_preview' %}?code={{ template_definition.code }}&disposition=attachment">
+                                        {% trans "Download" %}
+                                    </a>
+                                </div>
                             </div>
                         </div>
                         {% endfor %}

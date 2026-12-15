@@ -172,6 +172,12 @@
                         <label class="form-label">{% trans "Quotation Date" %} / {% trans "Valid Until" %}</label>
                         <p class="form-control-plaintext mb-0">{{ entry.quotation_date|default:"—" }} &rarr; {{ entry.valid_until|default:"—" }}</p>
                         <small class="text-muted">{% trans "Attention" %}: {{ entry.customer.attn|default:"—" }} &middot; {% trans "Telephone" %}: {{ entry.customer.tel|default:"—" }}</small>
+                        {% if entry.is_expired %}
+                        <div class="form-check mt-1">
+                            <input class="form-check-input file-reset-dates" type="checkbox" id="reset-{{ entry.file_id }}" data-file="{{ entry.file_id }}">
+                            <label class="form-check-label small" for="reset-{{ entry.file_id }}">{% trans "Reset Quote Date to today (validity becomes today + 30 days)" %}</label>
+                        </div>
+                        {% endif %}
                     </div>
                 </div>
 
@@ -250,9 +256,15 @@
                                         {% for candidate in row.match.candidates %}
                                         <option value="{{ candidate.product_price_id }}" {% if candidate.product_price_id == row.match.suggested_id %}selected{% endif %}>{{ candidate.label }} &middot; ¥{{ candidate.price_without_tax }}</option>
                                         {% endfor %}
-                                        <option value="create">{% trans "Create new catalog entry" %}</option>
-                                        <option value="skip">{% trans "Skip this line" %}</option>
                                     </select>
+                                    <div class="form-check mt-1">
+                                        <input class="form-check-input row-create-toggle" type="checkbox" id="create-{{ row.row_id }}" data-row="{{ row.row_id }}">
+                                        <label class="form-check-label small" for="create-{{ row.row_id }}">{% trans "Create new catalog entry" %}</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input row-skip-toggle" type="checkbox" id="skip-{{ row.row_id }}" data-row="{{ row.row_id }}">
+                                        <label class="form-check-label small" for="skip-{{ row.row_id }}">{% trans "Skip this line" %}</label>
+                                    </div>
                                     <button type="button" class="btn btn-sm btn-outline-secondary mt-1 browse-catalog" data-row="{{ row.row_id }}">
                                         <i class="fas fa-search me-1"></i> {% trans "Browse catalog…" %}
                                     </button>
@@ -323,6 +335,7 @@
 </div>
 
 {{ catalog_json|json_script:"catalog-data" }}
+{% if submitted_mappings %}{{ submitted_mappings|json_script:"submitted-mappings" }}{% endif %}
 {% endblock %}
 
 {% block extra_js %}
@@ -330,6 +343,8 @@
 <script>
 (function () {
     const catalog = JSON.parse(document.getElementById('catalog-data').textContent || '[]');
+    const submittedEl = document.getElementById('submitted-mappings');
+    const submitted = submittedEl ? JSON.parse(submittedEl.textContent || '{}') : null;
     const MSG_SELECT_CUSTOMER = '{% trans "Select a customer for every file before confirming." %}';
     const MSG_RESOLVE_ROWS = '{% trans "Every line must be mapped, created, or skipped before confirming." %}';
     const MSG_NO_FILES = '{% trans "No importable files in this batch." %}';
@@ -344,13 +359,42 @@
             .replace(/'/g, '&#39;');
     }
 
+    function syncRow(select) {
+        const td = select.closest('td');
+        const panel = td.querySelector('.row-create-panel');
+        const createToggle = td.querySelector('.row-create-toggle');
+        const skipToggle = td.querySelector('.row-skip-toggle');
+        const creating = !!(createToggle && createToggle.checked);
+        const skipping = !!(skipToggle && skipToggle.checked);
+        if (panel) panel.classList.toggle('d-none', !creating);
+        select.disabled = creating || skipping;
+        if (createToggle) createToggle.disabled = skipping;
+        if (skipToggle) skipToggle.disabled = creating;
+    }
+
     document.querySelectorAll('.row-mapping').forEach(function (select) {
-        const panel = select.closest('td').querySelector('.row-create-panel');
-        function sync() {
-            panel.classList.toggle('d-none', select.value !== 'create');
-        }
-        select.addEventListener('change', sync);
-        sync();
+        const td = select.closest('td');
+        const createToggle = td.querySelector('.row-create-toggle');
+        const skipToggle = td.querySelector('.row-skip-toggle');
+        select.addEventListener('change', function () {
+            if (select.value) {
+                if (createToggle) createToggle.checked = false;
+                if (skipToggle) skipToggle.checked = false;
+            }
+            syncRow(select);
+        });
+        if (createToggle) createToggle.addEventListener('change', function () {
+            if (createToggle.checked && skipToggle) skipToggle.checked = false;
+            syncRow(select);
+        });
+        if (skipToggle) skipToggle.addEventListener('change', function () {
+            if (skipToggle.checked) {
+                if (createToggle) createToggle.checked = false;
+                select.value = '';
+            }
+            syncRow(select);
+        });
+        syncRow(select);
     });
 
     document.querySelectorAll('.create-type').forEach(function (select) {
@@ -412,7 +456,7 @@
             option = document.createElement('option');
             option.value = id;
             option.textContent = item.label + ' · ¥' + item.price_without_tax;
-            targetSelect.insertBefore(option, targetSelect.querySelector('option[value="create"]'));
+            targetSelect.appendChild(option);
         }
         targetSelect.value = id;
         targetSelect.dispatchEvent(new Event('change'));
@@ -428,6 +472,65 @@
             catalogModal.show();
         });
     });
+
+    function restoreSubmitted() {
+        if (!submitted || !submitted.files) {
+            return;
+        }
+        document.querySelectorAll('[data-file-card]').forEach(function (card) {
+            const fileId = card.getAttribute('data-file-card');
+            const fs = submitted.files[fileId];
+            if (!fs) {
+                return;
+            }
+            const exclude = card.querySelector('.file-exclude');
+            if (fs.excluded) {
+                if (exclude) exclude.checked = true;
+                return;
+            }
+            if (fs.customer_id) card.querySelector('.file-customer').value = String(fs.customer_id);
+            if (fs.status) card.querySelector('.file-status').value = fs.status;
+            const reset = card.querySelector('.file-reset-dates');
+            if (reset) reset.checked = !!fs.reset_quote_date;
+            const rws = fs.rows || {};
+            card.querySelectorAll('.row-mapping').forEach(function (select) {
+                const d = rws[select.getAttribute('data-row')];
+                if (!d) return;
+                const td = select.closest('td');
+                const createToggle = td.querySelector('.row-create-toggle');
+                const skipToggle = td.querySelector('.row-skip-toggle');
+                if (d.action === 'skip') {
+                    if (skipToggle) skipToggle.checked = true;
+                } else if (d.action === 'create') {
+                    if (createToggle) createToggle.checked = true;
+                    const panel = td.querySelector('.row-create-panel');
+                    const c = d.create || {};
+                    if (panel) {
+                        if (c.catalog_type) {
+                            panel.querySelector('.create-type').value = c.catalog_type;
+                            panel.querySelector('.create-type').dispatchEvent(new Event('change'));
+                        }
+                        const fields = {'brand_name': '.create-brand', 'model_name': '.create-model-name', 'model_number': '.create-model-number', 'service_name': '.create-service-name', 'service_group': '.create-service-group'};
+                        Object.keys(fields).forEach(function (k) {
+                            if (c[k] != null) panel.querySelector(fields[k]).value = c[k];
+                        });
+                    }
+                } else if (d.action === 'map') {
+                    const pid = String(d.product_price_id);
+                    if (!select.querySelector('option[value="' + pid + '"]')) {
+                        const opt = document.createElement('option');
+                        opt.value = pid;
+                        const catItem = catalog.find(function (e) { return String(e.product_price_id) === pid; });
+                        opt.textContent = catItem ? (catItem.label + ' · ¥' + catItem.price_without_tax) : ('#' + pid);
+                        select.appendChild(opt);
+                    }
+                    select.value = pid;
+                }
+                syncRow(select);
+            });
+        });
+    }
+    restoreSubmitted();
 
     document.getElementById('confirm-form').addEventListener('submit', function (event) {
         const files = {};
@@ -448,13 +551,15 @@
             const rows = {};
             card.querySelectorAll('.row-mapping').forEach(function (select) {
                 const rowId = select.getAttribute('data-row');
-                const value = select.value;
-                if (value === 'skip') {
+                const td = select.closest('td');
+                const skipToggle = td.querySelector('.row-skip-toggle');
+                const createToggle = td.querySelector('.row-create-toggle');
+                if (skipToggle && skipToggle.checked) {
                     rows[rowId] = { action: 'skip' };
                     return;
                 }
-                if (value === 'create') {
-                    const panel = select.closest('td').querySelector('.row-create-panel');
+                if (createToggle && createToggle.checked) {
+                    const panel = td.querySelector('.row-create-panel');
                     rows[rowId] = {
                         action: 'create',
                         create: {
@@ -468,20 +573,25 @@
                     };
                     return;
                 }
-                if (value) {
-                    rows[rowId] = { action: 'map', product_price_id: parseInt(value, 10) };
+                if (select.value) {
+                    rows[rowId] = { action: 'map', product_price_id: parseInt(select.value, 10) };
                     return;
                 }
                 if (!blocked) {
                     blocked = MSG_RESOLVE_ROWS;
                 }
             });
-            files[fileId] = {
+            const fileEntry = {
                 customer_id: customerValue ? parseInt(customerValue, 10) : null,
                 status: card.querySelector('.file-status').value,
                 excluded: false,
                 rows: rows
             };
+            const resetDates = card.querySelector('.file-reset-dates');
+            if (resetDates && resetDates.checked) {
+                fileEntry.reset_quote_date = true;
+            }
+            files[fileId] = fileEntry;
         });
 
         if (!importable && !blocked) {

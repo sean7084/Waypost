@@ -8781,3 +8781,9 @@ msgid ""
 "A user with that username already exists. Check the user directory (it now "
 "lists Hongwen customer accounts too) before creating another."
 msgstr "该用户名已存在。创建前请先在用户目录中查找（目录现已包含泓问客户账号）。"
+
+msgid "Reset Quote Date to today (validity becomes today + 30 days)"
+msgstr "将报价日期更新为今天（有效期顺延至今天+30天）"
+
+msgid "Quotation template preview failed: %(error)s"
+msgstr "报价单模板预览失败：%(error)s"
