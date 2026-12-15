@@ -274,6 +274,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 
 | Version | Date | Focus |
 |---------|------|-------|
+| v0.6.0 | December 2026 | Order management consolidated under `oms/` (flattened URLs), quotation import UX + template preview, mailbox inbox resilience, 出库 delivery PDF |
 | v0.5.5 | December 2026 | Directory Type column + filter, API `user_type`, registration timezone |
 | v0.5.4 | December 2026 | Interface wording now says Client instead of Company; names, tables and CSV/API keys unchanged |
 | v0.5.3 | December 2026 | Hongwen customers folded into clients; migrations split so PostgreSQL can apply them |
@@ -284,7 +285,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 | v0.4.0 | November 2026 | Hongwen (泓问) customer helpdesk merged into Waypost — native WeChat mini program, RAG chat with SSE, guided triage, staff admin; ams→waypost domain cutover |
 | v0.3.0 | November 2026 | Quotation Excel import with per-line review and rollback, RFQ LLM spend metering/cap, gated OSS media backend, deploy checkpoint + runner-drift hardening, debug-only security guards |
 
-### Current Status (v0.5.5)
+### Current Status (v0.6.0)
 
 #### Fully Operational Features
 
