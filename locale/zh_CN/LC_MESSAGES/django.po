@@ -502,7 +502,7 @@ msgid "deactivated"
 msgstr "已停用"
 
 msgid "User {username} has been {status}."
-msgstr "用户 {username} 已{status}。"
+msgstr "用户 {username} {status}。"
 
 # Core workflow and navigation translations
 msgid "Actions"
