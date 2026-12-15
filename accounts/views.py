@@ -7,6 +7,7 @@ Includes 2FA support, multi-language interface, and role-based access control.
 import qrcode
 import io
 import base64
+import logging
 from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
@@ -52,6 +53,8 @@ from .forms import (
     SystemSMTPSettingsForm, UserSettingsForm, UserMailboxSettingsForm, TwoFactorSetupForm, TwoFactorVerifyForm,
     generate_random_password,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _send_user_temporary_password_email(request, user, temporary_password, *, is_reset=False):
@@ -479,7 +482,18 @@ class MailboxInboxView(LoginRequiredMixin, OrderManagementAccessMixin, ListView)
         mailbox = getattr(self.request.user, 'mailbox_settings', None)
         if not mailbox:
             return ReceivedEmailMessage.objects.none()
-        maybe_auto_sync_mailbox(mailbox)
+        # The inbox reads from the cached ReceivedEmailMessage rows; the live sync is
+        # best-effort only. Any network/DNS/TLS/auth failure while opening the inbox
+        # must not become a 500 — mark the mailbox failed (the pending-tasks banner
+        # surfaces it) and still render the cached mail. Mirrors MailboxSyncView.post.
+        try:
+            maybe_auto_sync_mailbox(mailbox)
+        except Exception as exc:
+            mailbox.last_connection_test_at = timezone.now()
+            mailbox.last_connection_status = 'failed'
+            mailbox.last_connection_message = str(exc)
+            mailbox.save(update_fields=['last_connection_test_at', 'last_connection_status', 'last_connection_message', 'updated_at'])
+            logger.warning('Mailbox auto-sync failed for %s: %s', mailbox.pk, exc)
         queryset = mailbox.received_messages.all()
         direction = self.request.GET.get('direction') or ReceivedEmailMessage.MessageDirection.INBOX
         if direction in dict(ReceivedEmailMessage.MessageDirection.choices):
