@@ -552,3 +552,15 @@ msgstr "A user with that username already exists. Check the user directory befor
 
 msgid "Full access across all clients. Grant sparingly."
 msgstr "Full access across all clients. Grant sparingly."
+
+msgid "Delete this attachment?"
+msgstr ""
+
+msgid "Are you sure?"
+msgstr ""
+
+msgid "Reply"
+msgstr ""
+
+msgid "View quotation"
+msgstr ""
