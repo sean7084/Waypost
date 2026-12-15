@@ -62,3 +62,28 @@ class ListColumnTests(TestCase):
     def test_anonymous_cannot_save(self):
         self.client.logout()
         self.assertEqual(self.save(['address']).status_code, 302)
+
+    def test_real_address_and_contact_values_render(self):
+        from companies.models import CompanyUser
+        contact = CompanyUser.objects.create(
+            company=self.company, name='Wang Li', work_phone='021-6666-8888',
+            work_email='wang@kering.example', location=self.location)
+        self.location.address_line1 = '1 Huaihai Middle Road'
+        self.location.city = 'Shanghai'
+        self.location.chinese_address = 'Shanghai Huangpu 1 Huaihai Middle Road'
+        self.location.contact = contact
+        self.location.save()
+
+        response = self.client.get(reverse('inspections:inspection_list'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Shanghai Huangpu 1 Huaihai Middle Road')
+        self.assertContains(response, 'Wang Li')
+        self.assertContains(response, '021-6666-8888')
+
+    def test_address_falls_back_to_composed_address(self):
+        self.location.address_line1 = '7 Jufeng Road'
+        self.location.city = 'Suzhou'
+        self.location.chinese_address = ''
+        self.location.save()
+        response = self.client.get(reverse('inspections:inspection_list'))
+        self.assertContains(response, '7 Jufeng Road, Suzhou')
