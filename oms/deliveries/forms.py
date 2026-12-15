@@ -50,10 +50,10 @@ class DeliveryOrderForm(forms.ModelForm):
         selected_assets = cleaned_data.get('selected_assets')
 
         if hardware_items and not selected_assets:
-            self.add_error('selected_assets', 'Select assets for the hardware items in this quotation.')
+            self.add_error('selected_assets', _('Select assets for the hardware items in this quotation.'))
 
         if not hardware_items and not service_items:
-            raise forms.ValidationError('This quotation has no deliverable items.')
+            raise forms.ValidationError(_('This quotation has no deliverable items.'))
 
         return cleaned_data
 
@@ -73,6 +73,6 @@ class SignedCopyUploadForm(forms.ModelForm):
         allowed_exts = {'.pdf', '.jpg', '.jpeg', '.png'}
         filename = file_obj.name.lower()
         if not any(filename.endswith(ext) for ext in allowed_exts):
-            raise forms.ValidationError('Invalid file type. Allowed: PDF, JPG, JPEG, PNG.')
+            raise forms.ValidationError(_('Invalid file type. Allowed: PDF, JPG, JPEG, PNG.'))
 
         return file_obj

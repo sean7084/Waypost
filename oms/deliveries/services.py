@@ -233,7 +233,9 @@ def render_delivery_pdf_html(delivery_order):
             'quantity': item.quantity,
         })
 
-    while len(display_rows) < 6:
+    # Only show rows that have content; keep a single blank row when there are
+    # none so the table does not collapse (previously always padded to 6).
+    if not display_rows:
         display_rows.append({
             'serial_number': '',
             'brand_name': '',
@@ -250,8 +252,9 @@ def render_delivery_pdf_html(delivery_order):
         'display_rows': display_rows,
         'delivery_method_display': delivery_method_display,
         'logo_path': (Path(settings.BASE_DIR) / 'static' / 'images' / 'quotation_template_logo.png').resolve().as_uri(),
+        'header_rule_path': (Path(settings.BASE_DIR) / 'static' / 'images' / 'quotation_header_rule.png').resolve().as_uri(),
         'acceptance_text': '订货方或收货人在本签收单或快递公司承运单上签收后，即视为对以上商品进行了签收。',
     }
 
-    html = render_to_string('deliveries/pdf_excel_style.html', context)
+    html = render_to_string('deliveries/pdf_v2_style.html', context)
     return HTML(string=html, base_url=str(settings.BASE_DIR)).write_pdf()
