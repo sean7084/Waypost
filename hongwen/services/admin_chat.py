@@ -65,33 +65,57 @@ def create_admin_session(user) -> ChatSession:
     return session
 
 
-def load_admin_chat_state(user, *, session_id: Optional[str] = None, force_new: bool = False) -> Dict[str, Any]:
+def resolve_console_target_user(actor, raw_id):
+    """Admin console may observe any user; empty/'me' means the actor itself.
+
+    The console is gated by ``HongwenAdminMixin``, so reaching here already
+    implies Hongwen administration. The customer-facing guard in
+    ``chat.ensure_chat_session`` is deliberately not consulted: it protects
+    sessions from other *customers*, not staff from the accounts they administer.
+    """
+    from django.contrib.auth import get_user_model
+    from django.shortcuts import get_object_or_404
+
+    raw = str(raw_id or '').strip()
+    if not raw or raw == 'me':
+        return actor
+    return get_object_or_404(get_user_model(), pk=raw)
+
+
+def load_admin_chat_state(user, *, session_id: Optional[str] = None, force_new: bool = False,
+                          target_user=None) -> Dict[str, Any]:
     """Admin variant of chat.load_chat_bootstrap_state (no profile dereference).
+
+    ``user`` is the acting staff member; ``target_user`` selects whose sessions are
+    being browsed and defaults to the actor. Only the session *owner* switches -
+    the console never writes into another user's conversation, because the stream
+    and regenerate views keep passing ``request.user``.
 
     The greeting always comes from the persisted first message, so
     ``serialize_chat_session_state`` never falls back to the customer
     ``bootstrap_greeting`` (which would raise for a profile-less staff user).
     """
+    owner = target_user or user
     normalized = str(session_id or '').strip()
     restored = False
 
     if force_new:
-        session = create_admin_session(user)
+        session = create_admin_session(owner)
     elif normalized:
-        session = resolve_user_chat_session(user, normalized)
+        session = resolve_user_chat_session(owner, normalized)
         if session is None:
             raise ChatSessionNotFound(_('Chat session not found'))
         restored = True
     else:
-        session = ChatSession.objects.filter(user=user).order_by('-created_at', '-id').first()
+        session = ChatSession.objects.filter(user=owner).order_by('-created_at', '-id').first()
         if session is None:
-            session = create_admin_session(user)
+            session = create_admin_session(owner)
         else:
             restored = True
 
-    state = serialize_chat_session_state(user, session, restored=restored)
+    state = serialize_chat_session_state(owner, session, restored=restored)
     state['session_summaries'] = list_chat_session_summaries(
-        user, current_session_id=str(state.get('session_id') or ''),
+        owner, current_session_id=str(state.get('session_id') or ''),
     )
     return state
 

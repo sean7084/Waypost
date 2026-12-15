@@ -87,15 +87,15 @@
                                 <td>
                                     <span class="badge bg-info">{{ category.assets.count }}</span>
                                 </td>
-                                <td>
-                                    <div class="btn-group btn-group-sm">
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-1">
                                         <a href="{% url 'assets:category_update' category.pk %}" 
-                                           class="btn btn-outline-primary" title="{% trans 'Edit' %}">
+                                           class="btn btn-sm btn-outline-primary" title="{% trans 'Edit' %}">
                                             <i class="fas fa-edit"></i>
                                         </a>
                                         {% if category.assets.count == 0 %}
                                         <a href="{% url 'assets:category_delete' category.pk %}" 
-                                           class="btn btn-outline-danger" title="{% trans 'Delete' %}">
+                                           class="btn btn-sm btn-outline-danger" title="{% trans 'Delete' %}">
                                             <i class="fas fa-trash"></i>
                                         </a>
                                         {% endif %}

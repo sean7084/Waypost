@@ -343,7 +343,7 @@
                         {% endif %}
 
                         <!-- Account Status -->
-                        {% if form.is_active or form.is_staff %}
+                        {% if form.is_active or form.is_staff or form.is_superuser %}
                         <hr class="my-4">
                         <h6 class="mb-3">{% trans "Account Status" %}</h6>
                         
@@ -378,6 +378,24 @@
                                 {% endif %}
                                 {% if form.is_staff.errors %}
                                 <div class="text-danger">{{ form.is_staff.errors }}</div>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+
+                            {% if form.is_superuser %}
+                            <div class="col-md-6 mb-3">
+                                <div class="form-check">
+                                    {{ form.is_superuser }}
+                                    <label class="form-check-label" for="{{ form.is_superuser.id_for_label }}">
+                                        {{ form.is_superuser.label }}
+                                    </label>
+                                </div>
+                                <div class="form-text">{% trans "Full access across all clients. Grant sparingly." %}</div>
+                                {% if form.is_superuser.help_text %}
+                                <div class="form-text">{{ form.is_superuser.help_text }}</div>
+                                {% endif %}
+                                {% if form.is_superuser.errors %}
+                                <div class="text-danger">{{ form.is_superuser.errors }}</div>
                                 {% endif %}
                             </div>
                             {% endif %}

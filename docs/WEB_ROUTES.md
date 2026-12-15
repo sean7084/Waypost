@@ -108,12 +108,13 @@ see [`MINIPROGRAM_SPEC.md`](MINIPROGRAM_SPEC.md).
 | `accounts/mailbox/<pk>/` | `MailboxMessageDetailView` | Read one synced message | Authenticated |
 | `accounts/mailbox/sync/` | `MailboxSyncView` | Trigger manual mailbox sync | Authenticated |
 | `accounts/mailbox/<pk>/reprocess-rfq/` | `MailboxRFQReprocessView` | Re-run Minimax RFQ classification | Authenticated |
-| `accounts/users/` | `UserListView` | Staff directory | `can_manage_users` |
+| `accounts/users/` | `UserListView` | Waypost account directory (staff-side only; Hongwen customers live at `hongwen/users/`) | `can_manage_users` |
 | `accounts/users/create/` | `UserCreateView` | Create staff user | `can_manage_users` |
 | `accounts/users/<uuid>/` | `UserDetailView` | User detail + roles | `can_manage_users` |
 | `accounts/users/<uuid>/edit/` | `UserEditView` | Edit user, roles, scope | `can_manage_users` |
 | `accounts/users/<uuid>/reset-password/` | `UserResetPasswordView` | Force password reset | `can_manage_users` |
 | `accounts/users/<uuid>/toggle-status/` | `UserToggleStatusView` | Activate / deactivate | `can_manage_users` |
+| `accounts/users/<uuid>/delete/` | `UserDeleteView` | Hard delete with cascade-impact confirm | `can_manage_users` |
 | `accounts/dev-login/` | `dev_login` | Development login shortcut — **DEBUG only** | see note |
 
 > 🔒 **`accounts/dev-login/`** logs the caller in as `admin` with no password and no OTP.

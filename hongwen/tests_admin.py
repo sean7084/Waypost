@@ -593,11 +593,94 @@ class AdminChatTests(TestCase):
         self.assertFalse(Message.objects.filter(session_id=session.session_id).exists())
         self.assertTrue(ChatSession.objects.filter(user=self.admin, session_id=payload['current_session_id']).exists())
 
-    def test_session_actions_reject_foreign_sessions(self):
+    def test_session_actions_reach_foreign_sessions_for_admins(self):
         other = _plain('sessother')
         foreign = ChatSession.objects.create(user=other, session_id='sess_foreign001')
         response = self._post_json(reverse('hongwen:chat_session_rename', args=[foreign.session_id]), {'title': 'x'})
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 200)
+        foreign.refresh_from_db()
+        self.assertEqual(foreign.title, 'x')
         response = self._post_json(reverse('hongwen:chat_session_delete', args=[foreign.session_id]), {})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(ChatSession.objects.filter(pk=foreign.pk).exists())
+
+    def test_session_actions_reject_unknown_ids(self):
+        response = self._post_json(reverse('hongwen:chat_session_rename', args=['sess_nope00000']), {'title': 'x'})
         self.assertEqual(response.status_code, 404)
-        self.assertTrue(ChatSession.objects.filter(pk=foreign.pk).exists())
+        response = self._post_json(reverse('hongwen:chat_session_delete', args=['sess_nope00000']), {})
+        self.assertEqual(response.status_code, 404)
+
+
+class AdminCrossUserChatTests(TestCase):
+    """A Hongwen admin may observe any user's conversations, never write into them."""
+
+    def setUp(self):
+        self.admin = _superadmin()
+        self.customer, _profile = _customer_user(username='observe_me')
+        self.session = ChatSession.objects.create(user=self.customer, session_id='sess_observed1')
+        Message.objects.create(
+            user=self.customer, session_id='sess_observed1', role='assistant', type='text',
+            content=json.dumps({'text': '您好，有什么可以帮您？'}),
+        )
+        Message.objects.create(
+            user=self.customer, session_id='sess_observed1', role='user', type='text',
+            content=json.dumps({'text': 'customer question'}),
+        )
+        self.client.force_login(self.admin)
+
+    def test_admin_views_another_users_sessions(self):
+        response = self.client.get(reverse('hongwen:chatbot'), {'user_id': self.customer.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['target_user'], self.customer)
+        self.assertFalse(response.context['is_own_console'])
+        summaries = response.context['session_summaries']
+        self.assertEqual([s['session_id'] for s in summaries], ['sess_observed1'])
+        self.assertContains(response, 'customer question')
+
+    def test_picker_lists_only_users_with_sessions(self):
+        _plain('no_sessions_at_all')
+        response = self.client.get(reverse('hongwen:chatbot'))
+        self.assertIn(self.customer, list(response.context['user_options']))
+        self.assertNotIn(
+            User.objects.get(username='no_sessions_at_all'), list(response.context['user_options']),
+        )
+        self.assertContains(response, 'wq-user-picker')
+
+    def test_composer_targets_the_admins_own_session(self):
+        response = self.client.get(reverse('hongwen:chatbot'), {'user_id': self.customer.pk})
+        composer = response.context['composer_session_id']
+        self.assertNotEqual(composer, 'sess_observed1')
+        self.assertTrue(response.context['staff_display'] is not None)
+
+    def test_composer_never_falls_back_to_the_viewed_foreign_session(self):
+        response = self.client.get(reverse('hongwen:chatbot'), {'user_id': self.customer.pk})
+        html = response.content.decode('utf-8')
+        self.assertIn(
+            "var composerSessionId = String(readJsonScript('wq-composer-session-data', '') || '');",
+            html,
+        )
+        self.assertNotIn("'wq-composer-session-data', '') || sessionId", html)
+
+    def test_send_while_viewing_foreign_never_touches_their_history(self):
+        url = reverse('hongwen:chat_stream')
+        before = Message.objects.filter(session_id='sess_observed1').count()
+        response = self.client.post(
+            url, data=json.dumps({'session_id': 'sess_observed1', 'type': 'text',
+                                  'content': {'text': 'admin probe'}}),
+            content_type='application/json',
+        )
+        # ensure_chat_session scopes the lookup to the caller, so a foreign id is
+        # refused before anything is written - the admin cannot intervene.
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(Message.objects.filter(session_id='sess_observed1').count(), before)
+        self.assertFalse(Message.objects.filter(content__icontains='admin probe').exists())
+
+    def test_unknown_user_id_is_404(self):
+        response = self.client.get(reverse('hongwen:chatbot'), {'user_id': '00000000-0000-0000-0000-000000000000'})
+        self.assertEqual(response.status_code, 404)
+
+    def test_plain_user_cannot_open_the_console(self):
+        self.client.force_login(_plain('nobody_console'))
+        response = self.client.get(reverse('hongwen:chatbot'))
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, reverse('dashboard:dashboard'))

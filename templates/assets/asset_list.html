@@ -348,7 +348,7 @@
                             <th class="col-status">{% trans "Status" %}</th>
                             <th class="col-location">{% trans "Location" %}</th>
                             <th class="col-assigned">{% trans "Assigned To" %}</th>
-                            <th class="col-actions" width="120">{% trans "Actions" %}</th>
+                            <th class="col-actions text-end" width="120">{% trans "Actions" %}</th>
                         </tr>
                         <tr class="filter-row">
                             <td class="selection-col"></td>
@@ -387,7 +387,7 @@
                             <td class="col-assigned">
                                 <input type="text" class="column-filter" placeholder="{% trans 'Filter by user...' %}" onkeyup="filterTable('assigned', this.value)">
                             </td>
-                            <td class="col-actions"></td>
+                            <td class="col-actions text-end"></td>
                         </tr>
                     </thead>
                     <tbody id="assetsTableBody">
@@ -444,7 +444,7 @@
                                     <span class="text-muted">-</span>
                                 {% endif %}
                             </td>
-                            <td class="col-actions">
+                            <td class="col-actions text-end">
                                 <a href="{% url 'assets:asset_list' %}?drill_ids={{ group.asset_ids|join:',' }}"
                                    class="btn btn-outline-primary btn-sm"
                                    title="{% trans 'Drill Into Group' %}">
@@ -505,15 +505,15 @@
                                     <span class="text-muted">-</span>
                                 {% endif %}
                             </td>
-                            <td class="col-actions">
-                                <div class="btn-group" role="group">
+                            <td class="col-actions text-end">
+                                <div class="d-inline-flex gap-1">
                                     <a href="{% url 'assets:asset_detail' asset.pk %}" 
                                        class="btn btn-outline-primary btn-sm"
                                        title="{% trans 'View Details' %}">
                                         <i class="fas fa-eye"></i>
                                     </a>
                                     <a href="{% url 'assets:asset_update' asset.pk %}" 
-                                       class="btn btn-outline-secondary btn-sm"
+                                       class="btn btn-outline-primary btn-sm"
                                        title="{% trans 'Edit Asset' %}">
                                         <i class="fas fa-edit"></i>
                                     </a>

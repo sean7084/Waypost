@@ -18,6 +18,38 @@
 
 ---
 
+## Release Notes v0.6.2 (pending release)
+
+**Version:** 0.6.2
+**Focus:** Admin navigation and user-directory rework — single superuser marker, split directories, account deletion, one row-action pattern
+
+### Highlights
+
+1. **One superuser marker.** `is_superuser` is now the only source of superuser authority;
+   `AdminRole(code='superadmin')` is gone. `accounts/0030` backfills the flag for every role-holder
+   before `0031` clears the link and deletes the row, so nobody loses access. `is_staff` is
+   untouched, so no account gains `/admin/` login. The web user form can now grant it, guarded
+   against demoting the last active superuser.
+2. **Split directories.** `/accounts/users/` lists Waypost-side accounts only; Hongwen customers
+   live at `/hongwen/users/`. An account that is both appears in each. The Type column and
+   `user_type` filter are removed; the API `user_type` field is unchanged.
+3. **Accounts can be deleted from the web — with evidence.** A confirm page lists what the cascade
+   will remove (computed with Django's `NestedObjects` collector) and refuses self, superusers,
+   the last administrator and PROTECTed accounts.
+4. **Navigation.** 联系人 and the dead 报告 dropdown are gone; 泓问 keeps Chatbot + Knowledge Base;
+   one 用户管理 dropdown holds 客户, Waypost 用户, 泓问 用户, 管理地点, 公司联系人 and 添加用户.
+5. **One row-action pattern.** Every list row uses `d-inline-flex gap-1` with `btn-sm`
+   `btn-outline-*` icon buttons and tooltips, per `docs/DESIGN_SYSTEM.md` §6.4. Two controls that
+   were silently broken are fixed: the session-terminate and user toggle-status links were GETs
+   against POST-only views, so they redirected without doing anything.
+
+### Migration Files Added
+
+- `accounts/0030_backfill_superuser_from_role.py` (DML)
+- `accounts/0031_delete_superadmin_role.py` (DML)
+
+---
+
 ## Release Notes v0.6.0
 
 **Version:** 0.6.0

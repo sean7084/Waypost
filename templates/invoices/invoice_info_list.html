@@ -77,18 +77,20 @@
                             <td>{{ invoice.sap_cost_center }}</td>
                             <td>{{ invoice.gross_amount }}</td>
                             <td class="small text-muted">{{ invoice|invoice_next_action }}</td>
-                            <td>
-                                <a href="{% url 'invoices:invoice_detail' invoice.pk %}" class="btn btn-sm btn-outline-primary">
-                                    <i class="fas fa-eye"></i>
-                                </a>
-                                <a href="{% url 'invoices:invoice_document' invoice.pk %}" class="btn btn-sm btn-outline-success">
-                                    <i class="fas fa-file-pdf"></i>
-                                </a>
-                                {% if invoice.quotation %}
-                                <a href="{% url 'invoices:email_dispatch_compose_from_quotation' invoice.quotation.pk %}" class="btn btn-sm btn-outline-secondary">
-                                    <i class="fas fa-envelope"></i>
-                                </a>
-                                {% endif %}
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <a href="{% url 'invoices:invoice_detail' invoice.pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'View Details' %}">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    <a href="{% url 'invoices:invoice_document' invoice.pk %}" class="btn btn-sm btn-outline-success" title="{% trans 'Download PDF' %}">
+                                        <i class="fas fa-file-pdf"></i>
+                                    </a>
+                                    {% if invoice.quotation %}
+                                    <a href="{% url 'invoices:email_dispatch_compose_from_quotation' invoice.quotation.pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'Compose Dispatch Email' %}">
+                                        <i class="fas fa-envelope"></i>
+                                    </a>
+                                    {% endif %}
+                                </div>
                             </td>
                         </tr>
                         {% endfor %}

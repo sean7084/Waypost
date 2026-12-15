@@ -154,7 +154,7 @@
                                         </form>
                                     </td>
                                     <td class="text-end">
-                                        <a href="{% url 'assets:category_update' row.category.pk %}" class="btn btn-sm btn-outline-secondary">
+                                        <a href="{% url 'assets:category_update' row.category.pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'Edit' %}">
                                             <i class="fas fa-edit"></i>
                                         </a>
                                     </td>
@@ -241,13 +241,15 @@
                                             {% endwith %}
                                         </div>
                                     </td>
-                                    <td>
-                                        <a href="{% if price.is_service %}{% url 'products:service_price_edit' price.pk %}{% else %}{% url 'products:price_edit' price.pk %}{% endif %}" class="btn btn-sm btn-outline-primary">
-                                            <i class="fas fa-edit"></i>
-                                        </a>
-                                        <a href="{% url 'products:price_delete' price.pk %}" class="btn btn-sm btn-outline-danger">
-                                            <i class="fas fa-trash"></i>
-                                        </a>
+                                    <td class="text-end">
+                                        <div class="d-inline-flex gap-1">
+                                            <a href="{% if price.is_service %}{% url 'products:service_price_edit' price.pk %}{% else %}{% url 'products:price_edit' price.pk %}{% endif %}" class="btn btn-sm btn-outline-primary" title="{% trans 'Edit' %}">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                            <a href="{% url 'products:price_delete' price.pk %}" class="btn btn-sm btn-outline-danger" title="{% trans 'Delete' %}">
+                                                <i class="fas fa-trash"></i>
+                                            </a>
+                                        </div>
                                     </td>
                                 </tr>
                                 {% endfor %}

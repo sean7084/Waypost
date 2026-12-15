@@ -25,7 +25,7 @@ User = get_user_model()
 
 
 def _ensure_roles():
-    for code, name in [('superadmin', 'Superadmin'), ('inspection_engineer', 'Field Engineer')]:
+    for code, name in [('inspection_engineer', 'Field Engineer')]:
         AdminRole.objects.get_or_create(code=code, defaults={'name': name, 'is_active': True})
 
 
@@ -46,8 +46,7 @@ class Iteration2FixtureMixin:
             company=self.company, name='SZOL', code='22149',
             location_type=Location.LocationType.STORE,
         )
-        self.superadmin = User.objects.create_user(username='admin', password='pw')
-        self.superadmin.set_admin_roles([User.AdminRole.SUPERADMIN])
+        self.superadmin = User.objects.create_user(username='admin', password='pw', is_superuser=True)
         self.engineer = User.objects.create_user(username='fe', password='pw')
         self.engineer.set_admin_roles([User.AdminRole.INSPECTION_ENGINEER])
         self.inspection = StoreInspection.objects.create(

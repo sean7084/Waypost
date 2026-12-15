@@ -34,6 +34,7 @@ from typing import Optional
 from urllib.parse import quote
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.db.models import Count
 from django.http import FileResponse, Http404, JsonResponse
@@ -46,17 +47,19 @@ from django.views.generic import (
 
 from companies.models import Company
 from hongwen.forms import KBUploadForm, HongwenProfileForm, HongwenUserCreateForm
-from hongwen.models import Message, HongwenProfile
+from hongwen.models import ChatSession, Message, HongwenProfile
 from hongwen.services import admin_chat, sse
 from hongwen.services.chat import (
     ChatError, ChatInputBlocked, ChatSessionNotFound, RegenerateConflict, RegenerateUnavailable,
-    resolve_user_chat_session, stream_start_meta,
+    stream_start_meta,
 )
 from hongwen.services.kb import ingest
 from hongwen.services.kb.paths import ensure_sources_root, resolve_stored_path
 from hongwen.services.utils.file_store import delete_file_if_exists, kb_document_display_name
 
 logger = logging.getLogger(__name__)
+
+User = get_user_model()
 
 
 class HongwenAdminMixin(LoginRequiredMixin, UserPassesTestMixin):
@@ -407,11 +410,16 @@ class HongwenChatbotView(HongwenAdminMixin, TemplateView):
     def get(self, request, *args, **kwargs):
         force_new = str(request.GET.get('force_new') or '').strip().lower() in {'1', 'true', 'yes', 'on'}
         requested = str(request.GET.get('session_id') or '').strip() or None
+        target = admin_chat.resolve_console_target_user(request.user, request.GET.get('user_id'))
         try:
-            state = admin_chat.load_admin_chat_state(request.user, session_id=requested, force_new=force_new)
+            state = admin_chat.load_admin_chat_state(
+                request.user, session_id=requested, force_new=force_new, target_user=target,
+            )
         except ChatSessionNotFound:
             messages.error(request, _('Chat session not found.'))
             return redirect('hongwen:chatbot')
+        own_session = (ChatSession.objects.filter(user=request.user)
+                       .order_by('-created_at', '-id').values_list('session_id', flat=True).first() or '')
         context = self.get_context_data(**kwargs)
         context.update({
             'session_id': state['session_id'],
@@ -420,6 +428,11 @@ class HongwenChatbotView(HongwenAdminMixin, TemplateView):
             'latest_assistant_meta': state['latest_assistant_meta'],
             'session_summaries': state['session_summaries'],
             'staff_display': request.user.get_full_name_display(),
+            'target_user': target,
+            'is_own_console': target == request.user,
+            'composer_session_id': state['session_id'] if target == request.user else own_session,
+            'user_options': User.objects.filter(hongwen_chat_sessions__isnull=False)
+                            .distinct().order_by('username'),
         })
         return self.render_to_response(context)
 
@@ -479,7 +492,7 @@ class HongwenChatSessionRenameView(HongwenAdminMixin, View):
     """POST JSON {title}: rename (or clear) a console session's custom title."""
 
     def post(self, request, session_id):
-        session = resolve_user_chat_session(request.user, session_id)
+        session = ChatSession.objects.filter(session_id=session_id).first()
         if session is None:
             return JsonResponse({'detail': str(_('Chat session not found.'))}, status=404)
         payload = _json_payload(request)
@@ -498,13 +511,13 @@ class HongwenChatSessionDeleteView(HongwenAdminMixin, View):
     """POST JSON {current_session_id?}: delete a session and its messages."""
 
     def post(self, request, session_id):
-        session = resolve_user_chat_session(request.user, session_id)
+        session = ChatSession.objects.filter(session_id=session_id).first()
         if session is None:
             return JsonResponse({'detail': str(_('Chat session not found.'))}, status=404)
         payload = _json_payload(request) or {}
         current = str(payload.get('current_session_id') or request.GET.get('current_session_id') or '').strip()
         deleted_id = str(session.session_id)
-        Message.objects.filter(user=request.user, session_id=deleted_id).delete()
+        Message.objects.filter(user=session.user, session_id=deleted_id).delete()
         session.delete()
         current_deleted = bool(current) and current == deleted_id
         result = {
@@ -513,6 +526,6 @@ class HongwenChatSessionDeleteView(HongwenAdminMixin, View):
             'current_session_deleted': current_deleted,
         }
         if current_deleted:
-            state = admin_chat.load_admin_chat_state(request.user)
+            state = admin_chat.load_admin_chat_state(request.user, target_user=session.user)
             result['current_session_id'] = state['session_id']
         return JsonResponse(result)

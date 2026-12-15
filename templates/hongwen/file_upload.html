@@ -243,12 +243,12 @@
                 + '<td><span class="badge bg-light text-dark border">' + escapeHtml(String(doc.source_type || '').toUpperCase()) + '</span></td>'
                 + '<td class="text-muted small">' + escapeHtml(formatDate(doc.created_at)) + '</td>'
                 + '<td>' + escapeHtml(doc.chunk_count) + '</td>'
-                + '<td class="text-end"><div class="btn-group btn-group-sm">'
-                + '<button type="button" class="btn btn-outline-primary" data-action="preview" data-id="' + doc.id + '">' + MSG.preview + '</button>'
-                + '<a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="' + downloadUrl + '">' + MSG.open + '</a>'
-                + '<a class="btn btn-outline-secondary" download href="' + downloadUrl + '">' + MSG.download + '</a>'
-                + '<button type="button" class="btn btn-outline-warning" data-action="replace" data-id="' + doc.id + '">' + MSG.replace + '</button>'
-                + '<button type="button" class="btn btn-outline-danger" data-action="delete" data-id="' + doc.id + '">' + MSG.deleteAction + '</button>'
+                + '<td class="text-end"><div class="d-inline-flex gap-1">'
+                + '<button type="button" class="btn btn-sm btn-outline-primary" data-action="preview" data-id="' + doc.id + '" title="' + escapeHtml(MSG.preview) + '">' + MSG.preview + '</button>'
+                + '<a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener" href="' + downloadUrl + '" title="' + escapeHtml(MSG.open) + '">' + MSG.open + '</a>'
+                + '<a class="btn btn-sm btn-outline-primary" download href="' + downloadUrl + '" title="' + escapeHtml(MSG.download) + '">' + MSG.download + '</a>'
+                + '<button type="button" class="btn btn-sm btn-outline-warning" data-action="replace" data-id="' + doc.id + '" title="' + escapeHtml(MSG.replace) + '">' + MSG.replace + '</button>'
+                + '<button type="button" class="btn btn-sm btn-outline-danger" data-action="delete" data-id="' + doc.id + '" title="' + escapeHtml(MSG.deleteAction) + '">' + MSG.deleteAction + '</button>'
                 + '</div></td>';
             documentsBody.appendChild(row);
         });
