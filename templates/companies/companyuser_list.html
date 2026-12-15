@@ -121,7 +121,7 @@
                             <td>{{ company_user.start_date|date:"DATE_FORMAT"|default:"-" }}</td>
                             <td class="text-end">
                                 <div class="d-inline-flex gap-1">
-                                    <a href="{% url 'companies:companyuser_edit' company_user.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Edit' %}">
+                                    <a href="{% url 'companies:companyuser_edit' company_user.pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'Edit' %}">
                                         <i class="fas fa-edit"></i>
                                     </a>
                                     {% if user.can_manage_companies %}
