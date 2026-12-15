@@ -8812,6 +8812,14 @@ msgstr "该报价单没有可出库的项目。"
 msgid "Invalid file type. Allowed: PDF, JPG, JPEG, PNG."
 msgstr "文件类型无效。允许：PDF、JPG、JPEG、PNG。"
 
+msgid "View user sessions"
+msgstr "查看用户会话"
+
+msgid "My console"
+msgstr "我的控制台"
+
+msgid "Current session"
+msgstr "当前会话"
 msgid "Waypost Users"
 msgstr "Waypost用户"
 

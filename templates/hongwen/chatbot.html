@@ -95,7 +95,16 @@
         max-height: 40vh;
         overflow-y: auto;
     }
+    .wq-session-list .list-group-item.is-current {
+        background: var(--wp-color-primary-subtle);
+        border-left: 3px solid var(--wp-color-primary);
+        color: var(--wp-color-text);
+    }
+    #wq-input {
+        min-width: 0;
+    }
 </style>
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
@@ -121,23 +130,31 @@
             <div class="card mb-4">
                 <div class="card-body">
                     <h2 class="h6 mb-3">{% trans "Sessions" %}</h2>
+                    <label for="wq-user-picker" class="form-label small text-muted mb-1">{% trans "View user sessions" %}</label>
+                    <select id="wq-user-picker" class="form-select form-select-sm mb-3">
+                        <option value="">{% trans "My console" %}</option>
+                        {% for u in user_options %}
+                        <option value="{{ u.pk }}" {% if u == target_user and not is_own_console %}selected{% endif %}>{{ u.get_full_name_display }} ({{ u.username }})</option>
+                        {% endfor %}
+                    </select>
                     {% if session_summaries %}
                     <div class="list-group list-group-flush wq-session-list" id="wq-session-list">
                         {% for item in session_summaries %}
-                        <div class="list-group-item px-0 d-flex justify-content-between align-items-start gap-2 {% if item.is_current %}active{% endif %}">
-                            <a href="?session_id={{ item.session_id|urlencode }}" class="text-decoration-none flex-grow-1 {% if item.is_current %}text-white{% else %}text-body{% endif %}">
-                                <span class="fw-semibold d-block">{{ item.title }}</span>
+                        <div class="list-group-item px-0 d-flex justify-content-between align-items-start gap-2 {% if item.is_current %}is-current{% endif %}"
+                             aria-current="{% if item.is_current %}true{% else %}false{% endif %}">
+                            <a href="?user_id={{ target_user.pk }}&session_id={{ item.session_id|urlencode }}" class="text-decoration-none flex-grow-1 text-body">
+                                <span class="fw-semibold d-block">{{ item.title }}{% if item.is_current %} <i class="fas fa-circle-check text-primary ms-1" aria-hidden="true"></i><span class="visually-hidden">{% trans "Current session" %}</span>{% endif %}</span>
                                 {% if item.preview %}
-                                <span class="wq-session-preview {% if item.is_current %}text-white-50{% endif %}">{{ item.preview }}</span>
+                                <span class="wq-session-preview">{{ item.preview }}</span>
                                 {% endif %}
                             </a>
-                            <div class="btn-group btn-group-sm" role="group">
-                                <button type="button" class="btn btn-outline-secondary {% if item.is_current %}btn-outline-light{% endif %}"
+                            <div class="d-inline-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-secondary"
                                         data-session-action="rename" data-session-id="{{ item.session_id }}" data-session-title="{{ item.title }}"
                                         title="{% trans 'Rename' %}">
                                     <i class="fas fa-pen"></i>
                                 </button>
-                                <button type="button" class="btn btn-outline-danger {% if item.is_current %}btn-outline-light{% endif %}"
+                                <button type="button" class="btn btn-sm btn-outline-danger"
                                         data-session-action="delete" data-session-id="{{ item.session_id }}"
                                         title="{% trans 'Delete' %}">
                                     <i class="fas fa-trash"></i>
@@ -178,9 +195,9 @@
                     <div class="wq-chat-stream mb-3" id="wq-chat-stream"></div>
                     <form id="wq-composer" class="d-flex gap-2">
                         {% csrf_token %}
-                        <input type="text" id="wq-input" class="form-control" autocomplete="off"
+                        <input type="text" id="wq-input" class="form-control flex-grow-1" autocomplete="off"
                                placeholder="{% trans 'Type a message and press Enter...' %}">
-                        <button type="submit" class="btn btn-primary" id="wq-send-btn">
+                        <button type="submit" class="btn btn-primary flex-shrink-0 text-nowrap" id="wq-send-btn">
                             <i class="fas fa-paper-plane me-1"></i>
                             {% trans "Send" %}
                         </button>
@@ -215,9 +232,11 @@
 {{ chat_history|json_script:"wq-initial-history" }}
 {{ latest_assistant_meta|json_script:"wq-initial-meta" }}
 {{ session_id|json_script:"wq-session-id-data" }}
+{{ composer_session_id|json_script:"wq-composer-session-data" }}
 {% endblock %}
 
 {% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
 <script>
 (function () {
     'use strict';
@@ -226,6 +245,7 @@
     var STREAM_URL = "{% url 'hongwen:chat_stream' %}";
     var REGEN_URL = "{% url 'hongwen:chat_regenerate_stream' %}";
     var UPLOAD_BASE = '/api/uploads/';
+    var IS_OWN_CONSOLE = {{ is_own_console|yesno:"true,false" }};
     var MSG = {
         sending: "{% trans 'Sending...' %}",
         streaming: "{% trans 'Receiving streamed response...' %}",
@@ -264,6 +284,8 @@
     }
 
     var sessionId = String(readJsonScript('wq-session-id-data', '') || '');
+    var viewedSessionId = sessionId;
+    var composerSessionId = String(readJsonScript('wq-composer-session-data', '') || '');
     var isStreaming = false;
     var latestAssistantElement = null;
     var latestAssistantMeta = readJsonScript('wq-initial-meta', null);
@@ -410,6 +432,7 @@
     }
 
     function appendRegenerateButton(element) {
+        if (!IS_OWN_CONSOLE) { return; }
         if (!element || element.querySelector('.wq-assistant-actions')) { return; }
         var row = document.createElement('div');
         row.className = 'wq-assistant-actions mt-2';
@@ -520,6 +543,12 @@
                 setLatestAssistant(element, payload.meta || null);
                 showMeta(payload.meta || {});
                 showStatus('success', MSG.received);
+                // A turn never lands in someone else's conversation: follow the
+                // session the reply was actually written to.
+                if (payload.session_id && payload.session_id !== viewedSessionId) {
+                    window.location.assign(CHAT_BASE + '?session_id=' + encodeURIComponent(payload.session_id));
+                    return;
+                }
                 return;
             }
             if (eventName === 'error') {
@@ -558,7 +587,7 @@
         var element = appendMessage('assistant', '', null);
         var content = qr ? { text: text, quick_value: qr.value } : { text: text };
         try {
-            await postStream(STREAM_URL, { session_id: sessionId, type: 'text', content: content }, element, null, null);
+            await postStream(STREAM_URL, { session_id: composerSessionId, type: 'text', content: content }, element, null, null);
         } catch (error) {
             updateMessageElement(element, MSG.errorPrefix + ' ' + error.message, null);
             showStatus('danger', error.message || MSG.requestFailed);
@@ -570,7 +599,7 @@
     }
 
     async function regenerateMessage() {
-        if (isStreaming || !latestAssistantElement || !sessionId) { return; }
+        if (isStreaming || !latestAssistantElement || !composerSessionId) { return; }
         var element = latestAssistantElement;
         var previousText = (element.querySelector('.wq-msg-body') || {}).textContent || '';
         var previousMeta = latestAssistantMeta;
@@ -578,7 +607,7 @@
         isStreaming = true;
         syncComposerState();
         try {
-            var ok = await postStream(REGEN_URL, { session_id: sessionId }, element, previousText, previousMeta);
+            var ok = await postStream(REGEN_URL, { session_id: composerSessionId }, element, previousText, previousMeta);
             if (ok) { showStatus('success', MSG.regenerated); }
         } catch (error) {
             updateMessageElement(element, previousText, previousMeta);
@@ -668,6 +697,17 @@
         showMeta(latestAssistantMeta);
     }
     syncComposerState();
+
+    var picker = document.getElementById('wq-user-picker');
+    if (picker) {
+        if (window.TomSelect) {
+            new TomSelect(picker, { create: false, allowEmptyOption: true, maxOptions: 300,
+                searchField: ['text'], sortField: [{ field: 'text', direction: 'asc' }] });
+        }
+        picker.addEventListener('change', function () {
+            window.location.assign(CHAT_BASE + (picker.value ? '?user_id=' + encodeURIComponent(picker.value) : ''));
+        });
+    }
 })();
 </script>
 {% endblock %}
