@@ -223,6 +223,49 @@ class AssignFeTests(Iteration2FixtureMixin, TestCase):
         self.assertTrue(self.inspection.engineer.is_field_engineer())
         self.assertTrue(self.inspection.engineer.invite_code)
 
+    def test_phone_query_leaves_display_name_blank(self):
+        self.client.force_login(self.superadmin)
+        response = self.client.post(
+            reverse('inspections:assign_fe', args=[self.inspection.id]),
+            {'query': '13800000000'},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.inspection.refresh_from_db()
+        created = self.inspection.engineer
+        self.assertEqual(created.chinese_name, '')
+        self.assertEqual(created.phone_number, '13800000000')
+        self.assertTrue(created.invite_code)
+        follow = self.client.get(response.url, follow=True)
+        self.assertContains(follow, created.invite_code)
+
+    def test_roster_id_assigns_without_creating(self):
+        before = User.objects.count()
+        self.client.force_login(self.superadmin)
+        response = self.client.post(
+            reverse('inspections:assign_fe', args=[self.inspection.id]),
+            {'engineer_id': self.engineer.pk},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.inspection.refresh_from_db()
+        self.assertEqual(self.inspection.engineer.pk, self.engineer.pk)
+        self.assertEqual(User.objects.count(), before)
+
+    def test_empty_submission_is_rejected(self):
+        self.client.force_login(self.superadmin)
+        response = self.client.post(
+            reverse('inspections:assign_fe', args=[self.inspection.id]), {})
+        self.assertEqual(response.status_code, 302)
+        self.inspection.refresh_from_db()
+        self.assertEqual(self.inspection.engineer.pk, self.engineer.pk)
+
+    def test_detail_page_offers_roster_and_invite_code(self):
+        self.client.force_login(self.superadmin)
+        response = self.client.get(reverse('inspections:inspection_detail', args=[self.inspection.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'fe-picker')
+        self.assertContains(response, 'Invite Code')
+        self.assertIn(str(self.engineer.pk), response.context['fe_options_json'])
+
 
 class ProfileCompletionTests(Iteration2FixtureMixin, TestCase):
     """Invite-code field engineers complete their contact details on first login."""

@@ -1,0 +1,64 @@
+"""Server-persisted column choice for the inspection list view."""
+import json
+from datetime import date
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from accounts.models import AdminRole
+from companies.models import Company, Location
+from inspections.models import InspectionListPreference, StoreInspection
+
+User = get_user_model()
+
+
+class ListColumnTests(TestCase):
+    def setUp(self):
+        AdminRole.objects.get_or_create(code='it_administrator', defaults={'name': 'IT Administrator'})
+        self.admin = User.objects.create_user(username='cols_admin', password='pw')
+        self.admin.set_admin_roles(['it_administrator'])
+        self.company = Company.objects.create(name='Kering', code='KER')
+        self.location = Location.objects.create(
+            company=self.company, name='SZOL', code='22149',
+            location_type=Location.LocationType.STORE,
+            address_line1='1 Test Road', city='Shenzhen',
+        )
+        StoreInspection.objects.create(
+            company=self.company, location=self.location, jda_code='22149',
+            brand_name='Gucci', store_name='SZOL', store_label='22149 Gucci SZOL',
+            inspection_date=date(2026, 10, 5), slot=StoreInspection.Slot.AM)
+        self.client.force_login(self.admin)
+
+    def save(self, columns):
+        return self.client.post(
+            reverse('inspections:list_columns'),
+            data=json.dumps({'columns': columns}), content_type='application/json')
+
+    def test_without_prefs_all_columns_render(self):
+        response = self.client.get(reverse('inspections:inspection_list'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context['visible_columns']), [])
+        self.assertContains(response, '<th data-col="address">')
+
+    def test_saved_choice_persists_across_requests(self):
+        response = self.save(['address', 'contact'])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(InspectionListPreference.objects.get(user=self.admin).columns,
+                         ['address', 'contact'])
+        page = self.client.get(reverse('inspections:inspection_list'))
+        self.assertEqual(list(page.context['visible_columns']), ['address', 'contact'])
+        self.assertNotContains(page, '<th data-col="jda">')
+        self.assertContains(page, '<th data-col="address">')
+
+    def test_unknown_column_rejected(self):
+        response = self.save(['password'])
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(InspectionListPreference.objects.exists())
+
+    def test_non_list_payload_rejected(self):
+        self.assertEqual(self.save('address').status_code, 400)
+
+    def test_anonymous_cannot_save(self):
+        self.client.logout()
+        self.assertEqual(self.save(['address']).status_code, 302)

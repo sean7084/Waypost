@@ -657,3 +657,56 @@ class InspectionWifiWeakPoint(models.Model):
 
     def __str__(self):
         return f'{self.location}: {self.description[:40]}'
+
+
+class InspectionComment(models.Model):
+    """A message on the inspection's discussion thread."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    store_inspection = models.ForeignKey(
+        StoreInspection,
+        on_delete=models.CASCADE,
+        related_name='comments',
+        verbose_name=_('Store Inspection'),
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='inspection_comments',
+        verbose_name=_('Author'),
+    )
+    body = models.TextField(verbose_name=_('Comment'))
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_('Created At'))
+
+    class Meta:
+        verbose_name = _('Inspection Comment')
+        verbose_name_plural = _('Inspection Comments')
+        ordering = ['created_at', 'id']
+        indexes = [
+            models.Index(fields=['store_inspection', 'created_at']),
+        ]
+
+    def __str__(self):
+        return f'{self.store_inspection_id}: {(self.body or "")[:40]}'
+
+
+class InspectionListPreference(models.Model):
+    """Per-user column choice for the inspection list view."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='inspection_list_prefs',
+        verbose_name=_('User'),
+    )
+    columns = models.JSONField(default=list, blank=True, verbose_name=_('Columns'))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=_('Updated At'))
+
+    class Meta:
+        verbose_name = _('Inspection List Preference')
+        verbose_name_plural = _('Inspection List Preferences')
+
+    def __str__(self):
+        return f'{self.user_id}: {self.columns}'

@@ -4,8 +4,10 @@ from django.utils.translation import gettext_lazy as _
 
 from .models import (
     InspectionBatch,
+    InspectionComment,
     InspectionDevice,
     InspectionIssue,
+    InspectionListPreference,
     InspectionPhoto,
     InspectionSignoffLog,
     InspectionWifiWeakPoint,
@@ -155,4 +157,23 @@ class InspectionSignoffLogAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(InspectionComment)
+class InspectionCommentAdmin(admin.ModelAdmin):
+    """Read-mostly admin for the inspection discussion thread."""
+    list_display = ('created_at', 'store_inspection', 'author', 'body')
+    list_filter = ('created_at',)
+    search_fields = ('body', 'store_inspection__store_label')
+    readonly_fields = ('id', 'store_inspection', 'author', 'created_at')
+
+
+@admin.register(InspectionListPreference)
+class InspectionListPreferenceAdmin(admin.ModelAdmin):
+    """Per-user column choices; nothing to create by hand."""
+    list_display = ('user', 'columns', 'updated_at')
+    readonly_fields = ('user', 'columns', 'updated_at')
+
+    def has_add_permission(self, request):
         return False

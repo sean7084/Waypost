@@ -18,7 +18,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.db import transaction
 from django.db.models import Count, Q
-from django.http import FileResponse, HttpResponse, Http404
+from django.http import FileResponse, HttpResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -41,8 +41,10 @@ from inspections.forms import (
 )
 from inspections.models import (
     InspectionBatch,
+    InspectionComment,
     InspectionDevice,
     InspectionIssue,
+    InspectionListPreference,
     InspectionPhoto,
     InspectionSignoffLog,
     StoreInspection,
@@ -600,7 +602,8 @@ class StoreInspectionListView(InspectionAccessMixin, ListView):
     paginate_by = 30
 
     def get_queryset(self):
-        qs = scoped_inspections(self.request.user)
+        qs = scoped_inspections(self.request.user).select_related(
+            'location__contact', 'location__contact__user')
         form = StoreInspectionFilterForm(self.request.GET, user=self.request.user)
         self.filter_form = form
         if form.is_valid():
@@ -631,6 +634,13 @@ class StoreInspectionListView(InspectionAccessMixin, ListView):
         context = super().get_context_data(**kwargs)
         context['filter_form'] = self.filter_form
         context['can_manage'] = self.request.user.can_manage_inspections()
+        prefs = getattr(self.request.user, 'inspection_list_prefs', None)
+        context['visible_columns'] = list(prefs.columns) if prefs and prefs.columns else []
+        context['optional_columns'] = [
+            ('jda', _('JDA')), ('brand', _('Brand')), ('batch', _('Batch')),
+            ('engineer', _('Engineer')), ('status', _('Status')), ('progress', _('Progress')),
+            ('address', _('Address')), ('contact', _('Contact')),
+        ]
         return context
 
 
@@ -661,8 +671,23 @@ class StoreInspectionDetailView(InspectionAccessMixin, DetailView):
             'can_manage': self.request.user.can_manage_inspections(),
             'issue_status_choices': InspectionIssue.Status.choices,
             'wifi_weak_points': inspection.wifi_weak_points.all(),
+            'comments': inspection.comments.select_related('author'),
+            'fe_options_json': json.dumps(self.field_engineer_options(), ensure_ascii=False),
         })
         return context
+
+    @staticmethod
+    def field_engineer_options():
+        """Roster the assign control type-aheads: active users with the FE role."""
+        from django.contrib.auth import get_user_model
+        roster = (get_user_model().objects
+                  .filter(is_active=True, roles__code='inspection_engineer')
+                  .order_by('chinese_name', 'username'))
+        return [
+            {'id': str(user.pk),
+             'label': user.get_display_name() + (f' · {user.phone_number}' if user.phone_number else '')}
+            for user in roster
+        ]
 
 
 # -- asset list export -------------------------------------------------------
@@ -811,26 +836,88 @@ class EngineerAssignView(InspectionManageMixin, View):
         if not form.is_valid():
             messages.error(request, _('Enter a field-engineer identifier.'))
             return redirect('inspections:inspection_detail', pk=pk)
-        query = form.cleaned_data['query']
-        fe = User.objects.filter(
-            Q(chinese_name__iexact=query)
-            | Q(phone_number=query)
-            | Q(wechat_id__iexact=query)
-            | Q(invite_code__iexact=query)
-        ).first()
-        if fe is None and form.cleaned_data['create_if_missing']:
+        query = (form.cleaned_data.get('query') or '').strip()
+        engineer_id = form.cleaned_data.get('engineer_id')
+        fe = None
+        if engineer_id:
+            fe = User.objects.filter(pk=engineer_id, is_active=True,
+                                     roles__code='inspection_engineer').first()
+        if fe is None and query:
+            fe = User.objects.filter(
+                Q(chinese_name__iexact=query)
+                | Q(phone_number=query)
+                | Q(wechat_id__iexact=query)
+                | Q(invite_code__iexact=query)
+            ).first()
+        created = False
+        if fe is None and query:
+            # A phone number identifies the person but is not a name: leave the
+            # display name blank so the profile completion step can supply it.
+            is_phone = query.isdigit()
             fe = User.objects.create_user(
                 username=f'fe_{query[:20]}'.replace(' ', '_'),
-                chinese_name=query,
-                phone_number=query if query.isdigit() else '',
+                chinese_name='' if is_phone else query,
+                phone_number=query if is_phone else '',
             )
             fe.set_admin_roles([User.AdminRole.INSPECTION_ENGINEER])
+            created = True
         if fe is None:
             messages.error(request, _('No field engineer matched "%(q)s".') % {'q': query})
             return redirect('inspections:inspection_detail', pk=pk)
         inspection.engineer = fe
         inspection.save(update_fields=['engineer', 'updated_at'])
-        messages.success(request, _('Assigned %(fe)s.') % {'fe': fe.get_display_name()})
+        if created:
+            messages.success(request, _('Assigned %(fe)s. Invite code: %(code)s') % {
+                'fe': fe.get_display_name() or fe.username, 'code': fe.invite_code,
+            })
+        else:
+            messages.success(request, _('Assigned %(fe)s.') % {'fe': fe.get_display_name()})
+        return redirect('inspections:inspection_detail', pk=pk)
+
+
+class InspectionListColumnsView(InspectionAccessMixin, View):
+    """Persist the caller's inspection-list column choice."""
+    ALLOWED = {'jda', 'brand', 'batch', 'engineer', 'status', 'progress', 'address', 'contact'}
+
+    def post(self, request):
+        try:
+            payload = json.loads(request.body or b'{}')
+        except ValueError:
+            return JsonResponse({'detail': str(_('Invalid JSON payload.'))}, status=400)
+        columns = payload.get('columns')
+        if not isinstance(columns, list) or any(c not in self.ALLOWED for c in columns):
+            return JsonResponse({'detail': str(_('Unknown column.'))}, status=400)
+        pref, _created = InspectionListPreference.objects.update_or_create(
+            user=request.user, defaults={'columns': columns})
+        return JsonResponse({'columns': pref.columns})
+
+
+class InspectionCommentCreateView(InspectionAccessMixin, View):
+    """Add a comment to an inspection's thread."""
+
+    def post(self, request, pk):
+        inspection = get_object_or_404(scoped_inspections(request.user), pk=pk)
+        body = ' '.join((request.POST.get('body') or '').split())
+        if not body:
+            messages.error(request, _('Comment cannot be empty.'))
+            return redirect('inspections:inspection_detail', pk=pk)
+        InspectionComment.objects.create(store_inspection=inspection, author=request.user, body=body)
+        messages.success(request, _('Comment added.'))
+        return redirect('inspections:inspection_detail', pk=pk)
+
+
+class InspectionCommentDeleteView(InspectionAccessMixin, View):
+    """Delete a comment: its author, or anyone who can manage inspections."""
+
+    def post(self, request, pk, comment_pk):
+        comment = get_object_or_404(
+            InspectionComment.objects.filter(store_inspection__in=scoped_inspections(request.user)),
+            pk=comment_pk, store_inspection_id=pk)
+        if comment.author_id != request.user.pk and not request.user.can_manage_inspections():
+            messages.error(request, _('You cannot delete this comment.'))
+            return redirect('inspections:inspection_detail', pk=pk)
+        comment.delete()
+        messages.success(request, _('Comment deleted.'))
         return redirect('inspections:inspection_detail', pk=pk)
 
 

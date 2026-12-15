@@ -27,11 +27,14 @@ urlpatterns = [
 
     # Inspection browsing.
     path('list/', views.StoreInspectionListView.as_view(), name='inspection_list'),
+    path('list/columns/', views.InspectionListColumnsView.as_view(), name='list_columns'),
     path('review/', views.InspectionReviewView.as_view(), name='review'),
     path('review/bulk/', views.InspectionReviewBulkUpdateView.as_view(), name='review_bulk'),
     path('<uuid:pk>/', views.StoreInspectionDetailView.as_view(), name='inspection_detail'),
     path('<uuid:pk>/edit/', views.StoreInspectionUpdateView.as_view(), name='inspection_edit'),
     path('<uuid:pk>/assign-fe/', views.EngineerAssignView.as_view(), name='assign_fe'),
+    path('<uuid:pk>/comments/', views.InspectionCommentCreateView.as_view(), name='comment_create'),
+    path('<uuid:pk>/comments/<uuid:comment_pk>/delete/', views.InspectionCommentDeleteView.as_view(), name='comment_delete'),
     path('<uuid:pk>/photos.zip/', views.InspectionPhotoBundleView.as_view(), name='inspection_photo_bundle'),
     path('issues/<uuid:pk>/update/', views.InspectionIssueUpdateView.as_view(), name='issue_update'),
 

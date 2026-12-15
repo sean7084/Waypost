@@ -41,13 +41,13 @@ waypost/urls.py                     root urlconf
 >
 > | Path | Purpose |
 > |---|---|
-> | `inspections/` | AM/PM scheduling board — `?view=month\|week\|day`, `?date=YYYY-MM-DD`, `?batch=<uuid>` |
+> | `inspections/` | AM/PM scheduling board — `?view=month\|week\|day`, `?date=YYYY-MM-DD`, `?batch=<uuid>`. Month renders as a Mon–Fri × week-of-month calendar with a weekend overflow strip |
 > | `inspections/api/move/` | POST target for drag-and-drop rescheduling |
 > | `inspections/batches/` | Batch list (+ `new/`, `new/by-brand/`, `new/import/`, `<uuid>/`, `<uuid>/edit/`) |
 > | `inspections/batches/new/import/sample/<kind>/` | Sample `schedule` / `assets` CSV download |
-> | `inspections/list/` | Inspection list with filters |
+> | `inspections/list/` | Inspection list with filters, store address/contact columns and a per-user Columns chooser (+ `list/columns/` POST to persist the choice) |
 > | `inspections/review/` | Batch status review (+ `review/bulk/` for the bulk device action) |
-> | `inspections/<uuid>/` | Inspection detail (+ `edit/`, `assign-fe/`) |
+> | `inspections/<uuid>/` | Inspection detail (+ `edit/`, `assign-fe/`, `comments/`, `comments/<uuid>/delete/`) |
 > | `inspections/issues/<uuid>/update/` | Inline issue description/status edit |
 > | `inspections/export/` | Asset list / photos / per-store reports export |
 >

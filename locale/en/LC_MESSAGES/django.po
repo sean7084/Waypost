@@ -504,3 +504,78 @@ msgstr "deactivated"
 
 msgid "User {username} has been {status}."
 msgstr "User {username} has been {status}."
+
+msgid "Week"
+msgstr ""
+
+msgid "Monday"
+msgstr ""
+
+msgid "Tuesday"
+msgstr ""
+
+msgid "Wednesday"
+msgstr ""
+
+msgid "Thursday"
+msgstr ""
+
+msgid "Friday"
+msgstr ""
+
+msgid "Weekend and non-working days"
+msgstr ""
+
+msgid "Person not found - press Enter or click Assign to create"
+msgstr ""
+
+msgid "Assigned %(fe)s. Invite code: %(code)s"
+msgstr ""
+
+msgid "Unknown column."
+msgstr ""
+
+msgid "Comments"
+msgstr ""
+
+msgid "Inspection Comment"
+msgstr ""
+
+msgid "Inspection Comments"
+msgstr ""
+
+msgid "Inspection List Preference"
+msgstr ""
+
+msgid "Inspection List Preferences"
+msgstr ""
+
+msgid "Comment cannot be empty."
+msgstr ""
+
+msgid "Comment added."
+msgstr ""
+
+msgid "Comment deleted."
+msgstr ""
+
+msgid "You cannot delete this comment."
+msgstr ""
+
+msgid "Delete this comment?"
+msgstr ""
+
+msgid "Delete comment"
+msgstr ""
+
+msgid "No comments yet."
+msgstr ""
+
+msgid "Add a comment..."
+msgstr ""
+
+msgid "Post comment"
+msgstr ""
+
+msgid "Removed user"
+msgstr ""
