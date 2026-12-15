@@ -504,3 +504,12 @@ msgstr "deactivated"
 
 msgid "User {username} has been {status}."
 msgstr "User {username} has been {status}."
+
+msgid "View user sessions"
+msgstr "View user sessions"
+
+msgid "My console"
+msgstr "My console"
+
+msgid "Current session"
+msgstr "Current session"
