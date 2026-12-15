@@ -8871,3 +8871,33 @@ msgstr "回复"
 
 msgid "View quotation"
 msgstr "查看报价单"
+
+msgid "Hongwen Profile"
+msgstr "泓问档案"
+
+msgid "Hongwen Profiles"
+msgstr "泓问档案"
+
+msgid "Chat Session"
+msgstr "会话"
+
+msgid "Chat Sessions"
+msgstr "会话"
+
+msgid "Message"
+msgstr "消息"
+
+msgid "Messages"
+msgstr "消息"
+
+msgid "User Profile"
+msgstr "学习档案"
+
+msgid "User Profiles"
+msgstr "学习档案"
+
+msgid "Upload File"
+msgstr "上传文件"
+
+msgid "Upload Files"
+msgstr "上传文件"

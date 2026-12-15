@@ -564,3 +564,33 @@ msgstr ""
 
 msgid "View quotation"
 msgstr ""
+
+msgid "Hongwen Profile"
+msgstr ""
+
+msgid "Hongwen Profiles"
+msgstr ""
+
+msgid "Chat Session"
+msgstr ""
+
+msgid "Chat Sessions"
+msgstr ""
+
+msgid "Message"
+msgstr ""
+
+msgid "Messages"
+msgstr ""
+
+msgid "User Profile"
+msgstr ""
+
+msgid "User Profiles"
+msgstr ""
+
+msgid "Upload File"
+msgstr ""
+
+msgid "Upload Files"
+msgstr ""
