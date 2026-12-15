@@ -156,7 +156,7 @@ document.addEventListener('DOMContentLoaded', function() {
     document.querySelector('#editSerialForm').addEventListener('submit', function(e) {
         e.preventDefault();
         const serial = document.querySelector('#editSerialInput').value;
-        fetch('/purchases/' + '{{ asset.pk }}' + '/edit-serial/', {
+        fetch('{% url "purchases:edit_serial" pk=asset.pk %}', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',

@@ -11,11 +11,11 @@ from django.contrib.auth import get_user_model
 
 from assets.models import AssetBrand, AssetCategory, AssetModel
 from companies.models import Company, CompanyUser, Location
-from deliveries.models import DeliveryOrder
-from invoices.models import EmailDispatch, InvoiceInfo, WeeklyOrderBatch
-from products.models import ProductPrice
-from purchases.models import PurchaseOrder
-from quotations.models import Quotation, QuotationItem
+from oms.deliveries.models import DeliveryOrder
+from oms.invoices.models import EmailDispatch, InvoiceInfo, WeeklyOrderBatch
+from oms.products.models import ProductPrice
+from oms.purchases.models import PurchaseOrder
+from oms.quotations.models import Quotation, QuotationItem
 
 
 def _assert(name, condition):

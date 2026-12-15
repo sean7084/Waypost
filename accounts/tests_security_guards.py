@@ -18,7 +18,7 @@ from django.urls import NoReverseMatch, clear_url_caches, reverse
 
 from accounts.email_backends import DatabaseSMTPEmailBackend, test_outbound_override
 from accounts.models import SystemSMTPSettings, User
-from invoices.services import _get_effective_dispatch_recipients
+from oms.invoices.services import _get_effective_dispatch_recipients
 
 OVERRIDE = 'redirect@example.com'
 

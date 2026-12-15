@@ -10,8 +10,8 @@ from django.urls import reverse
 
 from assets.models import AssetBrand, AssetModel
 from companies.models import Company, CompanyUser, Location
-from products.models import ProductPrice
-from quotations.models import Quotation, QuotationItem
+from oms.products.models import ProductPrice
+from oms.quotations.models import Quotation, QuotationItem
 
 
 def check(name, condition):
@@ -101,7 +101,7 @@ def run():
     convert_response = client.post(reverse("quotations:convert_to_purchase", args=[quotation.pk]))
     check("purchase conversion", convert_response.status_code == 302)
 
-    from purchases.models import PurchaseOrder
+    from oms.purchases.models import PurchaseOrder
 
     purchase_order = PurchaseOrder.objects.filter(quotation=quotation).first()
     check("purchase order exists", purchase_order is not None)
@@ -144,7 +144,7 @@ def run():
     print(f"INFO: delivery create status={delivery_response.status_code}")
     check("delivery creation", delivery_response.status_code == 302)
 
-    from deliveries.models import DeliveryOrder
+    from oms.deliveries.models import DeliveryOrder
 
     delivery = DeliveryOrder.objects.filter(quotation=quotation).order_by("-created_at").first()
     check("delivery record exists", delivery is not None)

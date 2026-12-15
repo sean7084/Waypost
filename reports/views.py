@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 
 from assets.models import Asset, AssetCategory, AssetBrand, AssetAssignment, AssetMaintenance
 from companies.models import Company, Location
-from quotations.models import Quotation
+from oms.quotations.models import Quotation
 from .models import ReportTemplate, GeneratedReport
 
 
