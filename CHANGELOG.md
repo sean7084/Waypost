@@ -1,5 +1,33 @@
 # Waypost - Changelog
 
+## Release Notes v0.6.0
+
+**Version:** 0.6.0
+**Release Date:** December 15, 2026
+**Focus:** Order-management consolidation under oms/ — flattened URLs, quotation import UX, template preview, mailbox inbox resilience, 出库 delivery PDF
+
+---
+
+### Highlights
+
+1. **Order management lives under `oms/`.** The quotations, invoices, deliveries, purchases, products and dashboard apps moved into a single `oms/` package and their URLs flattened to `/oms/...` (`/oms/workflow/`, `/oms/emails/`, `/oms/quotations/...`, `/oms/batches/`, `/oms/invoice-info/`, `/oms/deliveries/...`). Every app keeps its URL namespace and Django app label, so all `{% url %}`/`reverse()` references, foreign keys, migrations and historical import-rollback rows are unchanged. The dashboard home stays at `/dashboard/`; old prefixes 302-redirect to the new paths.
+2. **Quotation import is forgiving.** On `/oms/quotations/import/`, "create new catalog entry" and "skip this line" are now checkboxes beside the candidate dropdown; a rejected confirm no longer resets the user's mappings (selections are echoed back and restored); an expired quotation can be re-dated to today (validity today+30) at confirm time. The quotation PDF header drops the redundant created-at "Date" row.
+3. **Default templates are previewable.** `/oms/quotations/default-templates/` gains Preview/Download for v1, v2_full and v2_mini, rendered from a transient sample (no rows persisted).
+4. **The mailbox inbox never 500s on a sync failure.** Opening `/accounts/mailbox/` guards the best-effort auto-sync, bounds every IMAP/POP3 socket with a timeout, and clips over-long headers before write (PostgreSQL safety); a failure shows a banner and the cached mail instead of an error page.
+5. **Deliveries read as 出库 and print like the quotation.** The delivery UI/labels/workflow badges are unified to 出库 terminology, and the delivery PDF reuses the quotation v2_full stylesheet (6-column grid, 签收单 title) showing only rows with content instead of always padding to six.
+
+### Migration Files Added
+
+None. The app move preserves every Django app label, so there are no schema or migration changes; `makemigrations --check` is clean.
+
+### Validation
+
+- Backend CI green on `main` (PostgreSQL + Redis): `check`, `makemigrations --check --dry-run`, full test suite, coverage ≥ 57, ruff.
+- New tests: `accounts/tests_mailbox_sync.py`, `oms/quotations/tests_template_preview.py`, `oms/deliveries/tests.py`.
+- URL resolution verified for every OMS route name; no new migrations across `v0.5.6..main`.
+
+---
+
 ## Release Notes v0.5.5
 
 **Version:** 0.5.5
