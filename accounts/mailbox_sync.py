@@ -18,6 +18,10 @@ from .models import ReceivedEmailMessage, UserMailboxSettings
 LOGGER = logging.getLogger(__name__)
 SYNC_INTERVAL_SECONDS = 300
 INITIAL_SYNC_DELAY_SECONDS = 5
+# imaplib/poplib constructors default to the global socket timeout (None = block
+# forever) when no timeout is passed; a hung remote server would stall a request
+# worker. Keep every mailbox socket bounded.
+SYNC_SOCKET_TIMEOUT_SECONDS = 15
 _SYNC_THREAD_STARTED = False
 _SYNC_LOCKS = {}
 _SYNC_LOCKS_GUARD = threading.Lock()
@@ -76,6 +80,16 @@ def _lookback_start(mailbox_settings):
     return timezone.now() - timedelta(days=months * 30)
 
 
+def _clip(value, limit):
+    """Trim decoded header text to a bounded column's max_length.
+
+    Subject/From are CharField(max_length=255) and Folder is CharField(max_length=120);
+    PostgreSQL rejects an over-long value with a DataError while SQLite silently stores
+    it, so the truncation must happen in code before update_or_create.
+    """
+    return value[:limit] if value else value
+
+
 def _build_defaults(mailbox_settings, parsed_message, body_text, direction, folder_name, message_dt, protocol, extra_metadata=None):
     metadata = {'protocol': protocol}
     # The machine-generated markers are copied verbatim because accounts/rfq_ai.py
@@ -89,9 +103,9 @@ def _build_defaults(mailbox_settings, parsed_message, body_text, direction, fold
         metadata.update(extra_metadata)
     return {
         'message_id': parsed_message.get('Message-ID', ''),
-        'folder_name': folder_name,
-        'subject': _decode_header_value(parsed_message.get('Subject', '')),
-        'sender': _decode_header_value(parsed_message.get('From', '')),
+        'folder_name': _clip(folder_name, 120),
+        'subject': _clip(_decode_header_value(parsed_message.get('Subject', '')), 255),
+        'sender': _clip(_decode_header_value(parsed_message.get('From', '')), 255),
         'recipients': parsed_message.get('To', ''),
         'received_at': message_dt if direction == ReceivedEmailMessage.MessageDirection.INBOX else None,
         'sent_at': message_dt if direction == ReceivedEmailMessage.MessageDirection.OUTBOX else None,
@@ -128,7 +142,7 @@ def _sync_imap_folder(client, mailbox_settings, folder_name, direction, since_dt
         ReceivedEmailMessage.objects.update_or_create(
             mailbox=mailbox_settings,
             direction=direction,
-            external_id=f'{folder_name}:{uid}',
+            external_id=_clip(f'{folder_name}:{uid}', 255),
             defaults=_build_defaults(
                 mailbox_settings,
                 parsed_message,
@@ -146,9 +160,9 @@ def _sync_imap_folder(client, mailbox_settings, folder_name, direction, since_dt
 
 def _sync_pop3_inbox(mailbox_settings, since_dt):
     if mailbox_settings.pop3_security == UserMailboxSettings.ConnectionSecurity.SSL_TLS:
-        client = poplib.POP3_SSL(mailbox_settings.pop3_host, mailbox_settings.pop3_port)
+        client = poplib.POP3_SSL(mailbox_settings.pop3_host, mailbox_settings.pop3_port, timeout=SYNC_SOCKET_TIMEOUT_SECONDS)
     else:
-        client = poplib.POP3(mailbox_settings.pop3_host, mailbox_settings.pop3_port)
+        client = poplib.POP3(mailbox_settings.pop3_host, mailbox_settings.pop3_port, timeout=SYNC_SOCKET_TIMEOUT_SECONDS)
         if mailbox_settings.pop3_security == UserMailboxSettings.ConnectionSecurity.STARTTLS and hasattr(client, 'stls'):
             client.stls()
 
@@ -165,7 +179,7 @@ def _sync_pop3_inbox(mailbox_settings, since_dt):
             if message_dt and message_dt < since_dt:
                 continue
             body_text = _extract_message_body(parsed_message)
-            external_id = parsed_message.get('Message-ID') or f'pop3-{message_number}'
+            external_id = _clip(parsed_message.get('Message-ID') or f'pop3-{message_number}', 255)
             ReceivedEmailMessage.objects.update_or_create(
                 mailbox=mailbox_settings,
                 direction=ReceivedEmailMessage.MessageDirection.INBOX,
@@ -183,7 +197,10 @@ def _sync_pop3_inbox(mailbox_settings, since_dt):
             )
             synced_count += 1
     finally:
-        client.quit()
+        try:
+            client.quit()
+        except Exception:
+            LOGGER.debug('POP3 quit failed after a sync error for mailbox %s', mailbox_settings.pk)
     return synced_count
 
 
@@ -202,9 +219,9 @@ def _sync_mailbox_messages_unlocked(mailbox_settings):
     synced_count = {'inbox': 0, 'outbox': 0}
     if mailbox_settings.receive_protocol == UserMailboxSettings.ReceiveProtocol.IMAP:
         if mailbox_settings.imap_security == UserMailboxSettings.ConnectionSecurity.SSL_TLS:
-            client = imaplib.IMAP4_SSL(mailbox_settings.imap_host, mailbox_settings.imap_port)
+            client = imaplib.IMAP4_SSL(mailbox_settings.imap_host, mailbox_settings.imap_port, timeout=SYNC_SOCKET_TIMEOUT_SECONDS)
         else:
-            client = imaplib.IMAP4(mailbox_settings.imap_host, mailbox_settings.imap_port)
+            client = imaplib.IMAP4(mailbox_settings.imap_host, mailbox_settings.imap_port, timeout=SYNC_SOCKET_TIMEOUT_SECONDS)
             if mailbox_settings.imap_security == UserMailboxSettings.ConnectionSecurity.STARTTLS:
                 client.starttls()
         try:
@@ -225,7 +242,10 @@ def _sync_mailbox_messages_unlocked(mailbox_settings):
                     since_dt,
                 )
         finally:
-            client.logout()
+            try:
+                client.logout()
+            except Exception:
+                LOGGER.debug('IMAP logout failed after a sync error for mailbox %s', mailbox_settings.pk)
     else:
         synced_count['inbox'] = _sync_pop3_inbox(mailbox_settings, since_dt)
 
