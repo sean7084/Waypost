@@ -429,7 +429,6 @@ class HongwenChatbotView(HongwenAdminMixin, TemplateView):
             'session_summaries': state['session_summaries'],
             'staff_display': request.user.get_full_name_display(),
             'target_user': target,
-            'target_display': target.get_full_name_display(),
             'is_own_console': target == request.user,
             'composer_session_id': state['session_id'] if target == request.user else own_session,
             'user_options': User.objects.filter(hongwen_chat_sessions__isnull=False)
