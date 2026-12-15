@@ -80,6 +80,13 @@ jobs:
       - name: Verify no missing migrations
         run: python manage.py makemigrations --check --dry-run
 
+      # .mo files are gitignored, so without this step CI has no compiled catalogs and
+      # gettext silently returns English msgids — translated-output assertions would
+      # pass vacuously or fail for an environment reason. polib is in requirements.txt
+      # and the script avoids django.setup(), so no native GTK runtime is needed.
+      - name: Compile translations
+        run: python compile_translations.py
+
       # `coverage report` enforces the fail_under floor from pyproject.toml, so a
       # coverage regression fails the build. See docs/TESTING.md for the ratchet.
       # This step also runs tests/test_design_system.py, the design-system
