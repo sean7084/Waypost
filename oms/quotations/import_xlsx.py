@@ -632,6 +632,7 @@ def build_preview_payload(files, default_status):
             try:
                 if date.fromisoformat(entry['valid_until']) < date.today():
                     entry['warnings'].append(_('The validity date is already in the past.'))
+                    entry['is_expired'] = True
             except ValueError:
                 pass
 
@@ -741,11 +742,16 @@ def validate_confirm_payload(session_payload, post_payload):
             continue
         if customer is None or status not in IMPORT_STATUS_CHOICES:
             continue
-        decisions['files'][entry['file_id']] = {
+        file_decision = {
             'customer_id': customer.pk,
             'status': status,
             'rows': row_decisions,
         }
+        if choice.get('reset_quote_date'):
+            today = date.today()
+            file_decision['quotation_date'] = today.isoformat()
+            file_decision['valid_until'] = (today + timedelta(days=30)).isoformat()
+        decisions['files'][entry['file_id']] = file_decision
 
     if not decisions['files'] and not errors:
         errors.append(_('No importable files in this batch.'))
@@ -868,12 +874,15 @@ def commit_import(user, session_payload, decisions):
                     )
 
             customer = Company.objects.get(pk=decision['customer_id'])
+            # A checked "reset quote date" on an expired file overrides the parsed dates.
+            chosen_quotation_date = decision.get('quotation_date') or entry['quotation_date']
+            chosen_valid_until = decision.get('valid_until') or entry['valid_until']
             quotation_date = (
-                date.fromisoformat(entry['quotation_date']) if entry['quotation_date'] else date.today()
+                date.fromisoformat(chosen_quotation_date) if chosen_quotation_date else date.today()
             )
             valid_until = (
-                date.fromisoformat(entry['valid_until'])
-                if entry['valid_until'] else quotation_date + timedelta(days=30)
+                date.fromisoformat(chosen_valid_until)
+                if chosen_valid_until else quotation_date + timedelta(days=30)
             )
             quotation = Quotation.objects.create(
                 quotation_number='',
