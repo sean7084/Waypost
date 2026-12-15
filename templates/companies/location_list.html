@@ -127,13 +127,13 @@
                                 {% endif %}
                             </td>
                             <td>{{ location.created_at|date:"DATE_FORMAT" }}</td>
-                            <td>
-                                <div class="btn-group btn-group-sm">
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
                                     {% if user.can_manage_companies %}
-                                    <a href="{% url 'companies:location_edit' location.pk %}" class="btn btn-outline-primary" title="{% trans 'Edit' %}">
+                                    <a href="{% url 'companies:location_edit' location.pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'Edit' %}">
                                         <i class="fas fa-edit"></i>
                                     </a>
-                                    <a href="{% url 'companies:location_delete' location.pk %}" class="btn btn-outline-danger" title="{% trans 'Delete' %}">
+                                    <a href="{% url 'companies:location_delete' location.pk %}" class="btn btn-sm btn-outline-danger" title="{% trans 'Delete' %}">
                                         <i class="fas fa-trash"></i>
                                     </a>
                                     {% else %}

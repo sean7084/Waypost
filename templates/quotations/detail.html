@@ -290,16 +290,19 @@
                                 <td>{{ att.get_attachment_type_display }}</td>
                                 <td>{{ att.file.name|truncatechars:30 }}</td>
                                 <td>{{ att.uploaded_at|date:"SHORT_DATETIME_FORMAT" }}</td>
-                                <td>
-                                    <a href="{{ att.file.url }}" class="btn btn-sm btn-outline-primary" target="_blank">
-                                        <i class="fas fa-download"></i>
-                                    </a>
-                                    <form method="post" action="{% url 'quotations:attachment_delete' att.pk %}" style="display: inline;">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this attachment?')">
-                                            <i class="fas fa-trash"></i>
-                                        </button>
-                                    </form>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-1">
+                                        <a href="{{ att.file.url }}" class="btn btn-sm btn-outline-primary" target="_blank" title="{% trans 'Download' %}">
+                                            <i class="fas fa-download"></i>
+                                        </a>
+                                        <form method="post" action="{% url 'quotations:attachment_delete' att.pk %}" class="d-inline"
+                                              onsubmit="return confirm('{% trans 'Delete this attachment?' %}');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="{% trans 'Delete' %}">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                             {% endfor %}

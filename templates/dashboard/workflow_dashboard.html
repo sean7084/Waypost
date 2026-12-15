@@ -229,8 +229,8 @@
                                         <td class="text-center"><span class="badge bg-success">{{ data.available }}</span></td>
                                         <td class="text-center">
                                             {% if data.quotation_pk and data.available > 0 %}
-                                            <a href="{% url 'deliveries:create_from_quotation' data.quotation_pk %}" class="btn btn-sm btn-outline-primary">
-                                                <i class="fas fa-truck"></i> {% trans "Create Delivery" %}
+                                            <a href="{% url 'deliveries:create_from_quotation' data.quotation_pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'Create Delivery' %}">
+                                                <i class="fas fa-truck"></i>
                                             </a>
                                             {% else %}
                                             <span class="text-muted small">-</span>

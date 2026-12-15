@@ -76,11 +76,14 @@
                         </div>
                         <div class="card-body">
                             <div class="d-grid gap-2">
-                                <a href="{% url 'accounts:user_toggle_status' profile_user.pk %}" 
-                                   class="btn btn-outline-{% if profile_user.is_active %}warning{% else %}success{% endif %}">
-                                    <i class="fas fa-{% if profile_user.is_active %}pause{% else %}play{% endif %}"></i>
-                                    {% if profile_user.is_active %}{% trans "Deactivate User" %}{% else %}{% trans "Activate User" %}{% endif %}
-                                </a>
+                                <form method="post" action="{% url 'accounts:user_toggle_status' profile_user.pk %}"
+                                      onsubmit="return confirm('{% if profile_user.is_active %}{% trans 'Are you sure you want to deactivate this user?' %}{% else %}{% trans 'Are you sure you want to activate this user?' %}{% endif %}');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-{% if profile_user.is_active %}warning{% else %}success{% endif %}">
+                                        <i class="fas fa-{% if profile_user.is_active %}pause{% else %}play{% endif %}"></i>
+                                        {% if profile_user.is_active %}{% trans "Deactivate User" %}{% else %}{% trans "Activate User" %}{% endif %}
+                                    </button>
+                                </form>
                                 <a href="{% url 'accounts:user_edit' profile_user.pk %}" class="btn btn-outline-primary">
                                     <i class="fas fa-edit"></i> {% trans "Edit Profile" %}
                                 </a>

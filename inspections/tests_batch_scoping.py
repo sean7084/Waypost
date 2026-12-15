@@ -22,7 +22,7 @@ User = get_user_model()
 
 
 def _ensure_roles():
-    for code, name in [('superadmin', 'Superadmin'), ('it_administrator', 'IT Administrator'),
+    for code, name in [('it_administrator', 'IT Administrator'),
                        ('inspection_engineer', 'Field Engineer')]:
         AdminRole.objects.get_or_create(code=code, defaults={'name': name, 'is_active': True})
 
@@ -38,8 +38,7 @@ class BatchScopingTestBase(TestCase):
             location_type=Location.LocationType.STORE,
         )
 
-        self.superadmin = User.objects.create_user(username='root', password='pw')
-        self.superadmin.set_admin_roles([User.AdminRole.SUPERADMIN])
+        self.superadmin = User.objects.create_user(username='root', password='pw', is_superuser=True)
 
         self.it_admin = User.objects.create_user(username='itadmin', password='pw')
         self.it_admin.managed_company = self.home

@@ -46,28 +46,27 @@ class UserTypeSerializerTests(TestCase):
         self.assertEqual(cu['hongwen_customer_name'], 'Acme')
 
 
-class UserTypeColumnTests(TestCase):
+class DirectoryColumnTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_superuser(
             username='root_polish', email='r@x.com', password='pw')
 
-    def test_type_column_renders_for_both_kinds(self):
+    def test_type_column_and_filter_are_gone(self):
         cust = User.objects.create_user(username='cust2', password='pw')
         HongwenProfile.objects.create(user=cust, external_id='cust2')
         self.client.force_login(self.admin)
         response = self.client.get(reverse('accounts:user_list'))
-        self.assertContains(response, 'Staff')
-        self.assertContains(response, 'Customer')
-        self.assertContains(response, 'name="user_type"')
+        self.assertNotContains(response, 'name="user_type"')
+        self.assertNotContains(response, 'cust2')
 
-    def test_filter_narrows_to_customers(self):
-        User.objects.create_user(username='plain_staff', password='pw')
-        cust = User.objects.create_user(username='cust3', password='pw')
-        HongwenProfile.objects.create(user=cust, external_id='cust3')
+    def test_pagination_preserves_role_filter(self):
+        AdminRole.objects.get_or_create(code='viewer', defaults={'name': 'Viewer'})
+        for i in range(25):
+            u = User.objects.create_user(username=f'bulk{i}', password='pw')
+            u.set_admin_roles(['viewer'])
         self.client.force_login(self.admin)
-        response = self.client.get(reverse('accounts:user_list'), {'user_type': 'customer'})
-        self.assertContains(response, 'cust3')
-        self.assertNotContains(response, 'plain_staff')
+        response = self.client.get(reverse('accounts:user_list'), {'admin_role': 'viewer', 'page': 2})
+        self.assertContains(response, 'admin_role=viewer')
 
 
 class DuplicateUsernameGuidanceTests(TestCase):

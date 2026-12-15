@@ -44,6 +44,7 @@ urlpatterns = [
     path('users/<uuid:pk>/edit/', views.UserEditView.as_view(), name='user_edit'),
     path('users/<uuid:pk>/reset-password/', views.UserResetPasswordView.as_view(), name='user_reset_password'),
     path('users/<uuid:pk>/toggle-status/', views.UserToggleStatusView.as_view(), name='user_toggle_status'),
+    path('users/<uuid:pk>/delete/', views.UserDeleteView.as_view(), name='user_delete'),
     
     # Session Management
     path('sessions/', views.SessionListView.as_view(), name='session_list'),

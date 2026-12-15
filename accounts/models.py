@@ -65,7 +65,6 @@ class User(AbstractUser):
     
     # Administrator role choices
     class AdminRole(models.TextChoices):
-        SUPERADMIN = 'superadmin', _('Superadmin')
         IT_ADMINISTRATOR = 'it_administrator', _('Waypost Administrator')
         HONGWEN_ADMINISTRATOR = 'hongwen_administrator', _('Hongwen Administrator')
         VIEWER = 'viewer', _('Viewer')
@@ -390,9 +389,8 @@ class User(AbstractUser):
     
     # Permission methods for the new admin role system
     def is_superadmin(self):
-        """Check if user is a superadmin with access to all data."""
-        return (self.is_superuser or 
-                self.has_admin_role(self.AdminRole.SUPERADMIN))
+        """Single source of superuser authority: the Django is_superuser flag."""
+        return self.is_superuser
     
     def is_it_administrator(self):
         """Check if user is an IT administrator with division/company access."""

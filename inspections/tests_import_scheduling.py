@@ -297,10 +297,9 @@ class SampleFileTests(TestCase):
     """The downloadable samples are generated from the parser's own column maps."""
 
     def setUp(self):
-        for code, name in [('superadmin', 'Superadmin'), ('inspection_engineer', 'Field Engineer')]:
+        for code, name in [('inspection_engineer', 'Field Engineer')]:
             AdminRole.objects.get_or_create(code=code, defaults={'name': name, 'is_active': True})
-        self.manager = User.objects.create_user(username='admin', password='pw')
-        self.manager.set_admin_roles([User.AdminRole.SUPERADMIN])
+        self.manager = User.objects.create_user(username='admin', password='pw', is_superuser=True)
         Company.objects.create(name='Kering', code='KER')
 
     def test_schedule_sample_round_trips_through_the_parser(self):

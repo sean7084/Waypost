@@ -305,27 +305,38 @@ class CanManageHongwenTests(TestCase):
         self.assertFalse(plain.can_manage_hongwen())
 
 
-class StaffDirectoryUnifiedTests(TestCase):
-    def test_web_user_list_includes_customers_for_superadmin(self):
+class StaffDirectorySplitTests(TestCase):
+    def test_waypost_list_excludes_pure_customers(self):
         admin = User.objects.create_user(username='admin', password='pw', is_superuser=True, is_staff=True)
-        staff = User.objects.create_user(username='staffer', password='pw')
-        customer, _profile = _make_customer(username='wx_external')
+        User.objects.create_user(username='staffer', password='pw')
+        _make_customer(username='wx_external')
         self.client.force_login(admin)
         res = self.client.get(reverse('accounts:user_list'))
         self.assertEqual(res.status_code, 200)
         listed = {u.username for u in res.context['users']}
         self.assertIn('staffer', listed)
-        self.assertIn('wx_external', listed)  # unified directory surfaces customers
+        self.assertNotIn('wx_external', listed)
 
-    def test_user_type_staff_filter_hides_customers(self):
+    def test_merged_account_appears_in_both_directories(self):
         admin = User.objects.create_user(username='admin2', password='pw', is_superuser=True, is_staff=True)
-        User.objects.create_user(username='staffer2', password='pw')
-        _make_customer(username='wx_external2')
+        merged, _profile = _make_customer(username='wx_merged')
+        _role('viewer')
+        merged.set_admin_roles(['viewer'])
         self.client.force_login(admin)
-        res = self.client.get(reverse('accounts:user_list') + '?user_type=staff')
+        waypost = self.client.get(reverse('accounts:user_list'))
+        self.assertIn('wx_merged', {u.username for u in waypost.context['users']})
+        hongwen = self.client.get(reverse('hongwen:user_list'))
+        self.assertIn('wx_merged', {p.user.username for p in hongwen.context['profiles']})
+
+    def test_user_type_param_is_inert(self):
+        admin = User.objects.create_user(username='admin3', password='pw', is_superuser=True, is_staff=True)
+        User.objects.create_user(username='staffer3', password='pw')
+        _make_customer(username='wx_external3')
+        self.client.force_login(admin)
+        res = self.client.get(reverse('accounts:user_list') + '?user_type=customer')
         listed = {u.username for u in res.context['users']}
-        self.assertIn('staffer2', listed)
-        self.assertNotIn('wx_external2', listed)
+        self.assertIn('staffer3', listed)
+        self.assertNotIn('wx_external3', listed)
 
 
 @skipUnless(connection.vendor == 'postgresql', 'pgvector requires PostgreSQL')

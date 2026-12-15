@@ -18,14 +18,11 @@ class DashboardViewModeTests(TestCase):
     ANCHOR = date(2026, 10, 7)
 
     def setUp(self):
-        AdminRole.objects.get_or_create(
-            code='superadmin', defaults={'name': 'Superadmin', 'is_active': True})
         self.company = Company.objects.create(name='Kering', code='KER')
         self.location = Location.objects.create(
             company=self.company, name='Store', code='38076',
             location_type=Location.LocationType.STORE)
-        self.user = User.objects.create_user(username='admin', password='pw')
-        self.user.set_admin_roles([User.AdminRole.SUPERADMIN])
+        self.user = User.objects.create_user(username='admin', password='pw', is_superuser=True)
         self.inspection = self.make_inspection(self.ANCHOR, StoreInspection.Slot.AM)
         self.client.force_login(self.user)
 

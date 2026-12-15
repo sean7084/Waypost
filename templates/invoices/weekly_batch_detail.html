@@ -86,10 +86,12 @@
                             <td>{{ item.kering_group_po_number }}</td>
                             <td>{{ item.internal_order }}</td>
                             <td>{{ item.sap_cost_center }}</td>
-                            <td>
-                                <a href="{% url 'invoices:invoice_detail' item.pk %}" class="btn btn-sm btn-outline-primary">
-                                    <i class="fas fa-eye"></i>
-                                </a>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <a href="{% url 'invoices:invoice_detail' item.pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'View Details' %}">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                         {% endfor %}

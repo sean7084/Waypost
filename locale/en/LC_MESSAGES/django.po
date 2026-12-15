@@ -513,3 +513,92 @@ msgstr "My console"
 
 msgid "Current session"
 msgstr "Current session"
+msgid "Waypost Users"
+msgstr "Waypost Users"
+
+msgid "Hongwen Users"
+msgstr "Hongwen Users"
+
+msgid "Delete User"
+msgstr "Delete User"
+
+msgid "Are you sure you want to permanently delete the user \"%(name)s\"?"
+msgstr "Are you sure you want to permanently delete the user \"%(name)s\"?"
+
+msgid "This will permanently delete:"
+msgstr "This will permanently delete:"
+
+msgid "Login history is retained."
+msgstr "Login history is retained."
+
+msgid "Deactivate instead"
+msgstr "Deactivate instead"
+
+msgid "You cannot delete your own account."
+msgstr "You cannot delete your own account."
+
+msgid "Superusers cannot be deleted."
+msgstr "Superusers cannot be deleted."
+
+msgid "Cannot delete the last administrator."
+msgstr "Cannot delete the last administrator."
+
+msgid "This account is protected by related records."
+msgstr "This account is protected by related records."
+
+msgid "User {username} has been deleted."
+msgstr "User {username} has been deleted."
+
+msgid "A superuser must be active."
+msgstr "A superuser must be active."
+
+msgid "Cannot demote the last active superuser."
+msgstr "Cannot demote the last active superuser."
+
+msgid "A user with that username already exists. Check the user directory before creating another."
+msgstr "A user with that username already exists. Check the user directory before creating another."
+
+msgid "Full access across all clients. Grant sparingly."
+msgstr "Full access across all clients. Grant sparingly."
+
+msgid "Delete this attachment?"
+msgstr ""
+
+msgid "Are you sure?"
+msgstr ""
+
+msgid "Reply"
+msgstr ""
+
+msgid "View quotation"
+msgstr ""
+
+msgid "Hongwen Profile"
+msgstr ""
+
+msgid "Hongwen Profiles"
+msgstr ""
+
+msgid "Chat Session"
+msgstr ""
+
+msgid "Chat Sessions"
+msgstr ""
+
+msgid "Message"
+msgstr ""
+
+msgid "Messages"
+msgstr ""
+
+msgid "User Profile"
+msgstr ""
+
+msgid "User Profiles"
+msgstr ""
+
+msgid "Upload File"
+msgstr ""
+
+msgid "Upload Files"
+msgstr ""

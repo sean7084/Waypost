@@ -94,14 +94,14 @@
                                         <span class="badge bg-secondary">{% trans "Inactive" %}</span>
                                     {% endif %}
                                 </td>
-                                <td>
-                                    <div class="btn-group btn-group-sm">
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-1">
                                         <a href="{% url 'assets:brand_update' brand.pk %}" 
-                                           class="btn btn-outline-primary">
+                                           class="btn btn-sm btn-outline-primary" title="{% trans 'Edit' %}">
                                             <i class="fas fa-edit"></i>
                                         </a>
                                         <a href="{% url 'assets:brand_delete' brand.pk %}" 
-                                           class="btn btn-outline-danger">
+                                           class="btn btn-sm btn-outline-danger" title="{% trans 'Delete' %}">
                                             <i class="fas fa-trash"></i>
                                         </a>
                                     </div>

@@ -24,13 +24,12 @@ from tests.storage import IsolatedMediaTestCase
 User = get_user_model()
 
 # Role codes used by the tests; ensured to exist in setUpTestData.
-_ROLE_CODES = ['superadmin', 'it_administrator', 'inspection_engineer']
+_ROLE_CODES = ['it_administrator', 'inspection_engineer']
 
 
 def _ensure_roles():
     """Make sure the AdminRole rows the tests assign actually exist."""
     defaults = {
-        'superadmin': ('Superadmin', 'Full access.'),
         'it_administrator': ('IT Administrator', 'Scoped admin.'),
         'inspection_engineer': ('Inspection Engineer', 'Onsite engineer.'),
     }
@@ -92,7 +91,7 @@ class InspectionFrontendTestBase(IsolatedMediaTestCase):
             status=Location.LocationStatus.ACTIVE,
         )
 
-        cls.superadmin = _make_user('admin', 'superadmin')
+        cls.superadmin = _make_user('admin', is_superuser=True)
         cls.it_admin = _make_user('itadmin', 'it_administrator')
         cls.engineer = _make_user('engineer', 'inspection_engineer')
         cls.outsider = _make_user('outsider')  # no inspection role
