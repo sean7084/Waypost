@@ -180,6 +180,41 @@ Reusable Django partials live in `templates/base/partials/`:
 `_page_header.html`, `_toolbar.html`, `_empty_state.html`, `_pagination.html`.
 Use them instead of re-inventing page headers.
 
+### 6.4 Row actions
+
+Every table row's trailing Actions cell uses one shape, so a list page never has
+joined buttons, bare siblings or unlabelled icons at the same time:
+
+```html
+<td class="text-end">
+    <div class="d-inline-flex gap-1">
+        <a href="…" class="btn btn-sm btn-outline-primary" title="{% trans 'Edit' %}">
+            <i class="fas fa-edit"></i>
+        </a>
+        <form method="post" action="…" class="d-inline"
+              onsubmit="return confirm('{% trans 'Are you sure?' %}');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-outline-warning" title="{% trans 'Deactivate' %}">
+                <i class="fas fa-pause"></i>
+            </button>
+        </form>
+        <a href="…" class="btn btn-sm btn-outline-danger" title="{% trans 'Delete' %}">
+            <i class="fas fa-trash"></i>
+        </a>
+    </div>
+</td>
+```
+
+- `d-inline-flex gap-1`, never `btn-group` — the joined look makes icon-only targets read as one control.
+- `btn-sm` on every control, `btn-outline-*` variant by meaning (primary = open/edit,
+  success = confirm/export, warning = reversible state change, danger = destructive).
+- Icon-only controls carry a `title`; the confirmation lives on the **form**
+  (`onsubmit`), not the button, so keyboard activation is covered too.
+- Destructive actions link to a GET confirm page that enumerates what will be
+  removed; the POST performs it. Never delete on a GET.
+- Page headers and toolbars are not row actions — use `_page_header.html` /
+  `_toolbar.html` there, and keep `btn-outline-*` out of coloured headers.
+
 ---
 
 ## 7. WeChat mini program parity

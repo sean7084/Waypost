@@ -1585,6 +1585,70 @@ PRs #132, #133, #136, #139, #143
 
 ---
 
+## ADR-0028: Single Superuser Marker and Split User Directories
+
+**Status**: Accepted  
+**Date**: 2026-12-15  
+**Authors**: Sean Liu (with Qoder)
+
+### Context
+
+Two things that should have had one answer each had two.
+
+**Superuser.** `accounts.User` carried both the Django `is_superuser` flag and an
+`AdminRole(code='superadmin')` row, and `is_superadmin()` returned the OR of them. The flag was
+only settable through Django admin or `createsuperuser`; the role was selectable in the web
+user form. So the web UI's only route to full authority was the role, while the flag silently
+granted the same authority from elsewhere — two badges on two pages ("Superuser" on detail,
+"Superadmin" on the list) for one concept.
+
+**Directories.** ADR-0025 reversed ADR-0021's exclusion and unified Hongwen customers into
+`/accounts/users/` behind a `user_type` filter and a Type column. In practice the mixed list was
+worse than either page alone: Waypost admins scrolled past `wx_*` accounts they could not act on,
+and Hongwen-specific state (token version, permission bits, client) belonged to `hongwen/users/`.
+Navigation compounded it — 客户, 联系人, 泓问 → 客户 and 泓问 → 客户用户 all pointed at overlapping
+targets, and 报告 was a dropdown of four dead `href="#"` links.
+
+### Decision
+
+- **`is_superuser` is the only superuser marker.** `User.is_superadmin()` returns `self.is_superuser`;
+  the `SUPERADMIN` choice and its `AdminRole` row are removed. `accounts/0030` first backfills
+  `is_superuser=True` for every role-holder and clears the link, then `accounts/0031` deletes the
+  row — both pure DML, so PostgreSQL pending-trigger rules are not involved. `is_staff` is
+  deliberately **not** set, so no account gains `/admin/` login it did not already have.
+- **The web form can now grant it.** `SuperuserUserForm` exposes `is_superuser` (superuser-only
+  path), guarded against demoting the last active superuser and against inactive superusers.
+- **Two directories, one account model.** `/accounts/users/` lists Waypost-side accounts only:
+  `hongwen_profile__isnull=True OR is_staff OR is_superuser OR roles present`. `/hongwen/users/`
+  lists accounts with a `HongwenProfile`. An account that is both — which ADR-0025's merge work
+  created deliberately — appears in each. The `user_type` filter and Type column are gone; the
+  API serializer keeps `user_type` unchanged for the mini program.
+- **One 用户管理 dropdown** holds 客户, Waypost 用户, 泓问 用户, 管理地点, 公司联系人 and 添加用户.
+  联系人 and 报告 are removed from the bar; the Hongwen dropdown keeps only Chatbot + Knowledge
+  Base. The `reports` app, its URLs and its dashboard links are untouched — only the dead nav
+  entry went.
+- **Deletion is possible from the web, with evidence.** `UserDeleteView` renders the cascade
+  impact from Django's own `NestedObjects` collector before deleting, and refuses self,
+  superusers, the last administrator, and any account with PROTECTed children.
+
+### Consequences
+
+- Positive: one predicate to reason about in ~25 authorization sites; each directory answers one
+  audience; the nav bar loses two top-level items, easing the single-row constraint.
+- Negative: role-only superusers **gain** Django model-level `has_perm` on every object after
+  `0030` — a real widening, though it matches the access they already had through the app.
+  ADR-0025's "one directory" bullet is superseded in part.
+- Mitigations: a read-only prod census lists every account the backfill touches before deploy;
+  `is_staff` untouched; the last-superuser guard prevents locking the UI out of promotion.
+
+### References
+
+`accounts/models.py`, `accounts/forms.py`, `accounts/views.py`, migrations `accounts/0030`–`0031`,
+`templates/base/base.html`, `templates/accounts/user_list.html`, `templates/accounts/user_confirm_delete.html`,
+ADRs 0021, 0025, 0027, `docs/DESIGN_SYSTEM.md` §6.4
+
+---
+
 ## ADR Template
 
 When creating new ADRs, follow this template:

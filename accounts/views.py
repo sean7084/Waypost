@@ -29,6 +29,7 @@ from django.core.mail import send_mail
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
+from django.contrib.admin.utils import NestedObjects
 from django_otp.models import Device
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from django_otp.plugins.otp_static.models import StaticDevice, StaticToken
@@ -663,28 +664,18 @@ class UserListView(LoginRequiredMixin, UserPassesTestMixin, ListView):
     paginate_by = 20
     
     def test_func(self):
-        return self.request.user.can_manage_users() or self.request.user.can_manage_hongwen()
+        return self.request.user.can_manage_users()
     
     def get_queryset(self):
         queryset = User.objects.all().select_related(
             'managed_company', 'company', 'hongwen_profile', 'hongwen_profile__customer'
         ).prefetch_related('roles', 'managed_companies', 'managed_locations').order_by('username')
-        # Unified directory: staff and Hongwen customers share the accounts.User table.
-        # Visibility is by role — Waypost admins see staff, Hongwen admins see customers,
-        # superadmins / users with both see all.
-        user = self.request.user
-        if not user.is_superadmin():
-            if user.can_manage_users() and user.can_manage_hongwen():
-                pass
-            elif user.can_manage_users():
-                queryset = queryset.filter(hongwen_profile__isnull=True)
-            else:
-                queryset = queryset.filter(hongwen_profile__isnull=False)
-        user_type = self.request.GET.get('user_type')
-        if user_type == 'staff':
-            queryset = queryset.filter(hongwen_profile__isnull=True)
-        elif user_type == 'customer':
-            queryset = queryset.filter(hongwen_profile__isnull=False)
+        # Waypost-side directory only. Hongwen customers live at hongwen/users/.
+        # An account that is both staff and Hongwen customer appears in both lists.
+        queryset = queryset.filter(
+            Q(hongwen_profile__isnull=True) | Q(is_staff=True)
+            | Q(is_superuser=True) | Q(roles__isnull=False)
+        ).distinct()
         
         # Search filter
         search = self.request.GET.get('search')
@@ -873,6 +864,73 @@ class UserToggleStatusView(LoginRequiredMixin, UserPassesTestMixin, View):
     def get(self, request, *args, **kwargs):
         """Handle GET requests by redirecting to user list."""
         return redirect('accounts:user_list')
+
+
+class UserDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
+    """Hard-delete a Waypost account after showing its cascade impact."""
+    model = User
+    template_name = 'accounts/user_confirm_delete.html'
+    context_object_name = 'target_user'
+    success_url = reverse_lazy('accounts:user_list')
+
+    def test_func(self):
+        return self.request.user.can_manage_users()
+
+    def get_object(self, queryset=None):
+        return get_object_or_404(User, pk=self.kwargs['pk'])
+
+    def _refusal(self, target):
+        if target == self.request.user:
+            return _('You cannot delete your own account.')
+        if target.is_superuser:
+            return _('Superusers cannot be deleted.')
+        if target.roles.filter(code='it_administrator').exists():
+            others = User.objects.filter(is_active=True).filter(
+                Q(is_superuser=True) | Q(roles__code='it_administrator')
+            ).exclude(pk=target.pk)
+            if not others.exists():
+                return _('Cannot delete the last administrator.')
+        collector = NestedObjects(using='default')
+        collector.collect([target])
+        if collector.protected:
+            return _('This account is protected by related records.')
+        return None
+
+    def get(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        refusal = self._refusal(self.object)
+        if refusal:
+            messages.error(request, refusal)
+            return redirect('accounts:user_list')
+        return super().get(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        self.object = self.get_object()
+        refusal = self._refusal(self.object)
+        if refusal:
+            messages.error(self.request, refusal)
+            return redirect('accounts:user_list')
+        username = self.object.username
+        response = super().form_valid(form)
+        messages.success(self.request, _('User {username} has been deleted.').format(username=username))
+        return response
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        collector = NestedObjects(using='default')
+        collector.collect([self.object])
+        context['impact'] = sorted(
+            ((model._meta.verbose_name_plural, len(objs))
+             for model, objs in collector.model_objs.items()),
+            key=lambda pair: -pair[1],
+        )
+        context['m2m'] = [
+            (_('Administrator Roles'), self.object.roles.count()),
+            (_('Managed Clients'), self.object.managed_companies.count()),
+            (_('Managed Locations'), self.object.managed_locations.count()),
+            (_('Service Cities'), self.object.service_cities.count()),
+        ]
+        return context
 
 
 class UserResetPasswordView(LoginRequiredMixin, UserPassesTestMixin, View):

@@ -229,13 +229,15 @@
                                         <td class="text-end">¥{{ item.line_total_with_tax|floatformat:2 }}</td>
                                         <td>{{ item.user_brand|default:'-' }}</td>
                                         <td>{{ item.user_name|default:'-' }}</td>
-                                        <td>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary edit-item me-1">
-                                                <i class="fas fa-pen"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-sm btn-outline-danger remove-item">
-                                                <i class="fas fa-trash"></i>
-                                            </button>
+                                        <td class="text-end">
+                                            <div class="d-inline-flex gap-1">
+                                                <button type="button" class="btn btn-sm btn-outline-primary edit-item" title="{% trans 'Edit' %}">
+                                                    <i class="fas fa-pen"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-danger remove-item" title="{% trans 'Delete' %}">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                     {% endfor %}
@@ -1246,13 +1248,15 @@
                 taxRate: taxRate.toFixed(2),
             }))}">
             ${rowCells}
-            <td>
-                <button type="button" class="btn btn-sm btn-outline-secondary edit-item me-1">
-                    <i class="fas fa-pen"></i>
-                </button>
-                <button type="button" class="btn btn-sm btn-outline-danger remove-item">
-                    <i class="fas fa-trash"></i>
-                </button>
+            <td class="text-end">
+                <div class="d-inline-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-primary edit-item" title="{% trans 'Edit' %}">
+                        <i class="fas fa-pen"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-item" title="{% trans 'Delete' %}">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
             </td>
         `;
     }

@@ -277,7 +277,7 @@ class UserRegistrationForm(UserCreationForm):
         if queryset.exists():
             raise ValidationError(_(
                 'A user with that username already exists. Check the user directory '
-                '(it now lists Hongwen customer accounts too) before creating another.'))
+                'before creating another.'))
         return username
     
     def save(self, commit=True):
@@ -514,7 +514,7 @@ class SuperuserUserForm(UserCreationForm):
             'phone_number', 'wechat_id', 'invite_code', 'fe_rating', 'fe_notes',
             'department', 'job_title', 'company', 'manager',
             'roles', 'managed_companies', 'managed_locations', 'service_cities',
-            'language_preference', 'timezone', 'is_active', 'is_staff',
+            'language_preference', 'timezone', 'is_active', 'is_staff', 'is_superuser',
             'password1', 'password2', 'use_random_password', 'must_change_password'
         )
 
@@ -576,9 +576,19 @@ class SuperuserUserForm(UserCreationForm):
         if queryset.exists():
             raise ValidationError(_(
                 'A user with that username already exists. Check the user directory '
-                '(it now lists Hongwen customer accounts too) before creating another.'))
+                'before creating another.'))
         return username
     
+    def clean_is_superuser(self):
+        value = self.cleaned_data.get('is_superuser', False)
+        if value and not self.cleaned_data.get('is_active', True):
+            raise ValidationError(_('A superuser must be active.'))
+        if not value and self.is_edit_mode() and self.instance.is_superuser:
+            others = User.objects.filter(is_superuser=True, is_active=True).exclude(pk=self.instance.pk)
+            if not others.exists():
+                raise ValidationError(_('Cannot demote the last active superuser.'))
+        return value
+
     def save(self, commit=True):
         user = forms.ModelForm.save(self, commit=False)
         
@@ -597,6 +607,7 @@ class SuperuserUserForm(UserCreationForm):
         user.timezone = self.cleaned_data.get('timezone', 'Asia/Shanghai')
         user.is_active = self.cleaned_data.get('is_active', True)
         user.is_staff = self.cleaned_data.get('is_staff', False)
+        user.is_superuser = self.cleaned_data.get('is_superuser', False)
         user.must_change_password = self.cleaned_data.get('must_change_password', True)
         if not self.is_edit_mode():
             generated_password = getattr(self, 'generated_password', generate_random_password())

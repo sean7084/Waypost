@@ -73,10 +73,12 @@
                                                 <span class="text-muted">-</span>
                                             {% endif %}
                                         </td>
-                                        <td>
-                                            <a href="{% url 'assets:asset_log_detail' log.pk %}" class="btn btn-sm btn-outline-primary">
-                                                <i class="fas fa-eye"></i> {% trans "View Details" %}
-                                            </a>
+                                        <td class="text-end">
+                                            <div class="d-inline-flex gap-1">
+                                                <a href="{% url 'assets:asset_log_detail' log.pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'View Details' %}">
+                                                    <i class="fas fa-eye"></i>
+                                                </a>
+                                            </div>
                                         </td>
                                     </tr>
                                     {% endfor %}

@@ -135,20 +135,20 @@
                                 </div>
                             </td>
                             <td class="text-end">
-                                <div class="btn-group btn-group-sm">
+                                <div class="d-inline-flex gap-1">
                                     <a href="{% url 'inspections:inspection_detail' inspection.id %}"
-                                       class="btn btn-outline-primary" title="{% trans 'View' %}">
+                                       class="btn btn-sm btn-outline-primary" title="{% trans 'View' %}">
                                         <i class="fas fa-eye"></i>
                                     </a>
                                     {% if inspection.report_file %}
-                                    <a href="{{ inspection.report_file.url }}" class="btn btn-outline-success"
+                                    <a href="{{ inspection.report_file.url }}" class="btn btn-sm btn-outline-success"
                                        title="{% trans 'Download report' %}" download>
                                         <i class="fas fa-file-excel"></i>
                                     </a>
                                     {% endif %}
                                     {% if row.photo_count %}
                                     <a href="{% url 'inspections:inspection_photo_bundle' inspection.id %}"
-                                       class="btn btn-outline-secondary"
+                                       class="btn btn-sm btn-outline-secondary"
                                        title="{% trans 'Download photos' %}" download>
                                         <i class="fas fa-images"></i>
                                     </a>

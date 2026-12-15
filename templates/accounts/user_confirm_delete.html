@@ -1,0 +1,51 @@
+{% extends "base/base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Delete User" %} - Waypost{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-lg-6">
+            <div class="card border-danger">
+                <div class="card-body">
+                    <h1 class="h4 mb-3">
+                        <i class="fas fa-exclamation-triangle text-danger me-2"></i>
+                        {% trans "Delete User" %}
+                    </h1>
+                    <p>
+                        {% blocktrans with name=target_user.username %}Are you sure you want to permanently delete the user "{{ name }}"?{% endblocktrans %}
+                    </p>
+                    <p class="fw-semibold mb-1">{% trans "This will permanently delete:" %}</p>
+                    <ul class="small mb-2">
+                        {% for label, count in impact %}
+                        <li>{{ label }}: {{ count }}</li>
+                        {% endfor %}
+                        {% for label, count in m2m %}
+                        {% if count %}<li>{{ label }}: {{ count }}</li>{% endif %}
+                        {% endfor %}
+                    </ul>
+                    <p class="text-muted small">{% trans "Login history is retained." %}</p>
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-danger">
+                                <i class="fas fa-trash me-1"></i>
+                                {% trans "Yes, Delete" %}
+                            </button>
+                            <a href="{% url 'accounts:user_list' %}" class="btn btn-outline-secondary">
+                                {% trans "Cancel" %}
+                            </a>
+                        </div>
+                    </form>
+                    <form method="post" action="{% url 'accounts:user_toggle_status' target_user.pk %}" class="mt-3 mb-0"
+                          onsubmit="return confirm('{% trans 'Are you sure you want to deactivate this user?' %}');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-warning">{% trans "Deactivate instead" %}</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

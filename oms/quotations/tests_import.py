@@ -37,7 +37,6 @@ User = get_user_model()
 XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 ROLE_DEFAULTS = {
-    'superadmin': ('Superadmin', 'Full access.'),
     'viewer': ('Viewer', 'Read only.'),
     'order_management_specialist': ('Order Management Specialist', 'Order flows.'),
     'order_management_manager': ('Order Management Manager', 'Order approvals.'),

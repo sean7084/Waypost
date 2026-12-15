@@ -113,14 +113,14 @@
                                 {% endif %}
                             </td>
                             <td class="text-end">
-                                <div class="btn-group btn-group-sm">
-                                    <a href="{% url 'companies:company_edit' company.pk %}" class="btn btn-outline-primary" title="{% trans 'Edit' %}">
+                                <div class="d-inline-flex gap-1">
+                                    <a href="{% url 'companies:company_edit' company.pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'Edit' %}">
                                         <i class="fas fa-edit"></i>
                                     </a>
-                                    <a href="{% url 'companies:companyuser_list' %}?search={{ company.name|urlencode }}" class="btn btn-outline-info" title="{% trans 'Users' %}">
+                                    <a href="{% url 'companies:companyuser_list' %}?search={{ company.name|urlencode }}" class="btn btn-sm btn-outline-info" title="{% trans 'Users' %}">
                                         <i class="fas fa-users"></i>
                                     </a>
-                                    <a href="{% url 'companies:location_list' %}?search={{ company.name|urlencode }}" class="btn btn-outline-success" title="{% trans 'Locations' %}">
+                                    <a href="{% url 'companies:location_list' %}?search={{ company.name|urlencode }}" class="btn btn-sm btn-outline-success" title="{% trans 'Locations' %}">
                                         <i class="fas fa-map-marker-alt"></i>
                                     </a>
                                 </div>

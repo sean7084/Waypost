@@ -109,13 +109,15 @@
                                         <a href="{% url 'purchases:receive' po.pk %}" class="btn btn-sm btn-outline-primary">{% trans "Receive Stock" %}</a>
                                         {% endif %}
                                     </td>
-                                    <td>
-                                        <a href="{% url 'quotations:detail' po.quotation.pk %}" class="btn btn-sm btn-outline-primary">
-                                            <i class="fas fa-file-invoice"></i>
-                                        </a>
-                                        <a href="{% url 'purchases:receive' po.pk %}" class="btn btn-sm btn-outline-secondary">
-                                            <i class="fas fa-truck-loading"></i>
-                                        </a>
+                                    <td class="text-end">
+                                        <div class="d-inline-flex gap-1">
+                                            <a href="{% url 'quotations:detail' po.quotation.pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'View quotation' %}">
+                                                <i class="fas fa-file-invoice"></i>
+                                            </a>
+                                            <a href="{% url 'purchases:receive' po.pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'Receive Stock' %}">
+                                                <i class="fas fa-truck-loading"></i>
+                                            </a>
+                                        </div>
                                     </td>
                                 </tr>
                                 {% endfor %}
