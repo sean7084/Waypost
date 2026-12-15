@@ -3526,7 +3526,7 @@ msgid "Service"
 msgstr "服务"
 
 msgid "Mark Delivered"
-msgstr "标记为已交付"
+msgstr "标记为已出库"
 
 msgid "Select Hardware Assets (Serial Numbers)"
 msgstr "选择硬件资产（序列号）"
@@ -4476,7 +4476,7 @@ msgid "Next Step"
 msgstr "下一步"
 
 msgid "Open Delivery"
-msgstr "打开交付单"
+msgstr "打开出库单"
 
 msgid "Purchase order list pagination"
 msgstr "采购单列表分页"
@@ -6726,10 +6726,10 @@ msgid "Delivered"
 msgstr "已交付"
 
 msgid "Delivery Number"
-msgstr "交付单号"
+msgstr "出库单号"
 
 msgid "Delivery Date"
-msgstr "交付日期"
+msgstr "出库日期"
 
 msgid "Receiver Name"
 msgstr "收货人姓名"
@@ -6738,13 +6738,13 @@ msgid "Receiver Phone"
 msgstr "收货人电话"
 
 msgid "Delivery Address"
-msgstr "交付地址"
+msgstr "收货地址"
 
 msgid "Delivery Method"
-msgstr "交付方式"
+msgstr "出库方式"
 
 msgid "Delivery Order"
-msgstr "交付单"
+msgstr "出库单"
 
 msgid "Quotation Item"
 msgstr "报价单项"
@@ -6756,7 +6756,7 @@ msgid "User Name"
 msgstr "用户名称"
 
 msgid "Delivery Item"
-msgstr "交付项"
+msgstr "出库项"
 
 msgid "Schedule"
 msgstr "排期"
@@ -8787,3 +8787,27 @@ msgstr "将报价日期更新为今天（有效期顺延至今天+30天）"
 
 msgid "Quotation template preview failed: %(error)s"
 msgstr "报价单模板预览失败：%(error)s"
+
+msgid "Dispatch Delivery"
+msgstr "执行出库"
+
+msgid "Generate / Send Invoice Docs"
+msgstr "生成/发送发票文件"
+
+msgid "Link Delivery Order"
+msgstr "关联出库单"
+
+msgid "Recalculate from Delivery"
+msgstr "按出库单重算"
+
+msgid "Delivery Management"
+msgstr "出库管理"
+
+msgid "Select assets for the hardware items in this quotation."
+msgstr "请为该报价单的硬件项目选择资产。"
+
+msgid "This quotation has no deliverable items."
+msgstr "该报价单没有可出库的项目。"
+
+msgid "Invalid file type. Allowed: PDF, JPG, JPEG, PNG."
+msgstr "文件类型无效。允许：PDF、JPG、JPEG、PNG。"

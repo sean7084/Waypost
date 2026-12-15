@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="utf-8">
+    <style>
+{% include "quotations/pdf_partials/shared_styles.html" %}
+    </style>
+</head>
+<body>
+    <table class="sheet" aria-label="delivery sheet">
+        <tr><td colspan="6" style="height:12pt"></td></tr>
+        <tr>
+            <td colspan="4" class="logo-cell"><img class="logo" src="{{ logo_path }}" alt="Logo"></td>
+            <td colspan="2" class="logo-cell header-date-cell">
+                <table class="date-block" aria-label="delivery dates">
+                    <tr><td class="date-label">发货日期:</td><td class="date-value">{{ delivery.delivery_date|date:"Y-m-d" }}</td></tr>
+                </table>
+            </td>
+        </tr>
+        <tr><td colspan="6" class="top-rule-cell"><img class="top-rule-image" src="{{ header_rule_path }}" alt=""></td></tr>
+        <tr><td colspan="6" class="title">签收单</td></tr>
+        <tr><td colspan="6" style="height:6pt"></td></tr>
+        <tr>
+            <td class="label-left">订货方</td>
+            <td colspan="5" class="value-left">{{ delivery.quotation.customer.name }}</td>
+        </tr>
+        <tr>
+            <td class="label-left">收货人</td>
+            <td colspan="2" class="value-left">{{ delivery.receiver_name|default:"-" }}</td>
+            <td class="label-right">电话</td>
+            <td colspan="2" class="value-right">{{ delivery.receiver_phone|default:"-" }}</td>
+        </tr>
+        <tr><td colspan="6" style="height:6pt"></td></tr>
+        <tr>
+            <td colspan="6">
+                <table class="grid" aria-label="delivery items">
+                    <colgroup>
+                        <col style="width:7.5%"><col style="width:14.5%"><col style="width:32.5%"><col style="width:10.5%"><col style="width:21.5%"><col style="width:13.5%">
+                    </colgroup>
+                    <thead>
+                        <tr><th>#</th><th class="wrap-col">产品品牌</th><th class="wrap-col">产品描述</th><th class="wrap-col">采购方品牌</th><th class="wrap-col">采购方用户</th><th>数量</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for item in display_rows %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td class="wrap-col">{{ item.brand_name }}</td>
+                            <td class="text-left wrap-col">{{ item.product_description }}</td>
+                            <td class="wrap-col">{{ item.user_brand }}</td>
+                            <td class="wrap-col">{{ item.user_name }}</td>
+                            <td>{{ item.quantity }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </td>
+        </tr>
+        <tr><td colspan="6" style="height:8pt"></td></tr>
+        <tr>
+            <td colspan="6" style="border:0.5pt solid #000;padding:8pt 10pt;color:#0055cc;font-size:9pt;line-height:1.5;vertical-align:top;white-space:pre-wrap;">一、交货地址: {{ delivery.delivery_address|default:"-" }}
+二、交货方式: {{ delivery_method_display }}
+三、验收方式: {{ acceptance_text }}</td>
+        </tr>
+        <tr><td colspan="6" style="height:24pt"></td></tr>
+        <tr>
+            <td colspan="3" style="padding-left:20pt;font-size:9pt;">订货方 :</td>
+            <td colspan="3" style="padding-left:20pt;font-size:9pt;">验收人 :</td>
+        </tr>
+        <tr>
+            <td colspan="3" style="padding-left:20pt;padding-top:22pt;border-bottom:1px solid #222;"></td>
+            <td colspan="3" style="padding-left:20pt;padding-top:22pt;border-bottom:1px solid #222;"></td>
+        </tr>
+        <tr>
+            <td colspan="3" style="padding-left:20pt;padding-top:6pt;font-size:9pt;">日期 :</td>
+            <td colspan="3" style="padding-left:20pt;padding-top:6pt;font-size:9pt;">日期 :</td>
+        </tr>
+        <tr><td colspan="6" class="bottom-spacer"></td></tr>
+    </table>
+</body>
+</html>
