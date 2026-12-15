@@ -89,10 +89,12 @@
                                         <span class="badge text-bg-secondary">{{ approval_request.get_status_display }}</span>
                                         {% endif %}
                                     </td>
-                                    <td>
-                                        <a href="{% url 'products:approval_request_detail' approval_request.pk %}" class="btn btn-sm btn-outline-primary">
-                                            <i class="fas fa-eye"></i> {% trans "View" %}
-                                        </a>
+                                    <td class="text-end">
+                                        <div class="d-inline-flex gap-1">
+                                            <a href="{% url 'products:approval_request_detail' approval_request.pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'View' %}">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                        </div>
                                     </td>
                                 </tr>
                                 {% endfor %}

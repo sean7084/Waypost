@@ -119,15 +119,15 @@
                             <td>{{ company_user.get_contact_email|default:"-" }}</td>
                             <td>{{ company_user.get_contact_phone|default:"-" }}</td>
                             <td>{{ company_user.start_date|date:"DATE_FORMAT"|default:"-" }}</td>
-                            <td>
-                                <div class="btn-group btn-group-sm">
-                                    <a href="{% url 'companies:companyuser_edit' company_user.pk %}" class="btn btn-secondary" title="{% trans 'Edit' %}">
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <a href="{% url 'companies:companyuser_edit' company_user.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Edit' %}">
                                         <i class="fas fa-edit"></i>
                                     </a>
                                     {% if user.can_manage_companies %}
                                     <form method="post" action="{% url 'companies:companyuser_remove' company_user.pk %}" class="d-inline" onsubmit="return confirm('{% trans 'Remove this company contact?' %}')">
                                         {% csrf_token %}
-                                        <button type="submit" class="btn btn-danger" title="{% trans 'Remove' %}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="{% trans 'Remove' %}">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </form>

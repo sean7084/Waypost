@@ -37,14 +37,6 @@
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label for="user_type" class="form-label">{% trans "Type" %}</label>
-                    <select name="user_type" id="user_type" class="form-select">
-                        <option value="">{% trans "All" %}</option>
-                        <option value="staff" {% if request.GET.user_type == 'staff' %}selected{% endif %}>{% trans "Staff" %}</option>
-                        <option value="customer" {% if request.GET.user_type == 'customer' %}selected{% endif %}>{% trans "Customer" %}</option>
-                    </select>
-                </div>
                 <div class="col-md-3 d-flex align-items-end">
                     <button type="submit" class="btn btn-outline-primary me-2">
                         <i class="fas fa-search"></i> {% trans "Search" %}
@@ -62,7 +54,7 @@
         <div class="card-header">
             <h5 class="card-title mb-0">
                 <i class="fas fa-list"></i> {% trans "Users" %}
-                <span class="badge bg-secondary ms-2">{{ users|length }}</span>
+                <span class="badge bg-secondary ms-2">{{ page_obj.paginator.count }}</span>
             </h5>
         </div>
         <div class="card-body p-0">
@@ -72,7 +64,6 @@
                     <thead class="table-light">
                         <tr>
                             <th>{% trans "User" %}</th>
-                            <th>{% trans "Type" %}</th>
                             <th>{% trans "Admin Role & Access" %}</th>
                             <th>{% trans "Department" %}</th>
                             <th>{% trans "Last Login" %}</th>
@@ -104,23 +95,12 @@
                                 </div>
                             </td>
                             <td>
-                                {% if user.hongwen_profile %}
-                                    <span class="badge bg-primary-subtle text-primary-emphasis">
-                                        <i class="fas fa-headset me-1"></i>{% trans "Customer" %}
-                                    </span>
-                                    {% if user.hongwen_profile.customer %}
-                                        <br><small class="text-muted">{{ user.hongwen_profile.customer.name }}</small>
-                                    {% endif %}
-                                {% else %}
-                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">
-                                        <i class="fas fa-user-gear me-1"></i>{% trans "Staff" %}
-                                    </span>
+                                {% if user.is_superuser %}
+                                <span class="badge bg-warning me-1 mb-1">{% trans "Superuser" %}</span>
                                 {% endif %}
-                            </td>
-                            <td>
                                 {% if user.roles.all %}
                                 {% for role in user.roles.all %}
-                                <span class="badge bg-{% if role.code == 'superadmin' %}danger{% elif role.code == 'it_administrator' %}info{% elif role.code == 'viewer' %}secondary{% else %}dark{% endif %} me-1 mb-1">
+                                <span class="badge bg-{% if role.code == 'it_administrator' %}info{% elif role.code == 'viewer' %}secondary{% else %}dark{% endif %} me-1 mb-1">
                                     {{ role.name }}
                                 </span>
                                 {% endfor %}
@@ -151,48 +131,46 @@
                                 </span>
                                 {% endif %}
                             </td>
-                            <td>
-                                <div class="btn-group btn-group-sm">
-                                    <a href="{% url 'accounts:user_detail' user.pk %}" 
-                                       class="btn btn-outline-primary" title="{% trans 'View Details' %}">
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <a href="{% url 'accounts:user_detail' user.pk %}"
+                                       class="btn btn-sm btn-outline-primary" title="{% trans 'View Details' %}">
                                         <i class="fas fa-eye"></i>
                                     </a>
                                     {% if perms.accounts.change_user %}
-                                    <a href="{% url 'accounts:user_edit' user.pk %}" 
-                                       class="btn btn-outline-secondary" title="{% trans 'Edit User' %}">
+                                    <a href="{% url 'accounts:user_edit' user.pk %}"
+                                       class="btn btn-sm btn-outline-primary" title="{% trans 'Edit User' %}">
                                         <i class="fas fa-edit"></i>
                                     </a>
                                     {% endif %}
                                     {% if perms.accounts.change_user and user != request.user %}
                                     {% if user.email %}
-                                    <form method="post" action="{% url 'accounts:user_reset_password' user.pk %}" class="d-inline">
+                                    <form method="post" action="{% url 'accounts:user_reset_password' user.pk %}" class="d-inline"
+                                          onsubmit="return confirm('{% trans 'Generate a new temporary password and email it to this user?' %}');">
                                         {% csrf_token %}
-                                        <button type="submit"
-                                                class="btn btn-outline-warning btn-sm"
-                                                title="{% trans 'Reset Password' %}"
-                                                onclick="return confirm('{% trans 'Generate a new temporary password and email it to this user?' %}');">
+                                        <button type="submit" class="btn btn-sm btn-outline-warning" title="{% trans 'Reset Password' %}">
                                             <i class="fas fa-key"></i>
                                         </button>
                                     </form>
                                     {% else %}
-                                    <button type="button"
-                                            class="btn btn-outline-warning btn-sm"
-                                            title="{% trans 'No email address available' %}"
-                                            disabled>
+                                    <button type="button" class="btn btn-sm btn-outline-warning" title="{% trans 'No email address available' %}" disabled>
                                         <i class="fas fa-key"></i>
                                     </button>
                                     {% endif %}
-                                    {% endif %}
-                                    {% if perms.accounts.change_user and user != request.user %}
-                                    <form method="post" action="{% url 'accounts:user_toggle_status' user.pk %}" class="d-inline">
+                                    <form method="post" action="{% url 'accounts:user_toggle_status' user.pk %}" class="d-inline"
+                                          onsubmit="return confirm('{% if user.is_active %}{% trans 'Are you sure you want to deactivate this user?' %}{% else %}{% trans 'Are you sure you want to activate this user?' %}{% endif %}');">
                                         {% csrf_token %}
-                                        <button type="submit" 
-                                                class="btn btn-outline-{% if user.is_active %}warning{% else %}success{% endif %} btn-sm"
-                                                title="{% if user.is_active %}{% trans 'Deactivate' %}{% else %}{% trans 'Activate' %}{% endif %}"
-                                                onclick="return confirm('{% if user.is_active %}{% trans 'Are you sure you want to deactivate this user?' %}{% else %}{% trans 'Are you sure you want to activate this user?' %}{% endif %}');">
+                                        <button type="submit" class="btn btn-sm btn-outline-{% if user.is_active %}warning{% else %}success{% endif %}"
+                                                title="{% if user.is_active %}{% trans 'Deactivate' %}{% else %}{% trans 'Activate' %}{% endif %}">
                                             <i class="fas fa-{% if user.is_active %}pause{% else %}play{% endif %}"></i>
                                         </button>
                                     </form>
+                                    {% if not user.is_superuser %}
+                                    <a href="{% url 'accounts:user_delete' user.pk %}"
+                                       class="btn btn-sm btn-outline-danger" title="{% trans 'Delete' %}">
+                                        <i class="fas fa-trash"></i>
+                                    </a>
+                                    {% endif %}
                                     {% endif %}
                                 </div>
                             </td>
@@ -217,12 +195,12 @@
         <ul class="pagination justify-content-center">
             {% if page_obj.has_previous %}
             <li class="page-item">
-                <a class="page-link" href="?page=1{% if search %}&search={{ search }}{% endif %}">
+                <a class="page-link" href="?page=1{% if search %}&search={{ search|urlencode }}{% endif %}{% if admin_role %}&admin_role={{ admin_role|urlencode }}{% endif %}{% if status %}&status={{ status|urlencode }}{% endif %}">
                     <i class="fas fa-angle-double-left"></i>
                 </a>
             </li>
             <li class="page-item">
-                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search %}&search={{ search }}{% endif %}">
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}{% if admin_role %}&admin_role={{ admin_role|urlencode }}{% endif %}{% if status %}&status={{ status|urlencode }}{% endif %}">
                     <i class="fas fa-angle-left"></i>
                 </a>
             </li>
@@ -236,12 +214,12 @@
             
             {% if page_obj.has_next %}
             <li class="page-item">
-                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search %}&search={{ search }}{% endif %}">
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}{% if admin_role %}&admin_role={{ admin_role|urlencode }}{% endif %}{% if status %}&status={{ status|urlencode }}{% endif %}">
                     <i class="fas fa-angle-right"></i>
                 </a>
             </li>
             <li class="page-item">
-                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search %}&search={{ search }}{% endif %}">
+                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search %}&search={{ search|urlencode }}{% endif %}{% if admin_role %}&admin_role={{ admin_role|urlencode }}{% endif %}{% if status %}&status={{ status|urlencode }}{% endif %}">
                     <i class="fas fa-angle-double-right"></i>
                 </a>
             </li>

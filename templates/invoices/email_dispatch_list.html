@@ -80,26 +80,30 @@
                                 {% endif %}
                             </td>
                             <td class="small text-muted">{{ dispatch|dispatch_next_action }}</td>
-                            <td>
-                                <a href="{% url 'invoices:email_dispatch_compose_from_quotation' dispatch.quotation.pk %}" class="btn btn-sm btn-outline-primary">
-                                    <i class="fas fa-reply"></i>
-                                </a>
-                                {% if dispatch.status == 'sent' %}
-                                <form method="post" action="{% url 'invoices:email_dispatch_client_confirmed' dispatch.pk %}" class="d-inline">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-outline-success" title="{% trans 'Mark Client Confirmed' %}">
-                                        <i class="fas fa-user-check"></i>
-                                    </button>
-                                </form>
-                                {% endif %}
-                                {% if dispatch.status == 'client_confirmed' and not dispatch.esker_sent %}
-                                <form method="post" action="{% url 'invoices:email_dispatch_esker_forward' dispatch.pk %}" class="d-inline">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-outline-info" title="{% trans 'Forward to Esker' %}">
-                                        <i class="fas fa-share"></i>
-                                    </button>
-                                </form>
-                                {% endif %}
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <a href="{% url 'invoices:email_dispatch_compose_from_quotation' dispatch.quotation.pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'Reply' %}">
+                                        <i class="fas fa-reply"></i>
+                                    </a>
+                                    {% if dispatch.status == 'sent' %}
+                                    <form method="post" action="{% url 'invoices:email_dispatch_client_confirmed' dispatch.pk %}" class="d-inline"
+                                          onsubmit="return confirm('{% trans 'Are you sure?' %}');">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-outline-success" title="{% trans 'Mark Client Confirmed' %}">
+                                            <i class="fas fa-user-check"></i>
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                    {% if dispatch.status == 'client_confirmed' and not dispatch.esker_sent %}
+                                    <form method="post" action="{% url 'invoices:email_dispatch_esker_forward' dispatch.pk %}" class="d-inline"
+                                          onsubmit="return confirm('{% trans 'Are you sure?' %}');">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-outline-info" title="{% trans 'Forward to Esker' %}">
+                                            <i class="fas fa-share"></i>
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </div>
                             </td>
                         </tr>
                         {% endfor %}

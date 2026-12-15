@@ -94,11 +94,11 @@
                                 {% endif %}
                             </td>
                             <td class="text-end">
-                                <div class="btn-group btn-group-sm">
-                                    <a href="{% url 'assets:model_update' model.pk %}" class="btn btn-outline-primary" title="{% trans 'Edit' %}">
+                                <div class="d-inline-flex gap-1">
+                                    <a href="{% url 'assets:model_update' model.pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'Edit' %}">
                                         <i class="fas fa-edit"></i>
                                     </a>
-                                    <a href="{% url 'assets:model_delete' model.pk %}" class="btn btn-outline-danger" title="{% trans 'Delete' %}">
+                                    <a href="{% url 'assets:model_delete' model.pk %}" class="btn btn-sm btn-outline-danger" title="{% trans 'Delete' %}">
                                         <i class="fas fa-trash"></i>
                                     </a>
                                 </div>

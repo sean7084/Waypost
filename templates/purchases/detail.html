@@ -48,7 +48,8 @@
                             <th>{% trans "Serial Number" %}</th>
                             <td>
                                 {{ asset.serial_number|default:"-" }}
-                                <button type="button" class="btn btn-sm btn-outline-secondary ms-2 edit-serial-btn"
+                                <button type="button" class="btn btn-sm btn-outline-primary ms-2 edit-serial-btn"
+                                        title="{% trans 'Edit' %}"
                                         data-asset-pk="{{ asset.pk }}" data-serial="{{ asset.serial_number|default:'' }}">
                                     <i class="fas fa-edit"></i>
                                 </button>

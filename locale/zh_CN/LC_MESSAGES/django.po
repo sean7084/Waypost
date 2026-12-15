@@ -8811,3 +8811,51 @@ msgstr "该报价单没有可出库的项目。"
 
 msgid "Invalid file type. Allowed: PDF, JPG, JPEG, PNG."
 msgstr "文件类型无效。允许：PDF、JPG、JPEG、PNG。"
+
+msgid "Waypost Users"
+msgstr "Waypost用户"
+
+msgid "Hongwen Users"
+msgstr "泓问用户"
+
+msgid "Delete User"
+msgstr "删除用户"
+
+msgid "Are you sure you want to permanently delete the user \"%(name)s\"?"
+msgstr "确定要永久删除用户「%(name)s」吗？"
+
+msgid "This will permanently delete:"
+msgstr "此操作将永久删除："
+
+msgid "Login history is retained."
+msgstr "登录历史将保留。"
+
+msgid "Deactivate instead"
+msgstr "改为停用"
+
+msgid "You cannot delete your own account."
+msgstr "不能删除自己的账户。"
+
+msgid "Superusers cannot be deleted."
+msgstr "超级用户不可删除。"
+
+msgid "Cannot delete the last administrator."
+msgstr "无法删除最后一位管理员。"
+
+msgid "This account is protected by related records."
+msgstr "该账户受关联记录保护。"
+
+msgid "User {username} has been deleted."
+msgstr "用户 {username} 已删除。"
+
+msgid "A superuser must be active."
+msgstr "超级用户必须处于激活状态。"
+
+msgid "Cannot demote the last active superuser."
+msgstr "不能降级最后一位激活的超级用户。"
+
+msgid "A user with that username already exists. Check the user directory before creating another."
+msgstr "该用户名已存在。创建前请先在用户目录中查找。"
+
+msgid "Full access across all clients. Grant sparingly."
+msgstr "跨全部客户的完全访问权限，请谨慎授予。"

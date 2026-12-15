@@ -141,12 +141,12 @@
                                         {% endif %}
                                     </td>
                                     <td class="text-end">¥{{ quote.total_with_tax|floatformat:2 }}</td>
-                                    <td>
-                                        <div class="btn-group btn-group-sm">
-                                            <a href="{% url 'quotations:pdf' quote.pk %}" class="btn btn-outline-info" title="{% trans 'PDF' %}" target="_blank">
+                                    <td class="text-end">
+                                        <div class="d-inline-flex gap-1">
+                                            <a href="{% url 'quotations:pdf' quote.pk %}" class="btn btn-sm btn-outline-info" title="{% trans 'PDF' %}" target="_blank">
                                                 <i class="fas fa-file-pdf"></i>
                                             </a>
-                                            <a href="{% url 'quotations:edit' quote.pk %}" class="btn btn-outline-secondary" title="{% trans 'Edit' %}">
+                                            <a href="{% url 'quotations:edit' quote.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Edit' %}">
                                                 <i class="fas fa-edit"></i>
                                             </a>
                                         </div>

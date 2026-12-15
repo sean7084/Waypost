@@ -35,7 +35,9 @@ class HongwenProfile(models.Model):
 
     The presence of this row is what marks a user as a Hongwen *customer* rather
     than staff: ``api.hongwen_authentication.HongwenCustomerPermission`` gates on it,
-    and the staff user list excludes anyone who has one. ``token_version`` is the
+    and ``hongwen:user_list`` is the directory for these accounts (the Waypost
+    directory at ``accounts/users/`` lists staff-side accounts only; an account that
+    is both appears in each). ``token_version`` is the
     JWT ``tv`` claim source - bumping it invalidates every access token minted
     before the bump (see hongwen.services.auth).
     """

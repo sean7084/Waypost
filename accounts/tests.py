@@ -171,6 +171,7 @@ class UserEditViewTests(TestCase):
 				'timezone': 'UTC',
 				'is_active': 'on',
 				'is_staff': 'on',
+				'is_superuser': 'on',
 				'must_change_password': 'on',
 			},
 		)

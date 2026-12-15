@@ -59,12 +59,13 @@
                             </td>
                             <td>
                                 {% if not session.is_current %}
-                                <a href="{% url 'accounts:session_terminate' session.pk %}" 
-                                   class="btn btn-sm btn-outline-danger" 
-                                   onclick="return confirm('{% trans "Are you sure you want to terminate this session?" %}')"
-                                   title="{% trans 'Terminate Session' %}">
-                                    <i class="fas fa-times"></i>
-                                </a>
+                                <form method="post" action="{% url 'accounts:session_terminate' session.pk %}" class="d-inline"
+                                      onsubmit="return confirm('{% trans "Are you sure you want to terminate this session?" %}');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="{% trans 'Terminate Session' %}">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </form>
                                 {% else %}
                                 <span class="text-muted">{% trans "Current" %}</span>
                                 {% endif %}

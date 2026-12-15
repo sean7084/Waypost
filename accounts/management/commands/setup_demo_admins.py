@@ -17,7 +17,8 @@ class Command(BaseCommand):
         # Set existing admin as superadmin
         try:
             admin_user = User.objects.get(username='admin')
-            admin_user.set_admin_roles([User.AdminRole.SUPERADMIN])
+            admin_user.is_superuser = True
+            admin_user.save(update_fields=['is_superuser'])
             self.stdout.write(self.style.SUCCESS('Updated admin user to Superadmin'))
         except User.DoesNotExist:
             self.stdout.write(self.style.WARNING('Admin user not found'))
