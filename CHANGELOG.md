@@ -1,5 +1,101 @@
 # Waypost - Changelog
 
+## Release Notes v0.8.0
+
+**Version:** 0.8.0
+**Status:** Unreleased — content is merged to `main`; the tag target is `bb3afa4` or later, and it is
+cut only **after v0.7.0 is deployed and observed**
+**Focus:** Hongwen provider resilience after the Qwen arrears outage — MINOR because the release adds
+one migration (`hongwen/0006`)
+
+### Highlights
+
+1. **Model fallback now actually fires.** The outage reached customers because a provider error
+   delivered inside an HTTP-200 stream was *yielded as if it were content*. Yielding sets
+   `yielded_any=True`, and a stream that has already produced content is deliberately never retried —
+   so the backup model was skipped and the raw `Arrearage` payload was forwarded. Both provider
+   clients now recognize an error object **before** yielding it. The "no mid-stream retry after real
+   content" rule is unchanged; only error-disguised-as-chunk is caught earlier.
+2. **Provider credentials live in the database.** `hongwen.HongwenProviderSettings` (singleton `pk=1`,
+   Fernet columns reusing `accounts/crypto.py`) overrides the environment, and the environment remains
+   the fallback. Rotating a dead key no longer means SSH + edit `.env` + restart: it applies on the next
+   request, because nothing is cached. Resolution changed in exactly the three functions that read a
+   key, so `_setting()` still serves non-secret configuration untouched.
+3. **A model page that shows evidence rather than intent.** `/hongwen/models/` lists each capability's
+   primary and fallback refs, counts which model *actually* answered from stored message meta, and
+   flags any capability whose fallback resolves to the same model — the silent no-op that made the
+   outage look healthy. Key rows show the active source (database or environment) and last four
+   characters only.
+4. **Credential governance is narrower than Hongwen administration.** Reads need
+   `can_manage_hongwen()`; writes need `is_superuser` (single source since ADR-0028), are POST-only, and
+   the form is write-only so no response can echo a stored value. A Hongwen administrator sees the table
+   with no form. Every new encrypted field is registered in `check_encrypted_secrets`, and rotation
+   logs the key *name* and the acting user id — never key material.
+5. **Health checks are manual and honest about their limits.** A POST issues one minimal chat/embed call
+   per capability; ASR and TTS get credential resolution only, because a synthetic audio payload would
+   bill a call and prove nothing — and the page says so. Loading the page issues no provider request.
+   Raw provider errors return to this admin page only, never into a customer reply.
+6. **Company identification stops looping and stops guessing.** A deterministic match runs before the
+   LLM gatekeeper (aliases included), a no-match stays retryable instead of re-asking forever, an
+   explicit negation is never read as consent, and the confirmation step offers 是/否 chips rather than
+   expecting free text.
+7. **A failed knowledge-base search is visible instead of invisible.** Retrieval degrades without
+   breaking the conversation, as before, but now reports `kb_unavailable` in reply meta rather than
+   looking identical to an empty corpus. Embedding intentionally has **no** cross-provider fallback:
+   different embedding models produce incompatible vector spaces, so a "successful" fallback would
+   return plausible but wrong neighbours — worse than retrieving nothing.
+
+### Delivered Scope
+
+PRs #168 (fallback repair), #169 (provider credentials, models page, ADR-0029), #167 (company matching,
+identification loop, yes/no confirmation) and #170 (mini-program AI notice rendered as standing small
+print instead of an alert card). #169 was stacked on #168's branch and was retargeted to `main` before
+merging. 52 new `zh_CN` catalog entries accompany the page.
+
+### Migration Files Added
+
+- `hongwen/0006_hongwenprovidersettings.py` (DDL only: one `CreateModel`)
+
+### Security
+
+Provider keys move from process environment into an encrypted column, so `FIELD_ENCRYPTION_KEY` becomes
+load-bearing for chat: if it is rotated, stored keys stop decrypting and resolution falls back to the
+environment rather than raising — the same trade-off ADR-0015 accepted for mailboxes. The credential
+write path is superuser-only, POST-only and write-only; the page renders last-four hints, never
+plaintext or a Fernet token, and a test pins that neither appears in the response body. Probe output
+carries raw provider error text (which can include account state) and is reachable only by a
+`can_manage_hongwen()` staff user.
+
+### Deploy notes
+
+- **`hongwen/0006` must be applied before this code serves traffic.** Since #169 every provider call
+  reads `hongwen_hongwenprovidersettings`; with the table absent, calls fail outright — observed
+  directly on a database that predated the migration. The entrypoint migrates before serving and the
+  health gate auto-rolls back, but confirm `manage.py migrate --check` is 0 rather than inferring it
+  from a 200.
+- **A stored key shadows the environment variable.** An operator who rotates `QWEN_API_KEY` in `.env`
+  will see no effect until they notice the database override; the models page names the active source
+  per key.
+- **Two model defaults in `hongwen/services/llm/model_selector.py` do not exist on the account** —
+  `qwen/qwen3-vl-flash` and `qwen/xiaomi/mimo-v2-omni` both return HTTP 404 (probed 2026-12-16). They
+  are last-resort fallbacks used only when `PRIMARY_VISION_MODEL` / `PRIMARY_OMNI_MODEL` are unset, so
+  nothing breaks while those are configured — but a deployment that omits them will 404 on image
+  messages. They were deliberately **not** pointed at a reachable id, since that would silently change
+  what answers customers.
+- `PRIMARY_EMBED_MODEL` stays `qwen/text-embedding-v4`; the knowledge base is **not** re-embedded.
+- Rollback safety: restoring the previous image leaves the new table unused by the old code, so this
+  schema change is not a one-way door.
+
+### Validation
+
+To be recorded after the v0.8.0 deploy. Established on `main` before tagging: full local suite
+`Ran 1037 tests` with a failure set identical to the known environment baseline; every merge commit
+green on PostgreSQL 16 CI; the models page rendered with real credentials for both roles while provider
+stubs were set to raise, proving page load issues no billed call; and the fallback repair proven by
+replaying the outage payload through the real client and router.
+
+---
+
 ## Release Notes v0.7.0
 
 **Version:** 0.7.0
