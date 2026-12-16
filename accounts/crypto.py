@@ -79,13 +79,14 @@ def decrypt_secret(token, context=None):
     must contain NO secret material: never pass the token, the plaintext or a key.
 
     The silent '' return is deliberate - every caller treats an unreadable
-    credential as "not configured" and raising would break mailbox sync - but it
-    must not be silent in the log. A token that cannot be decrypted under the
-    current ``FIELD_ENCRYPTION_KEY`` (a rotated key, or a corrupted value) is
-    indistinguishable from an empty one at the call site, so the user only sees an
-    auth failure that looks exactly like an IMAP outage. The warning names that
-    symptom, and says the fix is for the operator to re-enter the credential in
-    the UI (which re-encrypts it under the current key).
+    credential as "not configured" and raising would break mailbox sync, system
+    mail and Hongwen provider calls alike - but it must not be silent in the log.
+    A token that cannot be decrypted under the current ``FIELD_ENCRYPTION_KEY`` (a
+    rotated key, or a corrupted value) is indistinguishable from an empty one at the
+    call site, so the operator only sees a failure that looks exactly like an
+    upstream outage. The warning names that symptom, and says the fix is for the
+    operator to re-enter the credential in the UI (which re-encrypts it under the
+    current key).
     """
     if not token:
         return ''
@@ -98,11 +99,12 @@ def decrypt_secret(token, context=None):
     except Exception:
         LOGGER.warning(
             'Stored credential for %s could not be decrypted, so it is being '
-            'reported as unset; the user will see an empty password and what '
-            'looks like an IMAP/SMTP auth failure. Re-enter the credential in the '
-            'admin UI to re-encrypt it under the current '
+            'reported as unset; the caller falls back exactly as if the field were '
+            'empty (no mailbox, no SMTP config, no provider key), which looks like '
+            'an upstream outage rather than a key problem. Re-enter the credential '
+            'in the admin UI to re-encrypt it under the current '
             'DJANGO_FIELD_ENCRYPTION_KEY.',
-            context or 'an unknown mailbox/SMTP row',
+            context or 'an unknown settings row',
         )
         return ''
 

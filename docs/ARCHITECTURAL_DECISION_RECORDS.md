@@ -30,6 +30,11 @@ This directory contains architectural decision records for the Waypost.
 | [0022](#adr-0022-embeddings-as-jsonfield-with-a-query-time-vector-cast--ivfflat-as-named-debt) | Embeddings as JSONField with a Query-Time vector Cast — ivfflat as Named Debt | Accepted (debt open) | 2026-11-19 |
 | [0023](#adr-0023-synchronous-sse-on-wsgi-gthread--asgi-rejected) | Synchronous SSE on WSGI gthread — ASGI Rejected | Accepted | 2026-11-19 |
 | [0024](#adr-0024-private-media-on-a-dedicated-storage-outside-the-public-media-alias) | Private Media on a Dedicated Storage Outside the Public /media/ Alias | Accepted | 2026-11-19 |
+| [0025](#adr-0025-one-client-entity-for-helpdesk-customers-unified-directory-split-admin-roles) | One Client Entity for Helpdesk Customers, Unified Directory, Split Admin Roles | Accepted (partly superseded by 0028) | 2026-12-14 |
+| [0026](#adr-0026-self-service-password-reset-reusing-the-database-smtp-config) | Self-Service Password Reset Reusing the Database SMTP Config | Accepted | 2026-12-14 |
+| 0027 | Client Groups, Multi-Client Scope, Removal of the Division Layer | Accepted | 2026-12-15 |
+| [0028](#adr-0028-single-superuser-marker-and-split-user-directories) | Single Superuser Marker and Split User Directories | Accepted | 2026-12-15 |
+| [0029](#adr-0029-hongwen-provider-credentials-as-a-database-singleton-environment-as-fallback) | Hongwen Provider Credentials as a Database Singleton, Environment as Fallback | Accepted | 2026-12-16 |
 
 > ⚠️ **0007–0010 are table-of-contents entries with no decision text.** They were listed as
 > Accepted but no body was ever committed (verified with `git log -S` back to `7406d6d`), so
@@ -1646,6 +1651,86 @@ targets, and 报告 was a dropdown of four dead `href="#"` links.
 `accounts/models.py`, `accounts/forms.py`, `accounts/views.py`, migrations `accounts/0030`–`0031`,
 `templates/base/base.html`, `templates/accounts/user_list.html`, `templates/accounts/user_confirm_delete.html`,
 ADRs 0021, 0025, 0027, `docs/DESIGN_SYSTEM.md` §6.4
+
+---
+
+## ADR-0029: Hongwen Provider Credentials as a Database Singleton, Environment as Fallback
+
+**Status**: Accepted  
+**Date**: 2026-12-16  
+**Authors**: Sean Liu (with Qoder)
+
+### Context
+
+When the DashScope account fell into arrears, every Hongwen reply carried the raw
+`Arrearage` payload to the customer. Two things made that unfixable from the product:
+
+- **The keys were environment-only.** `QWEN_API_KEY` and the Volcengine keys were read
+  from `settings`, so replacing a dead key meant SSHing into the ECS host, editing
+  `.env`, and restarting the container — while customers were mid-conversation. There was
+  no row to store a key in, unlike mail, which had already gone through this transition
+  in ADR-0015.
+- **Nobody could see which model was serving.** `model_selector` reports what *would* be
+  chosen; nothing reported what *was*. A fallback configured to resolve to the same
+  model as the primary (which the router refuses to retry) looked healthy, and a stream
+  error delivered inside an HTTP-200 body was counted as produced content, which
+  suppresses retry by design.
+
+### Decision
+
+- **`hongwen.HongwenProviderSettings`, one row, `pk=1`** — the same singleton shape as
+  `accounts.SystemSMTPSettings` (`PositiveSmallIntegerField` primary key, `get_solo()`).
+  Three Fernet columns (`encrypted_qwen_api_key`, `encrypted_volcengine_api_key`,
+  `encrypted_volcengine_speech_api_key`) reusing `accounts/crypto.py`; nothing new is
+  invented for encryption. Migration `hongwen/0006` is pure DDL.
+- **Resolution order is database, then environment**, in exactly the three functions that
+  read a key (`dashscope_client._require_api_key`, `volcengine_client._require_api_key`,
+  `volcengine_client._require_speech_api_key`) through one shared helper. `_setting()` is
+  untouched: it also serves non-secret settings, and changing it would drag them into the
+  database path. `_require_asr_api_key()` delegates to the speech getter and benefits.
+- **No caching.** A cached key defeats the point — rotation must apply on the next request.
+  The cost is one primary-key read per provider call, the same order as the SMTP path.
+- **Last four characters only, never a plaintext or a token.** Each key keeps a `*_hint`
+  column so the page can identify a key without decrypting it on every load. The hint is a
+  *suffix*: a provider key's prefix is the recognisable part of it.
+- **`/hongwen/models/` is read-only for Hongwen admins, writable by superusers only.**
+  `is_superadmin()` is exactly `is_superuser` since ADR-0028, so the gate is one predicate.
+  A Hongwen administrator sees the capability table and the key status lines but no form.
+  Writes are POST-only; a blank field keeps the stored key.
+- **Capability table shows fallback no-ops and real usage.** Where primary and fallback
+  resolve to the same qualified name, the row is flagged, and recent assistant-message
+  `meta.model_used` counts are shown beside the configured refs.
+- **Probing is manual, and honest about its limits.** A POST endpoint issues a minimal
+  chat/embed call per capability; ASR and TTS get credential resolution only, because a
+  fake audio payload would bill a call and prove nothing. Raw provider errors stay in the
+  admin response. Page load never calls a provider. Results are cached 15 minutes, and
+  storing a key invalidates them.
+- **Embedding deliberately has no cross-provider fallback.** Different embedding models
+  produce incompatible vector spaces, so a "successful" fallback returns plausible
+  neighbours that are simply wrong — worse than retrieving nothing. Failure is surfaced as
+  `kb_unavailable` in reply meta instead (see the fallback repair that preceded this).
+
+### Consequences
+
+- Positive: a dead or rotated key is fixed in the web UI, effective on the next request;
+  the models page answers "is there actually a backup?" with evidence instead of config.
+- Negative: **a stored key now shadows the environment.** An operator who rotates the env
+  var sees no effect until they notice the override. The page names the source per key.
+- Negative: superusers now implicitly hold credential authority even without a Hongwen
+  role, and rotating `DJANGO_FIELD_ENCRYPTION_KEY` invalidates stored keys — `decrypt_secret`
+  returns `''`, so resolution falls back to the environment rather than raising. Same risk
+  class ADR-0015 accepted for mailboxes.
+- Mitigations: writes are superuser-only and POST-only; every key field is registered in
+  `check_encrypted_secrets`; `updated_by` records who replaced which key (name and user id
+  only, never material); the form is write-only so no response can echo a secret.
+
+### References
+
+`hongwen/models.py`, `hongwen/services/llm/provider_keys.py`,
+`hongwen/services/llm/probe.py`, `hongwen/views.py`, `hongwen/forms.py`,
+`hongwen/migrations/0006_hongwenprovidersettings.py`,
+`templates/hongwen/models.html`, `hongwen/tests_provider_settings.py`,
+`accounts/crypto.py`, ADRs 0015, 0018, 0028
 
 ---
 

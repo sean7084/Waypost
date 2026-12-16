@@ -38,4 +38,9 @@ urlpatterns = [
     path('kb/documents/<int:document_id>/download/', views.HongwenKBDocumentDownloadView.as_view(), name='kb_document_download'),
     path('kb/documents/<int:document_id>/replace/', views.HongwenKBDocumentReplaceView.as_view(), name='kb_document_replace'),
     path('kb/documents/<int:document_id>/delete/', views.HongwenKBDocumentDeleteView.as_view(), name='kb_document_delete'),
+
+    # Provider models (capability map; superuser-only key rotation; manual probe)
+    path('models/', views.HongwenModelsView.as_view(), name='models'),
+    path('models/keys/', views.HongwenProviderKeyUpdateView.as_view(), name='provider_keys'),
+    path('models/probe/', views.HongwenModelProbeView.as_view(), name='model_probe'),
 ]

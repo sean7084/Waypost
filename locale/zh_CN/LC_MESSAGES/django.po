@@ -8886,6 +8886,7 @@ msgstr "发表评论"
 
 msgid "Removed user"
 msgstr "已删除的用户"
+
 msgid "View user sessions"
 msgstr "查看用户会话"
 
@@ -8894,6 +8895,7 @@ msgstr "我的控制台"
 
 msgid "Current session"
 msgstr "当前会话"
+
 msgid "Waypost Users"
 msgstr "Waypost用户"
 
@@ -8936,7 +8938,9 @@ msgstr "超级用户必须处于激活状态。"
 msgid "Cannot demote the last active superuser."
 msgstr "不能降级最后一位激活的超级用户。"
 
-msgid "A user with that username already exists. Check the user directory before creating another."
+msgid ""
+"A user with that username already exists. Check the user directory before "
+"creating another."
 msgstr "该用户名已存在。创建前请先在用户目录中查找。"
 
 msgid "Full access across all clients. Grant sparingly."
@@ -8954,7 +8958,9 @@ msgstr "回复"
 msgid "View quotation"
 msgstr "查看报价单"
 
-msgid "This account holds staff roles. Ask a Waypost administrator to delete it from the Waypost users directory."
+msgid ""
+"This account holds staff roles. Ask a Waypost administrator to delete it "
+"from the Waypost users directory."
 msgstr "该账户持有员工角色，请由 Waypost 管理员在 Waypost 用户目录中删除。"
 
 msgid "Hongwen Profile"
@@ -8986,3 +8992,165 @@ msgstr "上传文件"
 
 msgid "Upload Files"
 msgstr "上传文件"
+
+msgid ""
+"<strong>{{ label }}</strong> has no real fallback: its fallback resolves to "
+"the same model ({{ model }}), so a provider failure there has nowhere to go."
+msgstr ""
+"<strong>{{ label }}</strong> 没有真正的回撤：它的回撤模型与主模型相同（{{ model "
+"}}），该能力一旦供应商故障便无处可退。"
+
+msgid ""
+"A key stored here overrides the environment variable and applies to the next"
+" request, with no restart."
+msgstr "此处保存的密钥会覆盖环境变量，并在下一次请求立即生效，无需重启。"
+
+msgid "Capabilities"
+msgstr "能力"
+
+msgid "Capability"
+msgstr "能力"
+
+msgid "Checking…"
+msgstr "检测中…"
+
+msgid "Credential only"
+msgstr "仅校验凭据"
+
+msgid "Encrypt and store the keys you typed"
+msgstr "加密并保存你输入的密钥"
+
+msgid "Encrypted Qwen API Key"
+msgstr "Qwen API 密钥（加密）"
+
+msgid "Encrypted Volcengine API Key"
+msgstr "Volcengine API 密钥（加密）"
+
+msgid "Encrypted Volcengine Speech API Key"
+msgstr "Volcengine 语音 API 密钥（加密）"
+
+msgid "Fallback"
+msgstr "回撤模型"
+
+msgid "Hongwen Models"
+msgstr "泓问模型"
+
+msgid "Hongwen Provider Settings"
+msgstr "泓问供应商配置"
+
+msgid "Knowledge-base embedding"
+msgstr "知识库向量化"
+
+msgid "Last check took {seconds} ms"
+msgstr "上次检测耗时 {seconds} 毫秒"
+
+msgid "Last check took {{ seconds }} ms"
+msgstr "上次检测耗时 {{ seconds }} 毫秒"
+
+msgid "Leave blank to keep the currently stored key."
+msgstr "留空则保持当前已保存的密钥。"
+
+msgid "No new key was entered, so nothing changed."
+msgstr "未输入新密钥，因此未做任何修改。"
+
+msgid "No-op"
+msgstr "空操作"
+
+msgid "Not checked"
+msgstr "未检测"
+
+msgid "Not checked yet"
+msgstr "尚未检测"
+
+msgid "Omni (streamed reply)"
+msgstr "全模态（流式回复）"
+
+msgid "Only a Waypost superuser can change provider credentials."
+msgstr "仅 Waypost 超级管理员可以修改供应商凭据。"
+
+msgid "Only a Waypost superuser can view or change provider keys."
+msgstr "仅 Waypost 超级管理员可以查看或修改供应商密钥。"
+
+msgid "Primary"
+msgstr "主模型"
+
+msgid "Provider credentials"
+msgstr "供应商凭据"
+
+msgid "Qwen (DashScope)"
+msgstr "Qwen（DashScope）"
+
+msgid "Qwen (DashScope) API Key"
+msgstr "Qwen（DashScope）API 密钥"
+
+msgid "Qwen Key Hint"
+msgstr "Qwen 密钥末位提示"
+
+msgid "Recent replies"
+msgstr "近期实际回复"
+
+msgid "Run checks"
+msgstr "执行检测"
+
+msgid "Run provider checks now"
+msgstr "立即检测各供应商"
+
+msgid "Speech to text"
+msgstr "语音转文字"
+
+msgid "Store keys"
+msgstr "保存密钥"
+
+msgid "Stored %(names)s. Takes effect on the next request."
+msgstr "已保存 %(names)s，下一次请求即生效。"
+
+msgid "Text chat"
+msgstr "文本对话"
+
+msgid "Text to speech"
+msgstr "文字转语音"
+
+msgid "The check request failed."
+msgstr "检测请求失败。"
+
+msgid "The submitted keys could not be read. Try again."
+msgstr "无法读取提交的密钥，请重试。"
+
+msgid "Updated By"
+msgstr "更新人"
+
+msgid "Updated by {{ who }} on {{ when }}"
+msgstr "{{ who }} 于 {{ when }} 更新"
+
+msgid "Vision chat"
+msgstr "视觉对话"
+
+msgid "Volcengine API Key"
+msgstr "Volcengine API 密钥"
+
+msgid "Volcengine Ark"
+msgstr "Volcengine 方舟"
+
+msgid "Volcengine Key Hint"
+msgstr "Volcengine 密钥末位提示"
+
+msgid "Volcengine Speech"
+msgstr "Volcengine 语音"
+
+msgid "Volcengine Speech API Key"
+msgstr "Volcengine 语音 API 密钥"
+
+msgid "Volcengine Speech Key Hint"
+msgstr "Volcengine 语音密钥末位提示"
+
+msgid "Which model answers each capability, and which credential it uses"
+msgstr "查看各能力由哪个模型应答、使用哪个凭据"
+
+msgid "from {{ var }}"
+msgstr "来自 {{ var }}"
+
+msgid "not configured"
+msgstr "未配置"
+
+msgid "stored in database"
+msgstr "已存于数据库"

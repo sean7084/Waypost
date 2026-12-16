@@ -22,6 +22,7 @@ from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from accounts.crypto import decrypt_secret, encrypt_secret
 from hongwen.services.storage import private_storage
 
 
@@ -406,3 +407,64 @@ class TriageSession(models.Model):
 
     def __str__(self):
         return f'{self.user_id}:{self.session_id} ({self.status})'
+
+
+class HongwenProviderSettings(models.Model):
+    """Singleton Hongwen provider credentials, so a key can be rotated without a deploy.
+
+    Mirrors ``accounts.SystemSMTPSettings``: a stored value overrides the environment
+    and the environment is the fallback. The LLM clients resolve per request and
+    nothing is cached here, which is what makes a replacement take effect on the next
+    call rather than on the next restart.
+    """
+
+    KEY_FIELDS = {
+        'qwen': ('encrypted_qwen_api_key', 'qwen_key_hint'),
+        'volcengine': ('encrypted_volcengine_api_key', 'volcengine_key_hint'),
+        'volcengine_speech': ('encrypted_volcengine_speech_api_key', 'volcengine_speech_key_hint'),
+    }
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    encrypted_qwen_api_key = models.TextField(blank=True, verbose_name=_('Encrypted Qwen API Key'))
+    encrypted_volcengine_api_key = models.TextField(blank=True, verbose_name=_('Encrypted Volcengine API Key'))
+    encrypted_volcengine_speech_api_key = models.TextField(blank=True, verbose_name=_('Encrypted Volcengine Speech API Key'))
+    # Last four characters only, so the page can identify a key without decrypting it
+    # on every load. Never a prefix: a provider key's leading characters are the
+    # recognisable part of it.
+    qwen_key_hint = models.CharField(max_length=16, blank=True, verbose_name=_('Qwen Key Hint'))
+    volcengine_key_hint = models.CharField(max_length=16, blank=True, verbose_name=_('Volcengine Key Hint'))
+    volcengine_speech_key_hint = models.CharField(max_length=16, blank=True, verbose_name=_('Volcengine Speech Key Hint'))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=_('Updated At'))
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='hongwen_provider_setting_updates',
+        verbose_name=_('Updated By'),
+    )
+
+    class Meta:
+        verbose_name = _('Hongwen Provider Settings')
+        verbose_name_plural = _('Hongwen Provider Settings')
+
+    def __str__(self):
+        return str(_('Hongwen Provider Settings'))
+
+    @classmethod
+    def get_solo(cls):
+        return cls.objects.filter(pk=1).first() or cls(pk=1)
+
+    def stored_secret(self, name):
+        """Decrypt one stored key. '' when unset or unreadable (``decrypt_secret`` never raises)."""
+        encrypted_field, _ = self.KEY_FIELDS[name]
+        return decrypt_secret(
+            getattr(self, encrypted_field) or '',
+            context=f'hongwen provider settings pk={self.pk or 1} key={name}',
+        )
+
+    def set_stored_secret(self, name, raw_value):
+        encrypted_field, hint_field = self.KEY_FIELDS[name]
+        raw_value = str(raw_value or '').strip()
+        setattr(self, encrypted_field, encrypt_secret(raw_value))
+        setattr(self, hint_field, f'…{raw_value[-4:]}' if raw_value else '')

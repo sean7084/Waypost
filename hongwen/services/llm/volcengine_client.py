@@ -21,6 +21,7 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from websockets.sync.client import connect as sync_websocket_connect
 
+from hongwen.services.llm.provider_keys import resolve_api_key
 from hongwen.services.storage import private_storage
 from hongwen.services.utils.file_store import build_protected_upload_url
 
@@ -116,17 +117,13 @@ def _asr_query_url() -> str:
 
 
 def _require_api_key() -> str:
-    api_key = _setting('VOLCENGINE_API_KEY')
-    if not api_key:
-        raise RuntimeError('Missing required environment variable: VOLCENGINE_API_KEY')
-    return api_key
+    env_name = 'VOLCENGINE_API_KEY'
+    return resolve_api_key(key_name='volcengine', env_name=env_name, env_value=_setting(env_name))
 
 
 def _require_speech_api_key() -> str:
-    api_key = _setting('VOLCENGINE_SPEECH_API_KEY')
-    if not api_key:
-        raise RuntimeError('Missing required environment variable: VOLCENGINE_SPEECH_API_KEY')
-    return api_key
+    env_name = 'VOLCENGINE_SPEECH_API_KEY'
+    return resolve_api_key(key_name='volcengine_speech', env_name=env_name, env_value=_setting(env_name))
 
 
 def _require_asr_api_key() -> str:
