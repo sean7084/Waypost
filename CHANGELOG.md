@@ -83,16 +83,20 @@ carries raw provider error text (which can include account state) and is reachab
   messages. They were deliberately **not** pointed at a reachable id, since that would silently change
   what answers customers.
 - `PRIMARY_EMBED_MODEL` stays `qwen/text-embedding-v4`; the knowledge base is **not** re-embedded.
-- Rollback safety: restoring the previous image leaves the new table unused by the old code, so this
-  schema change is not a one-way door.
+- **Rollback is measured, not assumed.** A `f4bab96` worktree (verified to be loading the old code)
+  served **18/18 pages at 200 against a database carrying `hongwen/0006`**, and the old
+  `_require_api_key()` resolved from the environment without touching the new table. The migration was
+  also reversed and re-applied cleanly. So when `ci-deploy.sh` restores the previous image but never the
+  database, this schema change is not a one-way door.
 
 ### Validation
 
 To be recorded after the v0.8.0 deploy. Established on `main` before tagging: full local suite
 `Ran 1037 tests` with a failure set identical to the known environment baseline; every merge commit
 green on PostgreSQL 16 CI; the models page rendered with real credentials for both roles while provider
-stubs were set to raise, proving page load issues no billed call; and the fallback repair proven by
-replaying the outage payload through the real client and router.
+stubs were set to raise, proving page load issues no billed call; the fallback repair proven by
+replaying the outage payload through the real client and router; and the rollback state proven by
+serving the previous release's code against a schema that already has `hongwen/0006`.
 
 ---
 
