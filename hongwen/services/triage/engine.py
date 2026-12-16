@@ -21,8 +21,8 @@ from django.db.models import Q
 
 from hongwen.models import TriageAsset, TriagePlaybook, TriageSession, TriageStep
 from hongwen.services.kb.vector_store import _to_vector_literal, cosine_similarity, embed_query
-from hongwen.services.llm.model_selector import select_primary_text_ref
-from hongwen.services.llm.provider_router import chat_completion
+from hongwen.services.llm.model_selector import select_backup_text_ref, select_primary_text_ref
+from hongwen.services.llm.provider_router import chat_completion_with_fallback
 from hongwen.services.triage.assets import asset_exists, resolve_asset_url
 
 # Deliberately lenient cosine pre-filter: the LLM gatekeeper decides precision.
@@ -69,8 +69,10 @@ def _strip_code_fence(content: str) -> str:
 def _chat_json(messages: List[Dict[str, Any]], *, temperature: float = 0.0) -> Dict[str, Any]:
     """Small helper LLM call that must return a single JSON object."""
     try:
-        response = chat_completion(
-            model=select_primary_text_ref().qualified_name, messages=messages, temperature=temperature,
+        response = chat_completion_with_fallback(
+            primary_model=select_primary_text_ref().qualified_name,
+            fallback_model=select_backup_text_ref().qualified_name,
+            messages=messages, temperature=temperature,
         )
         content = response.get('choices', [{}])[0].get('message', {}).get('content', '')
         parsed = json.loads(_strip_code_fence(content))

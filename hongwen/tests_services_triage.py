@@ -35,7 +35,7 @@ class _TriageMixin:
 
         p1 = mock.patch.object(engine, 'embed_query', side_effect=triage_vector)
         p2 = mock.patch.object(seed, 'embed_query', side_effect=triage_vector)
-        p3 = mock.patch.object(engine, 'chat_completion', side_effect=triage_chat_completion)
+        p3 = mock.patch.object(engine, 'chat_completion_with_fallback', side_effect=triage_chat_completion)
         for p in (p1, p2, p3):
             p.start()
             self.addCleanup(p.stop)

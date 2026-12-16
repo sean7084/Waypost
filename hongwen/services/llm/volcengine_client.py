@@ -64,6 +64,29 @@ _WS_SESSION_EVENTS = {
 _session: Optional[requests.Session] = None
 
 
+def _stream_error_detail(event_name, payload_data):
+    """Return a message when a streamed event is a provider error, not content.
+
+    Mirrors dashscope_client: an error surfaced inside an HTTP-200 stream must raise
+    before it is yielded, otherwise the caller sees a non-empty contentless stream and
+    skips fallback.
+    """
+    if not isinstance(payload_data, dict):
+        return None
+    if str(event_name or '').strip().lower() in {'error', 'failed'}:
+        err = payload_data.get('error')
+        detail = err.get('message') if isinstance(err, dict) else (err or payload_data.get('message'))
+        return f"error: {detail or 'unknown'}"
+    err = payload_data.get('error')
+    if isinstance(err, dict):
+        return f"{err.get('code') or 'error'}: {err.get('message') or ''}".strip()
+    if isinstance(err, str) and err:
+        return err
+    if payload_data.get('status') in {'failed', 'cancelled'} and payload_data.get('error'):
+        return str(payload_data.get('error'))
+    return None
+
+
 def _setting(name: str) -> str:
     return str(getattr(settings, name, '') or '').strip()
 
@@ -751,6 +774,9 @@ def stream_chat_completion(
         current_data_lines: List[str] = []
 
         def _emit(event_name: str, payload_data: Dict[str, Any]):
+            detail = _stream_error_detail(event_name, payload_data)
+            if detail:
+                raise RuntimeError(f'Volcengine stream error: {detail}')
             delta_text = _extract_stream_delta_text(event_name, payload_data)
             if not delta_text:
                 return None

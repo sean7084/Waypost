@@ -32,6 +32,7 @@ from hongwen.models import Message, UploadFile, UserProfile
 from hongwen.services.kb.paths import resolve_stored_path
 from hongwen.services.kb.vector_store import search_kb
 from hongwen.services.llm.model_selector import (
+    select_backup_asr_ref,
     select_fallback_omni_ref,
     select_primary_asr_ref,
     select_primary_omni_ref,
@@ -40,7 +41,7 @@ from hongwen.services.llm.prompts import PromptMode, load_prompt_pack, render_he
 from hongwen.services.llm.provider_router import (
     chat_completion_with_fallback,
     stream_chat_completion_with_fallback,
-    transcribe_audio,
+    transcribe_audio_with_fallback,
 )
 from hongwen.services.storage import private_storage
 from hongwen.services.utils.audio_utils import encode_audio_as_base64
@@ -142,14 +143,18 @@ def _parse_page_number(page_or_section: Any) -> Optional[int]:
         return None
 
 
-def _search_knowledge_base(*, query: str, customer_id: Optional[int], top_k: int) -> List[Dict[str, Any]]:
+def _search_knowledge_base(*, query: str, customer_id: Optional[int], top_k: int) -> Tuple[List[Dict[str, Any]], bool]:
     # An unusable embedding provider raises here; a visitor is better served by an
     # answer with no KB passages than by a 500, so degrade and log the reason.
+    # No cross-provider embed fallback is attempted on purpose: different embedding
+    # models produce incompatible vector spaces, so a "successful" fallback would
+    # return plausible-looking but wrong neighbours - worse than retrieving nothing.
+    # The failure is surfaced as kb_unavailable instead.
     try:
-        return search_kb(query=query, customer_id=customer_id, top_k=top_k)
+        return search_kb(query=query, customer_id=customer_id, top_k=top_k), False
     except Exception:
         logger.exception('Knowledge-base search failed; answering without knowledge-base passages')
-        return []
+        return [], True
 
 
 def _rerank_knowledge_base(query: str, knowledge_base: List[Dict[str, Any]], *, limit: int) -> List[Dict[str, Any]]:
@@ -437,8 +442,9 @@ def _build_unified_multimodal_user_message(
 def _build_reply_meta(
     *, knowledge_base: List[Dict[str, Any]], kb_attachments: List[Dict[str, str]],
     primary_model: str, fallback_model: str, model_used: Optional[str] = None,
+    kb_unavailable: bool = False,
 ) -> Dict[str, Any]:
-    return {
+    meta = {
         'used_knowledge_base': bool(knowledge_base),
         'knowledge_sources': [x.get('source', '') for x in knowledge_base],
         'attachments': kb_attachments,
@@ -449,6 +455,10 @@ def _build_reply_meta(
         'prompt_pack_primary': load_prompt_pack(primary_model).pack_name,
         'prompt_pack_fallback': load_prompt_pack(fallback_model).pack_name,
     }
+    # Only present when retrieval actually failed, so existing meta comparisons hold.
+    if kb_unavailable:
+        meta['kb_unavailable'] = True
+    return meta
 
 
 def _extract_stream_text_delta(chunk: Dict[str, Any]) -> str:
@@ -501,18 +511,20 @@ def prepare_reply_generation(*, user, new_message: Message, session_id: Optional
             audio_path = str(latest_input.get('audio', {}).get('file_path') or '').strip()
             if audio_path:
                 try:
-                    transcript = transcribe_audio(
-                        model=select_primary_asr_ref().qualified_name, file_path=audio_path, language='zh',
-                    ).strip()
+                    transcript = str(transcribe_audio_with_fallback(
+                        primary_model=select_primary_asr_ref().qualified_name,
+                        fallback_model=select_backup_asr_ref().qualified_name,
+                        file_path=audio_path, language='zh',
+                    ).get('text') or '').strip()
                 except Exception:
                     transcript = None
 
         if transcript:
             kb_query_text = ' '.join(part for part in [kb_query_text, transcript] if part).strip()
 
-        knowledge_base_candidates = _search_knowledge_base(
+        knowledge_base_candidates, kb_unavailable = _search_knowledge_base(
             query=kb_query_text or '', customer_id=_customer_id(user), top_k=40,
-        ) if (kb_query_text or has_images) else []
+        ) if (kb_query_text or has_images) else ([], False)
         knowledge_base = _rerank_knowledge_base(kb_query_text or '', knowledge_base_candidates, limit=5)
         kb_attachments = _build_kb_attachments(knowledge_base)
 
@@ -555,6 +567,7 @@ def prepare_reply_generation(*, user, new_message: Message, session_id: Optional
         base_meta=_build_reply_meta(
             knowledge_base=knowledge_base, kb_attachments=kb_attachments,
             primary_model=primary_model, fallback_model=fallback_model,
+            kb_unavailable=kb_unavailable,
         ),
     )
 
