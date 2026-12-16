@@ -99,7 +99,8 @@ def fake_transcribe(*, model: str, file_path: str, **_: Any) -> str:
     return '测试录音转写结果'
 
 
-def triage_chat_completion(*, model: str, messages: List[Dict[str, Any]], **_: Any) -> Dict[str, Any]:
+def triage_chat_completion(*, messages: List[Dict[str, Any]], model: str = '',
+                           primary_model: str = '', **_: Any) -> Dict[str, Any]:
     """Answer the engine's two classification prompts with keyword rules, not a model."""
     prompt = str(messages[-1].get('content') or '') if messages else ''
     if '可选排障场景' in prompt:
@@ -117,4 +118,4 @@ def triage_chat_completion(*, model: str, messages: List[Dict[str, Any]], **_: A
         payload = json.dumps({'answer': 'default'})
     else:
         payload = '{}'
-    return {**openai_reply(payload), '_model_used': model}
+    return {**openai_reply(payload), '_model_used': model or primary_model}

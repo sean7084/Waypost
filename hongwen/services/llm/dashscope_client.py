@@ -70,6 +70,36 @@ def _get_session() -> requests.Session:
     return _session
 
 
+def _stream_error_detail(parsed):
+    """Return a message when a streamed object is actually a provider error.
+
+    DashScope can report an error inside an HTTP-200 SSE ``data:`` object, or as a
+    plain JSON body. Yielded as if it were content, the caller sees a non-empty but
+    contentless stream, which is exactly what suppressed fallback and let the raw
+    Arrearage payload reach the user.
+    """
+    if not isinstance(parsed, dict):
+        return None
+    err = parsed.get('error')
+    if isinstance(err, dict):
+        return f"{err.get('code') or 'error'}: {err.get('message') or ''}".strip()
+    if isinstance(err, str) and err:
+        return err
+    if 'choices' not in parsed and parsed.get('code'):
+        return f"{parsed['code']}: {parsed.get('message') or ''}".strip()
+    return None
+
+
+def _raise_if_error_chunk(chunk):
+    try:
+        parsed = json.loads(chunk)
+    except (ValueError, TypeError):
+        return
+    detail = _stream_error_detail(parsed)
+    if detail:
+        raise RuntimeError(f'DashScope stream error: {detail}')
+
+
 def close_client() -> None:
     global _session
     if _session is not None:
@@ -252,15 +282,22 @@ def stream_chat_completion(
             _raise_for_status(response, action='Chat completion stream', model=model)
         for raw_line in response.iter_lines(decode_unicode=True):
             chunk = (raw_line or '').strip()
-            if not chunk or not chunk.startswith('data:'):
+            if not chunk:
+                continue
+            if not chunk.startswith('data:'):
+                _raise_if_error_chunk(chunk)
                 continue
             payload_text = chunk[len('data:'):].strip()
             if not payload_text or payload_text == '[DONE]':
                 continue
             try:
-                yield json.loads(payload_text)
+                parsed = json.loads(payload_text)
             except json.JSONDecodeError:
                 continue
+            detail = _stream_error_detail(parsed)
+            if detail:
+                raise RuntimeError(f'DashScope stream error: {detail}')
+            yield parsed
     finally:
         response.close()
 

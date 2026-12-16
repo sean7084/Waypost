@@ -261,7 +261,8 @@ class OrchestratorMultimodalTests(_CustomerMixin, TestCase):
             seen['query'] = kwargs['query']
             return []
 
-        with mock.patch.object(orchestrator, 'transcribe_audio', return_value='录音转写结果'), \
+        with mock.patch.object(orchestrator, 'transcribe_audio_with_fallback',
+                               return_value={'text': '录音转写结果', 'model_used': 'dashscope/qwen3-asr-flash'}), \
              mock.patch.object(orchestrator, 'search_kb', side_effect=capture_search):
             prep = orchestrator.prepare_reply_generation(user=self.user, new_message=message, session_id='sess-1')
         self.assertIn('录音转写结果', seen['query'])
@@ -273,7 +274,7 @@ class OrchestratorMultimodalTests(_CustomerMixin, TestCase):
     def test_audio_without_transcript_attaches_raw_audio(self):
         upload = store_upload_bytes(user=self.user, filename='voice.mp3', data=b'ID3fake', file_type='audio', mime_type='audio/mpeg')
         message = self._message(type='audio', content={'file_id': upload.file_id})
-        with mock.patch.object(orchestrator, 'transcribe_audio', side_effect=RuntimeError('asr down')), \
+        with mock.patch.object(orchestrator, 'transcribe_audio_with_fallback', side_effect=RuntimeError('asr down')), \
              mock.patch.object(orchestrator, 'search_kb', return_value=[]), \
              mock.patch('hongwen.services.utils.audio_utils.convert_to_mp3', side_effect=RuntimeError('no ffmpeg')):
             prep = orchestrator.prepare_reply_generation(user=self.user, new_message=message, session_id='sess-1')
