@@ -30,12 +30,14 @@ import logging
 import mimetypes
 import os
 import uuid
-from typing import Optional
+from typing import Dict, List, Optional
 from urllib.parse import quote
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.core.cache import cache
 from django.db.models import Count
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
@@ -46,8 +48,8 @@ from django.views.generic import (
 )
 
 from companies.models import Company
-from hongwen.forms import KBUploadForm, HongwenProfileForm, HongwenUserCreateForm
-from hongwen.models import ChatSession, Message, HongwenProfile
+from hongwen.forms import KBUploadForm, HongwenProfileForm, HongwenProviderKeyForm, HongwenUserCreateForm
+from hongwen.models import ChatSession, Message, HongwenProfile, HongwenProviderSettings
 from hongwen.services import admin_chat, sse
 from hongwen.services.chat import (
     ChatError, ChatInputBlocked, ChatSessionNotFound, RegenerateConflict, RegenerateUnavailable,
@@ -55,6 +57,8 @@ from hongwen.services.chat import (
 )
 from hongwen.services.kb import ingest
 from hongwen.services.kb.paths import ensure_sources_root, resolve_stored_path
+from hongwen.services.llm import probe
+from hongwen.services.llm.provider_keys import SOURCE_DATABASE, resolve_credential
 from hongwen.services.utils.file_store import delete_file_if_exists, kb_document_display_name
 
 logger = logging.getLogger(__name__)
@@ -534,3 +538,173 @@ class HongwenChatSessionDeleteView(HongwenAdminMixin, View):
             state = admin_chat.load_admin_chat_state(request.user, target_user=session.user)
             result['current_session_id'] = state['session_id']
         return JsonResponse(result)
+
+
+# --- provider models ---------------------------------------------------------
+
+# Display order and wording for the capability table. ``credential`` rows are the
+# ones the probe cannot exercise end-to-end.
+CAPABILITY_LABELS = {
+    'text': _('Text chat'),
+    'vision': _('Vision chat'),
+    'omni': _('Omni (streamed reply)'),
+    'embed': _('Knowledge-base embedding'),
+    'asr': _('Speech to text'),
+    'tts': _('Text to speech'),
+}
+
+# key_name on HongwenProviderSettings -> (environment variable, label)
+CREDENTIAL_LABELS = {
+    'qwen': ('QWEN_API_KEY', _('Qwen (DashScope)')),
+    'volcengine': ('VOLCENGINE_API_KEY', _('Volcengine Ark')),
+    'volcengine_speech': ('VOLCENGINE_SPEECH_API_KEY', _('Volcengine Speech')),
+}
+
+
+def _recent_model_usage(*, limit: int = 300) -> Dict[str, int]:
+    """Count ``meta.model_used`` over the newest assistant messages.
+
+    The reply meta lives inside ``Message.content`` (a JSON-serialized text field,
+    not a column), so this cannot be a SQL aggregation. It is the only real evidence
+    of which model answered: the selector shows what *would* be used, this shows what
+    *was*.
+    """
+    usage: Dict[str, int] = {}
+    rows = Message.objects.filter(role='assistant').order_by('-created_at').values_list('content', flat=True)[:limit]
+    for raw in rows:
+        try:
+            payload = json.loads(raw)
+        except (ValueError, TypeError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        meta = payload.get('meta')
+        model_used = meta.get('model_used') if isinstance(meta, dict) else None
+        if model_used:
+            usage[str(model_used)] = usage.get(str(model_used), 0) + 1
+    return usage
+
+
+def _credential_rows() -> List[Dict[str, object]]:
+    """Per-key status for the page: source, last four characters, who set it.
+
+    Only ever the tail of a key - never plaintext, never a Fernet token.
+    """
+    instance = HongwenProviderSettings.get_solo()
+    rows = []
+    for key_name, (env_name, label) in CREDENTIAL_LABELS.items():
+        env_value = str(getattr(settings, env_name, '') or '').strip()
+        value, source = resolve_credential(key_name=key_name, env_name=env_name, env_value=env_value)
+        hint_field = HongwenProviderSettings.KEY_FIELDS[key_name][1]
+        hint = str(getattr(instance, hint_field, '') or '') or (f'…{env_value[-4:]}' if env_value else '')
+        rows.append({
+            'name': key_name,
+            'label': label,
+            'env_name': env_name,
+            'configured': bool(value),
+            'source': source,
+            'hint': hint,
+            'stored_in_db': source == SOURCE_DATABASE,
+        })
+    return rows, instance
+
+
+class HongwenSuperuserOnlyMixin(LoginRequiredMixin, UserPassesTestMixin):
+    """Gate for the credential form.
+
+    Key edits redirect every customer's traffic and spend real money, so this is
+    deliberately narrower than ``HongwenAdminMixin``. ``is_superadmin()`` is now
+    exactly ``is_superuser`` (the superadmin role was retired in v0.7.0), so this is
+    one check with no role lookup.
+    """
+
+    def test_func(self):
+        return self.request.user.is_superadmin()
+
+    def handle_no_permission(self):
+        messages.error(self.request, _('Only a Waypost superuser can change provider credentials.'))
+        return redirect('dashboard:dashboard')
+
+
+class HongwenModelsView(HongwenAdminMixin, TemplateView):
+    """Read-only model map for Hongwen admins; the key form is superuser-only."""
+
+    template_name = 'hongwen/models.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        usage = _recent_model_usage()
+        capabilities = []
+        for row in probe.capabilities():
+            primary = row['primary'].qualified_name
+            backup = row['backup'].qualified_name
+            capabilities.append({
+                'key': row['key'],
+                'label': CAPABILITY_LABELS[row['key']],
+                'primary': primary,
+                'backup': backup,
+                'kind': row['kind'],
+                # Fallback that resolves to the same model is a silent no-op: the
+                # router refuses to retry the identical ref.
+                'fallback_is_noop': primary == backup,
+                'used_primary': usage.get(primary, 0),
+                'used_backup': usage.get(backup, 0),
+            })
+        credentials, instance = _credential_rows()
+        context['capabilities'] = capabilities
+        context['credentials'] = credentials
+        context['settings_instance'] = instance
+        context['can_edit_keys'] = self.request.user.is_superadmin()
+        context['form'] = HongwenProviderKeyForm() if context['can_edit_keys'] else None
+        context['probe_report'] = probe.last_probe()
+        # Translated once here so the script never carries a literal UI string.
+        context['probe_labels'] = {
+            'running': str(_('Checking…')),
+            'done': str(_('Last check took {seconds} ms')),
+            'failed': str(_('The check request failed.')),
+        }
+        return context
+
+
+class HongwenProviderKeyUpdateView(HongwenSuperuserOnlyMixin, View):
+    """POST-only key rotation. Blank fields keep their current value."""
+
+    def post(self, request):
+        form = HongwenProviderKeyForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, _('The submitted keys could not be read. Try again.'))
+            return redirect('hongwen:models')
+        provided = {name: value for name, value in form.provided_keys().items() if value}
+        if not provided:
+            messages.info(request, _('No new key was entered, so nothing changed.'))
+            return redirect('hongwen:models')
+
+        instance = HongwenProviderSettings.get_solo()
+        for key_name, raw_value in provided.items():
+            instance.set_stored_secret(key_name, raw_value)
+            # Identifiers only: never the key, its plaintext or its token.
+            logger.info('Hongwen provider key "%s" replaced by user %s', key_name, request.user.id)
+
+        instance.updated_by = request.user
+        instance.save()
+        cache.delete(probe.CACHE_KEY)
+        names = ', '.join(str(CREDENTIAL_LABELS[name][1]) for name in provided)
+        messages.success(request, _('Stored %(names)s. Takes effect on the next request.') % {'names': names})
+        return redirect('hongwen:models')
+
+
+class HongwenModelProbeView(HongwenAdminMixin, View):
+    """POST-only, operator-clicked health check. Raw provider errors stay here.
+
+    The failure text (``Arrearage``, quota) is returned to this admin page only -
+    never into a customer reply.
+    """
+
+    def post(self, request):
+        report = probe.run_probe()
+        return JsonResponse({
+            'checked_at': report['checked_at'],
+            'duration_ms': report['duration_ms'],
+            'results': report['results'],
+            'failed': [row['capability'] for row in report['results'] if row['status'] == 'error'],
+        })

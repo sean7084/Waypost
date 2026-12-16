@@ -111,6 +111,41 @@ class HongwenUserCreateForm(forms.Form):
         )
 
 
+def _write_only_key_field(label):
+    """A PasswordInput that never round-trips a stored value back to the browser."""
+    return forms.CharField(
+        required=False,
+        strip=True,
+        widget=forms.PasswordInput(attrs={
+            'class': 'form-control',
+            'autocomplete': 'new-password',
+        }),
+        label=label,
+        help_text=_('Leave blank to keep the currently stored key.'),
+    )
+
+
+class HongwenProviderKeyForm(forms.Form):
+    """Write-only provider key form: values are never read back into the page.
+
+    Blank means "keep what is stored", so a rotation updates one key without the
+    operator re-typing the others (and without any field ever echoing a stored
+    secret). Mirrors accounts.SystemSMTPSettingsForm.password.
+    """
+
+    qwen_api_key = _write_only_key_field(_('Qwen (DashScope) API Key'))
+    volcengine_api_key = _write_only_key_field(_('Volcengine API Key'))
+    volcengine_speech_api_key = _write_only_key_field(_('Volcengine Speech API Key'))
+
+    def provided_keys(self):
+        """``{model_key_name: raw_value}`` for the fields the operator actually filled in."""
+        return {
+            'qwen': self.cleaned_data.get('qwen_api_key') or '',
+            'volcengine': self.cleaned_data.get('volcengine_api_key') or '',
+            'volcengine_speech': self.cleaned_data.get('volcengine_speech_api_key') or '',
+        }
+
+
 class HongwenProfileForm(forms.ModelForm):
     """Edit a customer profile: company scoping, contact fields, permission bits.
 

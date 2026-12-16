@@ -1,0 +1,214 @@
+{% extends "base/base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Hongwen Models" %} - Waypost{% endblock %}
+
+{% block extra_css %}
+<style>
+    .wq-probe-detail {
+        font-size: var(--wp-font-size-sm);
+        word-break: break-word;
+    }
+    .wq-key-source {
+        font-size: var(--wp-font-size-sm);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-0">
+                <i class="fas fa-microchip text-primary me-2"></i>
+                {% trans "Hongwen Models" %}
+            </h1>
+            <p class="text-muted mb-0">{% trans "Which model answers each capability, and which credential it uses" %}</p>
+        </div>
+        <div class="d-inline-flex gap-1">
+            <button type="button" class="btn btn-sm btn-outline-primary" id="wq-probe-btn" title="{% trans 'Run provider checks now' %}">
+                <i class="fas fa-stethoscope"></i>
+                <span class="ms-1">{% trans "Run checks" %}</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span>{% trans "Capabilities" %}</span>
+            <span class="text-muted small" id="wq-probe-stamp">
+                {% if probe_report %}
+                    {% blocktrans with seconds=probe_report.duration_ms %}Last check took {{ seconds }} ms{% endblocktrans %}
+                {% else %}
+                    {% trans "Not checked yet" %}
+                {% endif %}
+            </span>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>{% trans "Capability" %}</th>
+                        <th>{% trans "Primary" %}</th>
+                        <th>{% trans "Fallback" %}</th>
+                        <th class="text-end">{% trans "Recent replies" %}</th>
+                        <th>{% trans "Status" %}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in capabilities %}
+                    <tr>
+                        <td>{{ row.label }}</td>
+                        <td><code>{{ row.primary }}</code></td>
+                        <td>
+                            <code>{{ row.backup }}</code>
+                            {% if row.fallback_is_noop %}
+                            <span class="badge text-bg-warning ms-1">{% trans "No-op" %}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            {% if row.kind == 'credential' %}
+                            <span class="text-muted">&mdash;</span>
+                            {% elif row.used_primary or row.used_backup %}
+                            <span class="badge text-bg-light">{{ row.used_primary }}</span>
+                            {% if row.used_backup %}
+                            <span class="badge text-bg-info">{{ row.used_backup }}</span>
+                            {% endif %}
+                            {% else %}
+                            <span class="text-muted">0</span>
+                            {% endif %}
+                        </td>
+                        <td data-probe-row="{{ row.key }}">
+                            {% if row.kind == 'credential' %}
+                            <span class="text-muted small">{% trans "Credential only" %}</span>
+                            {% else %}
+                            <span class="text-muted small">{% trans "Not checked" %}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% for row in capabilities %}
+    {% if row.fallback_is_noop %}
+    <div class="alert alert-warning">
+        <i class="fas fa-triangle-exclamation me-1"></i>
+        {% blocktrans with label=row.label model=row.primary %}<strong>{{ label }}</strong> has no real fallback: its fallback resolves to the same model ({{ model }}), so a provider failure there has nowhere to go.{% endblocktrans %}
+    </div>
+    {% endif %}
+    {% endfor %}
+
+    <div class="card">
+        <div class="card-header">{% trans "Provider credentials" %}</div>
+        <div class="card-body">
+            <p class="text-muted small">{% trans "A key stored here overrides the environment variable and applies to the next request, with no restart." %}</p>
+            <ul class="list-unstyled mb-4">
+                {% for item in credentials %}
+                <li class="d-flex justify-content-between border-bottom py-2">
+                    <div>
+                        <i class="fas {% if item.configured %}fa-circle-check text-success{% else %}fa-circle-xmark text-danger{% endif %} me-1"></i>
+                        <strong>{{ item.label }}</strong>
+                        {% if item.configured %}
+                        <span class="wq-key-source text-muted ms-1">
+                            {% if item.stored_in_db %}
+                            {% trans "stored in database" %}
+                            {% else %}
+                            {% blocktrans with var=item.env_name %}from {{ var }}{% endblocktrans %}
+                            {% endif %}
+                            {% if item.hint %}&middot; {{ item.hint }}{% endif %}
+                        </span>
+                        {% else %}
+                        <span class="wq-key-source text-danger ms-1">{% trans "not configured" %}</span>
+                        {% endif %}
+                    </div>
+                    {% if item.stored_in_db and settings_instance.updated_at %}
+                    <div class="text-muted small">
+                        {% blocktrans with when=settings_instance.updated_at|date:"Y-m-d H:i" who=settings_instance.updated_by %}Updated by {{ who }} on {{ when }}{% endblocktrans %}
+                    </div>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+
+            {% if can_edit_keys %}
+            <form method="post" action="{% url 'hongwen:provider_keys' %}" class="mt-2">
+                {% csrf_token %}
+                {% for field in form %}
+                <div class="mb-3">
+                    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}
+                    <div class="form-text">{{ field.help_text }}</div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+                <div class="d-inline-flex gap-1">
+                    <button type="submit" class="btn btn-sm btn-outline-primary" title="{% trans 'Encrypt and store the keys you typed' %}">
+                        <i class="fas fa-key"></i>
+                        <span class="ms-1">{% trans "Store keys" %}</span>
+                    </button>
+                </div>
+            </form>
+            {% else %}
+            <p class="text-muted small mb-0">
+                <i class="fas fa-lock me-1"></i>
+                {% trans "Only a Waypost superuser can view or change provider keys." %}
+            </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{{ probe_labels|json_script:"wq-probe-labels" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function () {
+        const labels = JSON.parse(document.getElementById('wq-probe-labels').textContent);
+        const button = document.getElementById('wq-probe-btn');
+        const stamp = document.getElementById('wq-probe-stamp');
+
+        function render(report) {
+            (report.results || []).forEach(function (row) {
+                const cell = document.querySelector('[data-probe-row="' + row.capability + '"]');
+                if (!cell || row.status === 'not_probed') {
+                    return;
+                }
+                cell.textContent = '';
+                const badge = document.createElement('span');
+                badge.className = 'badge ' + (row.status === 'ok' ? 'text-bg-success' : 'text-bg-danger');
+                badge.textContent = row.model;
+                cell.appendChild(badge);
+                if (row.status !== 'ok' && row.detail) {
+                    const detail = document.createElement('div');
+                    detail.className = 'wq-probe-detail text-danger mt-1';
+                    // textContent only: a provider error body is never parsed as HTML.
+                    detail.textContent = row.detail;
+                    cell.appendChild(detail);
+                }
+            });
+            stamp.textContent = labels.done.replace('{seconds}', String(report.duration_ms));
+        }
+
+        button.addEventListener('click', function () {
+            button.disabled = true;
+            stamp.textContent = labels.running;
+            fetch('{% url "hongwen:model_probe" %}', {
+                method: 'POST',
+                headers: { 'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json' },
+                body: '{}',
+            }).then(function (response) {
+                return response.json();
+            }).then(render).catch(function () {
+                stamp.textContent = labels.failed;
+            }).finally(function () {
+                button.disabled = false;
+            });
+        });
+    }());
+</script>
+{% endblock %}

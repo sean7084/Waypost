@@ -44,11 +44,16 @@ class DecryptSecretLoggingTests(TestCase):
         self.assertIn('DJANGO_FIELD_ENCRYPTION_KEY', message)
 
     def test_warning_names_the_symptom_the_user_sees(self):
+        # decrypt_secret now serves mailboxes, system SMTP and the Hongwen provider
+        # keys, so the line has to name the observable effect for each caller rather
+        # than only the mail ones.
         with self.assertLogs(LOGGER_NAME, level='WARNING') as captured:
             decrypt_secret(CORRUPT_TOKEN, context='mailbox pk=7')
         message = captured.records[0].getMessage().lower()
-        self.assertIn('empty password', message)
-        self.assertIn('imap', message)
+        self.assertIn('reported as unset', message)
+        self.assertIn('mailbox', message)
+        self.assertIn('provider key', message)
+        self.assertIn('upstream outage', message)
 
     def test_warning_omits_the_token_and_the_plaintext(self):
         token = encrypt_secret(PLAINTEXT)
@@ -64,7 +69,7 @@ class DecryptSecretLoggingTests(TestCase):
     def test_missing_context_still_logs(self):
         with self.assertLogs(LOGGER_NAME, level='WARNING') as captured:
             self.assertEqual(decrypt_secret(CORRUPT_TOKEN), '')
-        self.assertIn('unknown mailbox', captured.records[0].getMessage())
+        self.assertIn('unknown settings row', captured.records[0].getMessage())
 
     def test_empty_value_does_not_log(self):
         with self.assertNoLogs(LOGGER_NAME, level='WARNING'):

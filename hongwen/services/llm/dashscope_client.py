@@ -19,6 +19,7 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from websockets.sync.client import connect as sync_websocket_connect
 
+from hongwen.services.llm.provider_keys import resolve_api_key
 from hongwen.services.storage import private_storage
 from hongwen.services.utils.file_store import build_protected_upload_url
 
@@ -38,10 +39,7 @@ def _setting(name: str) -> str:
 
 
 def _require_api_key() -> str:
-    api_key = _setting('QWEN_API_KEY')
-    if not api_key:
-        raise RuntimeError('Missing required environment variable: QWEN_API_KEY')
-    return api_key
+    return resolve_api_key(key_name='qwen', env_name='QWEN_API_KEY', env_value=_setting('QWEN_API_KEY'))
 
 
 def _headers() -> Dict[str, str]:

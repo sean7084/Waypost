@@ -51,6 +51,9 @@ from accounts.crypto import secret_scheme
 SECRET_FIELDS = [
     ('accounts.UserMailboxSettings', 'encrypted_password'),
     ('accounts.SystemSMTPSettings', 'encrypted_password'),
+    ('hongwen.HongwenProviderSettings', 'encrypted_qwen_api_key'),
+    ('hongwen.HongwenProviderSettings', 'encrypted_volcengine_api_key'),
+    ('hongwen.HongwenProviderSettings', 'encrypted_volcengine_speech_api_key'),
 ]
 
 COUNT_KEYS = ('total', 'fernet', 'legacy', 'unreadable', 'empty')
