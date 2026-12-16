@@ -8954,6 +8954,9 @@ msgstr "回复"
 msgid "View quotation"
 msgstr "查看报价单"
 
+msgid "This account holds staff roles. Ask a Waypost administrator to delete it from the Waypost users directory."
+msgstr "该账户持有员工角色，请由 Waypost 管理员在 Waypost 用户目录中删除。"
+
 msgid "Hongwen Profile"
 msgstr "泓问档案"
 
