@@ -349,7 +349,11 @@ class ChatSyncTests(_CustomerAPIMixin, TestCase):
             )
             self.assertEqual(first.status_code, 200, first.content)
             self.assertIn('Acme', first.data['reply'])
-            self.assertEqual(first.data['meta'], {'verifying_customer_id': self.customer.id})
+            self.assertEqual(first.data['meta']['verifying_customer_id'], self.customer.id)
+            self.assertEqual(
+                [q['value'] for q in first.data['meta']['quick_replies']],
+                ['company_confirm_yes', 'company_confirm_no'],
+            )
             confirm = self.client.post(
                 _CHAT_URL, {'type': 'text', 'content': {'text': '是的'}, 'session_id': session_id}, format='json',
             )
@@ -646,7 +650,11 @@ class ChatStreamTests(_CustomerAPIMixin, TransactionTestCase):
         self.assertEqual([name for name, _ in frames], ['start', 'final', 'done'])
         self.assertEqual(frames[0][1]['meta'], {})
         self.assertIn('Acme', frames[1][1]['reply'])
-        self.assertEqual(frames[1][1]['meta'], {'verifying_customer_id': self.customer.id})
+        self.assertEqual(frames[1][1]['meta']['verifying_customer_id'], self.customer.id)
+        self.assertEqual(
+            [q['value'] for q in frames[1][1]['meta']['quick_replies']],
+            ['company_confirm_yes', 'company_confirm_no'],
+        )
 
     def test_regenerate_stream_409_and_success(self):
         session, _user_msg, assistant = _seed_turn(self.user, 'sess_regen_stream')
