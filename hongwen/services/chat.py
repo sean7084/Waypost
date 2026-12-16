@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
@@ -665,7 +666,9 @@ def identify_customer_from_llm(user_input: str) -> Optional[int]:
     customers = list(Company.hongwen_customers())
     if not customers:
         return None
-    customer_list = '\n'.join(f'ID: {c.id}, Name: {c.name}, Notes: {c.description}' for c in customers)
+    customer_list = '\n'.join(
+        f'ID: {c.id}, Name: {c.name}, Code: {c.code}, Notes: {c.description}' for c in customers
+    )
     prompt = (
         "Given the user's input and a list of companies, identify which company the user belongs to.\n"
         'Respond ONLY with the numerical ID of the company. If no match is found, respond with "NONE".\n\n'
@@ -685,10 +688,61 @@ def identify_customer_from_llm(user_input: str) -> Optional[int]:
     return None
 
 
-_POSITIVE_WORDS = ['yes', 'yeah', 'yep', 'correct', '是的', '对', '正确', '没错', '确认']
+# Deterministic pre-match. The LLM prompt previously carried only ID/Name/Notes, so a
+# customer's formal short code (e.g. "MCM") was absent from it entirely and the reply
+# could never be identified. Ambiguous input returns None and falls through to the LLM.
+_CUSTOMER_ALIASES = {'mcm': 'MCM', '恩思恩': 'MCM', '恩施恩': 'MCM',
+                    'hengji info': 'HENGJI', '珩际': 'HENGJI'}
 
 
-def handle_customer_identification_flow(user, *, session_id: str, user_input_text: str) -> Dict[str, Any]:
+def match_customer_by_text(user_input: str) -> Optional[int]:
+    text = (user_input or '').strip()
+    if not text:
+        return None
+    folded = text.casefold()
+    customers = list(Company.hongwen_customers())
+    hits = {c.id for c in customers
+            if (c.code or '').casefold() == folded or (c.name or '').casefold() == folded}
+    if not hits:
+        alias = _CUSTOMER_ALIASES.get(folded)
+        if alias:
+            hits = {c.id for c in customers if (c.code or '').casefold() == alias.casefold()}
+    if not hits:
+        # \b is wrong here: CJK are word characters, so '我公司是MCM' has no boundary
+        # before the code. Require only that no other ASCII alnum touches it, which
+        # still stops 'MCM' matching inside 'MCMM'.
+        hits = {c.id for c in customers
+                if (c.code or '') and re.search(
+                    rf'(?<![a-z0-9]){re.escape(c.code.casefold())}(?![a-z0-9])', folded)
+                or (c.name and c.name in text)}
+    return next(iter(hits)) if len(hits) == 1 else None
+
+
+# Token sets, not substrings: '对' inside '不对' used to read as YES and silently linked
+# the wrong company. Negation is checked first. Mirrors triage/engine.py.
+_YES_TOKENS = {'yes', 'y', 'yeah', 'yep', 'correct', '是', '是的', '对', '对的', '正确', '没错', '确认'}
+_NO_TOKENS = {'no', 'n', 'not', '不是', '不对', '否', '不', '错了', '没有'}
+
+
+def _answer_is_negative(text: str) -> bool:
+    tokens = set(re.split(r'[\s,，。.!！?？]+', (text or '').strip().casefold()))
+    return bool(tokens & _NO_TOKENS)
+
+
+def _answer_is_affirmative(text: str) -> bool:
+    tokens = set(re.split(r'[\s,，。.!！?？]+', (text or '').strip().casefold()))
+    return bool(tokens & _YES_TOKENS)
+
+
+def _confirm_quick_replies() -> List[Dict[str, str]]:
+    return [
+        {'label_zh': str(_('是的')), 'value': 'company_confirm_yes'},
+        {'label_zh': str(_('否')), 'value': 'company_confirm_no'},
+    ]
+
+
+def handle_customer_identification_flow(user, *, session_id: str, user_input_text: str,
+                                        payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     last_assistant = (
         Message.objects.filter(session_id=session_id, role='assistant')
         .order_by('-created_at', '-id')
@@ -703,28 +757,50 @@ def handle_customer_identification_flow(user, *, session_id: str, user_input_tex
 
     reply_text = ''
     new_meta: Dict[str, Any] = {}
+    quick_value = extract_quick_value(payload or {})
 
     if last_assistant is None or not (last_meta.get('identifying') or last_meta.get('verifying_customer_id')):
         reply_text = str(_('您来自哪家公司？'))
         new_meta = {'identifying': True}
     elif last_meta.get('identifying'):
-        matched_id = identify_customer_from_llm(user_input_text)
+        matched_id = match_customer_by_text(user_input_text)
+        if matched_id is None:
+            matched_id = identify_customer_from_llm(user_input_text)
         matched = Company.hongwen_customers().filter(id=matched_id).first() if matched_id else None
         if matched is not None:
             reply_text = str(_('您是来自 {name} 吗？')).format(name=matched.name)
-            new_meta = {'verifying_customer_id': matched.id}
+            new_meta = {'verifying_customer_id': matched.id,
+                        'quick_replies': _confirm_quick_replies()}
         else:
+            # Without this reset the reply persisted meta={}, the next turn saw neither
+            # flag and asked the same question again - the reported dead loop.
             reply_text = str(_('抱歉，我无法识别您的公司。请拨打 4008383636 寻求帮助。'))
+            new_meta = {'identifying': True}
     elif last_meta.get('verifying_customer_id'):
-        if any(word in user_input_text.lower() for word in _POSITIVE_WORDS):
+        pending_id = last_meta['verifying_customer_id']
+        if quick_value == 'company_confirm_yes' or (not quick_value and _answer_is_affirmative(user_input_text)):
             profile = _profile(user)
-            profile.customer_id = last_meta['verifying_customer_id']
+            profile.customer_id = pending_id
             profile.save(update_fields=['customer', 'updated_at'])
             reply_text = str(_('已成功关联您的账户。请问有什么我可以帮您的？'))
             new_meta = {'linked': True}
-        else:
-            reply_text = str(_('抱歉，请重新输入您的公司名称，或拨打 4008383636 寻求帮助。'))
+        elif quick_value == 'company_confirm_no' or (not quick_value and _answer_is_negative(user_input_text)):
+            # Deliberately stays in the identifying state: the customer can retry with a
+            # different name instead of hitting a dead end, and 2a stopped the loop.
+            reply_text = str(_('未能确认您的公司。请拨打 4008383636 联系人工支持，或重新输入您的公司名称。'))
             new_meta = {'identifying': True}
+        else:
+            retry_id = match_customer_by_text(user_input_text)
+            if retry_id is None:
+                retry_id = identify_customer_from_llm(user_input_text)
+            retry = Company.hongwen_customers().filter(id=retry_id).first() if retry_id else None
+            if retry is not None and retry.id != pending_id:
+                reply_text = str(_('您是来自 {name} 吗？')).format(name=retry.name)
+                new_meta = {'verifying_customer_id': retry.id,
+                            'quick_replies': _confirm_quick_replies()}
+            else:
+                reply_text = str(_('抱歉，请重新输入您的公司名称，或拨打 4008383636 寻求帮助。'))
+                new_meta = {'identifying': True}
 
     persist_assistant_message(user, session_id=session_id, reply_text=reply_text, meta=new_meta)
     return {'reply': reply_text, 'session_id': session_id, 'meta': new_meta}
@@ -741,7 +817,7 @@ def handle_chat(user, payload: Dict[str, Any]) -> Dict[str, Any]:
 
     if customer_id(user) is None:
         return handle_customer_identification_flow(
-            user, session_id=session_id, user_input_text=user_input_text,
+            user, session_id=session_id, user_input_text=user_input_text, payload=payload,
         )
 
     triage_turn = run_triage_turn(
@@ -851,7 +927,7 @@ def prepare_stream_turn(user, payload: Dict[str, Any]) -> StreamTurn:
 
     if customer_id(user) is None:
         result = handle_customer_identification_flow(
-            user, session_id=session_id, user_input_text=user_input_text,
+            user, session_id=session_id, user_input_text=user_input_text, payload=payload,
         )
         return StreamTurn(session_id=session_id, user_message=new_message, fixed_result=result, fixed_start_meta={})
 
