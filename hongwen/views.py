@@ -172,10 +172,15 @@ class HongwenUserDeleteView(HongwenAdminMixin, DeleteView):
         user = self.object.user
         name = self.object.external_id
         if user.is_staff or user.is_superuser or user.roles.exists():
-            messages.error(
-                self.request,
-                _('This account holds staff roles and must be deleted from the users directory, not here.'),
-            )
+            # accounts/users/ is gated on can_manage_users(), so a Hongwen-only
+            # administrator cannot open it - pointing them there is a dead end.
+            if self.request.user.can_manage_users():
+                hint = _('This account holds staff roles and must be deleted from '
+                         'the users directory, not here.')
+            else:
+                hint = _('This account holds staff roles. Ask a Waypost administrator '
+                         'to delete it from the Waypost users directory.')
+            messages.error(self.request, hint)
             return redirect('hongwen:user_list')
         user.delete()
         messages.success(self.request, _('Customer user %(name)s deleted.') % {'name': name})

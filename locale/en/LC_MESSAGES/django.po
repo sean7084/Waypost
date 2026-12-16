@@ -646,6 +646,9 @@ msgstr ""
 msgid "View quotation"
 msgstr ""
 
+msgid "This account holds staff roles. Ask a Waypost administrator to delete it from the Waypost users directory."
+msgstr ""
+
 msgid "Hongwen Profile"
 msgstr ""
 

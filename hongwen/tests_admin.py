@@ -255,6 +255,38 @@ class UserAdminTests(TestCase):
         self.assertFalse(HongwenProfile.objects.filter(pk=profile.pk).exists())
         self.assertFalse(User.objects.filter(pk=user.pk).exists())
 
+    def _staff_marked_customer(self, username):
+        AdminRole.objects.get_or_create(code='viewer', defaults={'name': 'Viewer'})
+        user, profile = _customer_user(username=username)
+        user.set_admin_roles(['viewer'])
+        return user, profile
+
+    def test_refusal_points_a_directory_admin_to_the_directory(self):
+        self._staff_marked_customer('wx_dual_a')
+        self.client.force_login(_it_admin('it_deleter'))
+        response = self.client.post(reverse('hongwen:user_delete', args=[
+            HongwenProfile.objects.get(user__username='wx_dual_a').pk]), follow=True)
+        self.assertContains(response, 'must be deleted from the users directory')
+
+    def test_refusal_does_not_send_a_hongwen_admin_to_a_page_they_cannot_open(self):
+        # accounts/users/ is gated on can_manage_users(), which a Hongwen-only
+        # administrator does not satisfy, so the old wording was a dead end.
+        _, profile = self._staff_marked_customer('wx_dual_b')
+        hw = User.objects.create_user(username='hw_only', password='pw')
+        AdminRole.objects.get_or_create(
+            code='hongwen_administrator', defaults={'name': 'Hongwen Administrator'})
+        hw.set_admin_roles(['hongwen_administrator'])
+        self.assertFalse(hw.can_manage_users())
+        self.client.force_login(hw)
+        self.assertEqual(
+            self.client.get(reverse('accounts:user_list')).status_code, 403)
+        response = self.client.post(
+            reverse('hongwen:user_delete', args=[profile.pk]), follow=True)
+        content = response.content.decode('utf-8')
+        self.assertIn('Ask a Waypost administrator', content)
+        self.assertNotIn('must be deleted from the users directory', content)
+        self.assertTrue(HongwenProfile.objects.filter(pk=profile.pk).exists())
+
     def test_list_and_search(self):
         _customer_user('wx_findme')
         _customer_user('wx_other')
