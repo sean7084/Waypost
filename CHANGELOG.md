@@ -1,52 +1,85 @@
 # Waypost - Changelog
 
-## Release Notes v0.6.3 (pending release)
+## Release Notes v0.7.0
 
-**Version:** 0.6.3
-**Focus:** Inspections scheduling calendar, richer list, assignable roster and a discussion thread
-
-### Highlights
-
-1. **The month view is a calendar.** Weeks run down the side, Mon–Fri across the top, and each day cell keeps the full AM and PM store lists instead of one row per date. Drag-to-reschedule is unchanged — the drop targets still carry the real ISO date and slot, so the move endpoint's validation is untouched. Days that are not Mon–Fri (weekends, and any leading partial week) collect in an overflow strip below the grid so nothing is silently hidden.
-2. **The list reads like a site sheet.** Store address (Chinese address preferred, falling back to the composed address) and the location's contact with a phone number are now columns, and the column set is user-configurable through a Columns dropdown. The choice is stored per user server-side, so it follows the account rather than the browser.
-3. **Assigning a field engineer searches the roster.** The free-text box is now a type-ahead over active field engineers. Typing a name that matches nobody offers "人员不存在，点击分配或回车新建"; Enter creates the account, grants the role and immediately shows the invite code the engineer needs for first login in the mini program. A typed phone number is stored as a phone number and leaves the display name blank for the profile-completion step, rather than inventing a name.
-4. **Inspections have a comment thread.** Managers and the assigned engineer can post notes on the detail page; an author deletes their own, a manager deletes any. Comments are scoped to the inspections the requester can already see.
-
-### Migration Files Added
-
-- `inspections/0009_inspectionlistpreference_inspectioncomment.py` (DDL only: two `CreateModel` operations)
-
----
-
-## Release Notes v0.6.2 (pending release)
-
-**Version:** 0.6.2
-**Focus:** Admin navigation and user-directory rework — single superuser marker, split directories, account deletion, one row-action pattern
+**Version:** 0.7.0
+**Release Date:** December 16, 2026
+**Focus:** Admin navigation and user-directory rework, Hongwen console observation, inspections scheduling calendar — MINOR because the release adds three migrations
 
 ### Highlights
 
 1. **One superuser marker.** `is_superuser` is now the only source of superuser authority;
-   `AdminRole(code='superadmin')` is gone. `accounts/0030` backfills the flag for every role-holder
-   before `0031` clears the link and deletes the row, so nobody loses access. `is_staff` is
-   untouched, so no account gains `/admin/` login. The web user form can now grant it, guarded
-   against demoting the last active superuser.
-2. **Split directories.** `/accounts/users/` lists Waypost-side accounts only; Hongwen customers
-   live at `/hongwen/users/`. An account that is both appears in each. The Type column and
-   `user_type` filter are removed; the API `user_type` field is unchanged.
-3. **Accounts can be deleted from the web — with evidence.** A confirm page lists what the cascade
-   will remove (computed with Django's `NestedObjects` collector) and refuses self, superusers,
-   the last administrator and PROTECTed accounts.
-4. **Navigation.** 联系人 and the dead 报告 dropdown are gone; 泓问 keeps Chatbot + Knowledge Base;
-   one 用户管理 dropdown holds 客户, Waypost 用户, 泓问 用户, 管理地点, 公司联系人 and 添加用户.
-5. **One row-action pattern.** Every list row uses `d-inline-flex gap-1` with `btn-sm`
-   `btn-outline-*` icon buttons and tooltips, per `docs/DESIGN_SYSTEM.md` §6.4. Two controls that
-   were silently broken are fixed: the session-terminate and user toggle-status links were GETs
-   against POST-only views, so they redirected without doing anything.
+   `AdminRole(code='superadmin')` is retired. `accounts/0030` backfills the flag for every role-holder
+   before `0031` clears the link and deletes the row, so nobody loses access. `is_staff` is untouched,
+   so no account gains `/admin/` login it lacked. The web user form can now grant it, guarded against
+   demoting the last active superuser. This supersedes part of ADR-0025 (recorded as ADR-0028).
+2. **Split directories.** `/accounts/users/` lists Waypost-side accounts only; Hongwen customers live
+   at `/hongwen/users/`. An account that is both — the state the duplicate-user merge created —
+   appears in each. The Type column and `user_type` filter are removed; the API `user_type` field is
+   unchanged for the mini program.
+3. **Accounts can be deleted from the web, with evidence.** A confirm page lists what the cascade will
+   remove, computed with Django's own `NestedObjects` collector rather than hand-written counts, and
+   refuses self, superusers, the last administrator and any account with PROTECTed children — on both
+   GET and POST.
+4. **Navigation.** 联系人 and the dead 报告 dropdown (four `href="#"` links) are gone; 泓问 keeps Chatbot
+   + Knowledge Base; one 用户管理 dropdown holds 客户, Waypost 用户, 泓问 用户, 管理地点, 公司联系人 and
+   添加用户. The `reports` app, its URLs and its dashboard links are untouched.
+5. **One row-action pattern.** 24 templates normalized onto `d-inline-flex gap-1` with `btn-sm`
+   `btn-outline-*` icon buttons and tooltips, documented as `docs/DESIGN_SYSTEM.md` §6.4. Two controls
+   that were silently dead are fixed: session-terminate and user toggle-status were GETs against
+   POST-only views, so they redirected without acting.
+6. **The Hongwen admin can observe any user's conversations.** The PC console was hard-wired to
+   `request.user` across all five views; a target user is now threaded through `load_admin_chat_state`
+   with a searchable picker. Observation is read-only by construction — stream and regenerate still
+   resolve sessions against the caller, so the existing anti-hijack guard refuses a foreign session id
+   before anything is written and test traffic cannot enter a customer's history or learning profile.
+   The console's navy current-row highlight (Bootstrap `.list-group-item.active`) is now a token-based
+   `is-current` state with a check icon and `aria-current`, and the Send button no longer wraps to two
+   lines when the status line appears.
+7. **The inspections month view is a calendar.** Weeks down the side, Mon–Fri across the top, each day
+   cell keeping the full AM and PM store lists instead of one row per date. `days_json` is unchanged, so
+   drag-to-reschedule and the move endpoint's validation are untouched; days that are not Mon–Fri
+   collect in an overflow strip so nothing is silently hidden.
+8. **The inspection list reads like a site sheet, and its columns are yours.** Store address (Chinese
+   address preferred, falling back to the composed one) and the location's contact with a phone number
+   are now columns, hidden columns are omitted at render time rather than toggled after paint, and the
+   choice is stored per user server-side so it follows the account rather than the browser.
+9. **Assigning a field engineer searches the roster.** The free-text box matched any user by four
+   fields and, on a miss, invented a display name even when the input was a phone number. It is now a
+   type-ahead over active field engineers; an unknown name offers create-on-Enter, which grants the role
+   and immediately shows the invite code needed for first login. A typed phone number is stored as a
+   phone number and leaves the display name blank for profile completion.
+10. **Inspections have a comment thread.** The assigned engineer and managers can post; an author deletes
+    their own, a manager deletes any.
+
+### Delivered Scope
+
+PRs #158 (admin IA, directory split, account delete, superuser marker, row actions), #159 (Hongwen
+console observation and fixes), #160 (inspections calendar, list columns, FE roster assign, comments).
 
 ### Migration Files Added
 
-- `accounts/0030_backfill_superuser_from_role.py` (DML)
-- `accounts/0031_delete_superadmin_role.py` (DML)
+- `accounts/0030_backfill_superuser_from_role.py` (DML only)
+- `accounts/0031_delete_superadmin_role.py` (DML only)
+- `inspections/0009_inspectionlistpreference_inspectioncomment.py` (DDL only: two `CreateModel` operations)
+
+### Security
+
+The inspection comment views originally fetched the inspection by raw primary key, which would have let
+anyone with inspection access comment on a store they cannot see. Both views now resolve through
+`scoped_inspections()`, and a test pins that an unassigned engineer receives 404.
+
+### Deploy notes
+
+- `0030` grants `is_superuser=True` — and therefore Django model-level `has_perm` on every object — to
+  role-only holders. Run the prod census before deploying and confirm each promoted account is intended.
+  `is_staff` is deliberately not set, so no account gains `/admin/` login.
+- The 2026 Kering *timetable* carries no Address/City/Phone columns; the store-list workbooks do. If
+  production imported the timetable, the new address/contact columns will render `-` until backfilled.
+
+### Validation
+
+To be recorded after the v0.7.0 deploy.
 
 ---
 
