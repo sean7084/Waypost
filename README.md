@@ -366,6 +366,16 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 - **Automatic Mail Sync** - Mailboxes can auto-sync every 5 minutes: a `runserver` thread in dev, and `manage.py sync_mailboxes` under a systemd timer (`docker/systemd/waypost-mailbox-sync.{service,timer}`) with a cross-process Redis lock in production
 - **Settings Consolidation** - Account settings now include mailbox controls and 2FA management actions in one place
 - **Workflow Hardening** - Quotation contact fallbacks, mailbox sync locking, admin edit validation, and translated admin-role display issues were fixed
+- **Single Superuser Marker** - `is_superuser` is the only source of superuser authority; the duplicate `AdminRole(code='superadmin')` row is retired, with a backfill so no role-holder loses access. `is_staff` is untouched, so no account gains `/admin/` login. The user form can grant it, guarded against demoting the last active superuser
+- **Split User Directories** - `/accounts/users/` lists Waypost-side accounts and `/hongwen/users/` lists customer accounts; an account holding both identities appears in each. The mixed Type column and `user_type` filter are gone, while the API keeps `user_type` for the mini program
+- **Account Deletion with Evidence** - A confirm page lists exactly what the cascade will remove, computed with Django's `NestedObjects` collector, and refuses self-deletion, superusers, the last administrator and accounts with PROTECTed children. Most account references are `SET_NULL`, so deleting one does not destroy assets, devices or photos
+- **Consolidated Admin Navigation** - One 用户管理 menu holds clients, both user directories, locations, contacts and add-user; the redundant Contacts menu and the four dead Reports links are gone
+- **One Row-Action Pattern** - Every list row uses `d-inline-flex gap-1` with `btn-sm` outline icon buttons and tooltips (`docs/DESIGN_SYSTEM.md` §6.4), and controls now follow the view's own authorization so Waypost administrators can actually act on the directory
+- **Hongwen Console Observation** - A Hongwen administrator can browse any user's conversations through a searchable picker, with rename and delete; sending still resolves against the caller, so an admin cannot write into a customer's history or learning profile
+- **Inspections Scheduling Calendar** - The month view renders as Mon-Fri columns against week-of-month rows, keeping the full AM/PM store lists and drag-to-reschedule, with weekends and any leading partial week collected in an overflow strip
+- **Inspection List Columns** - Store address and location contact are available, chosen per user and stored server-side so the layout follows the account rather than the browser
+- **Field-Engineer Roster Assign** - Assignment type-aheads the active engineer roster, creates a missing engineer on Enter and immediately reveals the invite code needed for mini-program login; a typed phone number is stored as a phone number rather than invented as a name
+- **Inspection Comments** - The assigned engineer and managers can post notes on an inspection; authors delete their own, managers delete any, and the thread is scoped to inspections the requester can already see
 
 #### Database Schema
 
@@ -385,7 +395,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 - `products.ServiceItem` - Standalone catalog entries for non-asset service offerings
 - `products.ProductPrice` - Unified price list for hardware models and service items
 - `assets.AssetActivityLog` / `assets.AssetFieldChange` - Field-level asset change tracking (replaces the retired `audit` app)
-- `inspections.*` - Store inspections: batches, stores, devices, Wi-Fi weak points, sign-off logs
+- `inspections.*` - Store inspections: batches, stores, devices, Wi-Fi weak points, sign-off logs, comments, per-user list column preferences
 
 ### v0.4.0 Migration Notes
 
