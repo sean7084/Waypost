@@ -27,7 +27,11 @@
 5. **One row-action pattern.** 24 templates normalized onto `d-inline-flex gap-1` with `btn-sm`
    `btn-outline-*` icon buttons and tooltips, documented as `docs/DESIGN_SYSTEM.md` §6.4. Two controls
    that were silently dead are fixed: session-terminate and user toggle-status were GETs against
-   POST-only views, so they redirected without acting.
+   POST-only views, so they redirected without acting. A third mismatch surfaced in review: the user
+   directory authorizes with `can_manage_users()`, which accepts the Waypost administrator role, but its
+   row buttons were gated on `perms.accounts.change_user` — a model permission that role does not grant.
+   Waypost administrators could open the directory and act on nothing. The gates now use the same
+   predicate the views enforce (#162).
 6. **The Hongwen admin can observe any user's conversations.** The PC console was hard-wired to
    `request.user` across all five views; a target user is now threaded through `load_admin_chat_state`
    with a searchable picker. Observation is read-only by construction — stream and regenerate still
@@ -55,7 +59,8 @@
 ### Delivered Scope
 
 PRs #158 (admin IA, directory split, account delete, superuser marker, row actions), #159 (Hongwen
-console observation and fixes), #160 (inspections calendar, list columns, FE roster assign, comments).
+console observation and fixes), #160 (inspections calendar, list columns, FE roster assign, comments),
+and #162 (user-directory row controls reachable for Waypost administrators).
 
 ### Migration Files Added
 
