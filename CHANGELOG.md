@@ -60,7 +60,9 @@
 
 PRs #158 (admin IA, directory split, account delete, superuser marker, row actions), #159 (Hongwen
 console observation and fixes), #160 (inspections calendar, list columns, FE roster assign, comments),
-and #162 (user-directory row controls reachable for Waypost administrators).
+and #162 (user-directory row controls reachable for Waypost administrators). #165 corrected the
+Hongwen delete refusal, which after the directory split sent Hongwen-only administrators to a
+Waypost page that answers 403 for them.
 
 ### Migration Files Added
 
