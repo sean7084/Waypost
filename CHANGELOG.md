@@ -185,9 +185,25 @@ afterwards; the live database was never opened for writing). Real provider keys,
 - 是的 answered 已成功关联您的账户。 and set the profile's client to **25**.
 - A separate session ended with the free-text denial 不对 and left the profile **unlinked**, asking for
   clarification instead of repeating the identification question - the reported dead loop is gone.
-- **Not reproduced:** an explicit 否 in a third session did *not* surface the 4008383636 support number;
-  it returned an ordinary clarification reply and `meta.identifying` was absent. That branch was observed
-  locally on 2026-12-16, so item 2's negative path stays unverified against production-shaped data.
+- **Corrected the same day.** An earlier note here said the 否 branch "did not reproduce" on production
+  data. That was my probe, not the product: `handle_chat` resolves the profile through `_profile(user)`
+  and Django caches that reverse relation on the instance, so after one scenario linked the account every
+  later scenario in the same process saw a linked profile and skipped
+  `handle_customer_identification_flow` altogether. Re-running with a freshly fetched user and a
+  re-unlinked profile per scenario, all of §7 items 1-3 pass:
+
+  | Turn sequence | Observed |
+  |---|---|
+  | 你好 | 您来自哪家公司？ + `meta.identifying=True` |
+  | 我公司是MCM | 您是来自 恩思恩时尚（中国）商贸有限公司 吗？ + `verifying_customer_id=25` + both chips |
+  | 否 | 未能确认您的公司。请拨打 4008383636 联系人工支持，或重新输入您的公司名称。 + `identifying=True` (retryable, not a dead end) |
+  | 我公司是 MCM (retry) | re-identifies to 25 |
+  | 是的 | 已成功关联您的账户。 + profile.client **25**, `linked=True`, verification flag cleared |
+  | 不对 (free text) | same hotline reply and the profile stays **unlinked** |
+  | 我公司是随便乱写的名字XYZZY | 抱歉，我无法识别您的公司。请拨打 4008383636 寻求帮助。 + still `identifying`, then a real name recovers to a confirmation |
+
+  The last row is the reported dead loop specifically: the pre-fix behaviour persisted an empty `meta`, so
+  the next turn saw neither flag and asked 您来自哪家公司？ again forever.
 - The arrears condition fired for real during the same run: every knowledge-base lookup raised
   `RuntimeError: Embedding failed for model 'text-embedding-v4' with HTTP 400 ... "code":"Arrearage"`,
   and `_search_knowledge_base` degraded to `kb_unavailable` while the reply still streamed from the
@@ -195,6 +211,7 @@ afterwards; the live database was never opened for writing). Real provider keys,
   an answer rather than a 500.
 - Correction to my own first attempt: I sent the company name as the *first* message of a session and
   read the resulting 您来自哪家公司？ prompt as a matcher failure. The matcher runs on the second turn.
+  A third artifact: reusing one `user` instance across scenarios read a stale related-object cache.
   A second attempt also had to be redone because `docker compose run` was invoked without `TAG`, which
   silently selected the stale `waypost-app:latest` image whose app list has no `hongwen` at all.
 
