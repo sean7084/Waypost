@@ -133,9 +133,27 @@ Hongwen profile, session and message counts were unaffected, so the removed acco
 history. Nothing in v0.8.0 deletes accounts; this is recorded as an unattributed operator action
 to confirm, not as a release outcome.
 
-**Not verified in this cycle.** The authenticated superuser flows (storing a key on the models
-page, the probe button, and the page never echoing a stored secret) need a logged-in session and
-were covered by tests rather than by production clicking. The mini-program change is source-only:
+**Authenticated acceptance, run against production in-container** (a `Client` with the real
+`HTTP_HOST` and `secure=True`, because `SECURE_SSL_REDIRECT` turns an http-scheme test request into
+a 301 and every such check would otherwise be vacuous). **GET requests only** -- no credential was
+stored and no account was deleted; one `django_session` row was created by `force_login`.
+
+| Check | Result |
+|---|---|
+| `/hongwen/models/` as a superuser | 200, 35,852 bytes, credential area rendered, key form present, and **no** secret material in the HTML (`gAAAAA`, `Fernet`, `sk-` all absent) |
+| Same page as a non-superuser Hongwen admin (`elton.hu@…`) | 200, 30,162 bytes, **`qwen_api_key` absent** -- the superuser-only write gate holds in production, not just in tests |
+| GET `/hongwen/models/keys/` | **405 Method Not Allowed** -- the credential endpoint cannot be triggered by a link or a prefetched navigation |
+| Cross-user observation | `?user_id=<pk>` rendered **8/8** of that account's `session_id` values, the picker marked them selected, and a **control** session id belonging to a different user was **absent**; the same ids do not appear on the admin's own console, so the filter is doing the work rather than the page dumping every session |
+| zh-cn rendering | `/zh-cn/hongwen/models/` 200 with Chinese chrome |
+| Delete confirmation | superusers get **302** (the refusal guard fires live); an ordinary `wx_` account renders the `Delete User` confirmation with a real POST form |
+
+Two things this did **not** verify, stated as gaps rather than passes: no credential was actually
+saved to production (that would replace a live key), so the write path rests on #173's tests plus the
+405/role-gate evidence above; and the "protected children refuse deletion" branch is unexercisable
+on this dataset -- no active production account has a PROTECTed relation. An intermediate reading
+that appeared to show deleting a user would also delete another `User` came from my own use of
+`Collector.data`/`Collector.edges`, which are not instance lists on this Django version; the real
+`manager` self-FK counts **0** referrers, so there is no user-to-user cascade. The mini-program change is source-only:
 the WeChat bundle has not been uploaded, reviewed or checked on a device, so Track C is delivered
 in the repository but not yet on users' phones. Knowledge-base retrieval still returns HTTP 400
 `Arrearage` from the Qwen account; this release makes that visible on `/hongwen/models/` and makes
