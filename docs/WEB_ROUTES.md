@@ -361,7 +361,38 @@ Ungated beyond `LoginRequiredMixin`.
 
 ---
 
-## 13. Non-app surfaces
+## 13. `hongwen` — customer helpdesk console (20 routes)
+
+Enumerated from the URLconf with §14 on 2026-12-17. Sections 3-12 were last regenerated
+2026-09-15, so treat their route counts as a floor rather than current.
+
+| URL | View | Purpose | Access |
+|---|---|---|---|
+| `hongwen/chatbot/` | `HongwenChatbotView` | Chat console: session list, composer, history | Authenticated |
+| `hongwen/chatbot/regenerate/stream/` | `HongwenChatRegenerateStreamView` | Streaming regenerate of the last answer | Authenticated |
+| `hongwen/chatbot/sessions/<str:session_id>/delete/` | `HongwenChatSessionDeleteView` | Delete one chat session (owner only) | Authenticated |
+| `hongwen/chatbot/sessions/<str:session_id>/rename/` | `HongwenChatSessionRenameView` | Rename one chat session (owner only) | Authenticated |
+| `hongwen/chatbot/stream/` | `HongwenChatStreamView` | Streaming answer for the console (SSE) | Authenticated |
+| `hongwen/kb/` | `HongwenKBView` | Knowledge base landing page and upload form | Hongwen admin |
+| `hongwen/kb/documents/` | `HongwenKBDocumentsView` | Knowledge base document list | Hongwen admin |
+| `hongwen/kb/documents/<int:document_id>/` | `HongwenKBDocumentPreviewView` | Preview one document | Hongwen admin |
+| `hongwen/kb/documents/<int:document_id>/delete/` | `HongwenKBDocumentDeleteView` | Delete a document and its vectors | Hongwen admin |
+| `hongwen/kb/documents/<int:document_id>/download/` | `HongwenKBDocumentDownloadView` | Download the original file | Hongwen admin |
+| `hongwen/kb/documents/<int:document_id>/replace/` | `HongwenKBDocumentReplaceView` | Replace a document (re-embeds it) | Hongwen admin |
+| `hongwen/kb/upload/` | `HongwenKBUploadView` | Upload a document (queues embedding) | Hongwen admin |
+| `hongwen/models/` | `HongwenModelsView` | Provider capability, live usage and credential page | Hongwen admin |
+| `hongwen/models/keys/` | `HongwenProviderKeyUpdateView` | Store a provider API key; POST only, GET returns 405 | Superuser |
+| `hongwen/models/probe/` | `HongwenModelProbeView` | Run the provider probe; POST only | Superuser |
+| `hongwen/users/` | `HongwenUserListView` | Hongwen customer directory | Hongwen admin |
+| `hongwen/users/<int:pk>/bump-token/` | `HongwenUserBumpTokenView` | Invalidate a customer's token version | Hongwen admin |
+| `hongwen/users/<int:pk>/delete/` | `HongwenUserDeleteView` | Delete a Hongwen customer account | Hongwen admin |
+| `hongwen/users/<int:pk>/edit/` | `HongwenUserUpdateView` | Edit a Hongwen customer account | Hongwen admin |
+| `hongwen/users/create/` | `HongwenUserCreateView` | Create a Hongwen customer account | Hongwen admin |
+
+Locale prefix omitted. `hongwen/models/` is the v0.8.0 page; the key and probe endpoints are
+POST-only so a prefetched link cannot mutate credentials or bill a provider call.
+
+## 14. Non-app surfaces
 
 | URL | What it is |
 |---|---|
@@ -373,7 +404,7 @@ Ungated beyond `LoginRequiredMixin`.
 
 ---
 
-## 14. Regenerating this document
+## 15. Regenerating this document
 
 ```python
 # python manage.py shell
@@ -397,4 +428,4 @@ Re-run after any `urls.py` change and diff against this file.
 
 ---
 
-*Last Updated: September 15, 2026*
+*Last Updated: December 17, 2026 — §13 (`hongwen`) regenerated from the URLconf; §3-12 still reflect 2026-09-15.*
