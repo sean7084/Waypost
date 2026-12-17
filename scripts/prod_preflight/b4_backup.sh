@@ -15,20 +15,23 @@ if ! docker -H "$SOCK" exec waypost_db pg_dump -U waypost_django -d waypost_db -
   echo 'BACKUP_RESULT=pg_dump_failed TABLES=0'
   exit 1
 fi
-if ! docker -H "$SOCK" cp waypost_db:/tmp/pre.dump "$DEST"; then
-  docker -H "$SOCK" exec waypost_db rm -f /tmp/pre.dump
-  echo 'BACKUP_RESULT=copy_failed TABLES=0'
-  exit 1
-fi
-docker -H "$SOCK" exec waypost_db rm -f /tmp/pre.dump
-
 # pg_restore -l lines look like `219; 1259 16385 TABLE public t1 owner`: field 4 is the object
 # type, and field 5 separates TABLE from TABLE DATA. An anchored `grep '^TABLE '` matches nothing.
-if ! pg_restore -l "$DEST" > /tmp/wp_toc.txt 2>&1; then
+# The host has no pg_restore (confirmed by this same preflight). Every repo document
+# runs it inside the db container, so verify the dump while it is still in there,
+# before copying it out to a path the container cannot see.
+if ! docker -H "$SOCK" exec waypost_db pg_restore -l /tmp/pre.dump > /tmp/wp_toc.txt 2>&1; then
   rm -f /tmp/wp_toc.txt
   echo "BACKUP_RESULT=toc_unreadable PATH=$DEST TABLES=0"
   exit 1
 fi
+if ! docker -H "$SOCK" cp waypost_db:/tmp/pre.dump "$DEST"; then
+  docker -H "$SOCK" exec waypost_db rm -f /tmp/pre.dump
+  echo 'BACKUP_RESULT=copy_failed PATH=$DEST TABLES=0'
+  exit 1
+fi
+docker -H "$SOCK" exec waypost_db rm -f /tmp/pre.dump
+
 grep -v '^;' /tmp/wp_toc.txt | grep -v '^[[:space:]]*$' > /tmp/wp_entries.txt || true
 TABLES=$(awk '$4=="TABLE" && $5!="DATA" {c++} END {print c+0}' /tmp/wp_entries.txt)
 BYTES=$(wc -c < "$DEST" 2>/dev/null || echo 0)
