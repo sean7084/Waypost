@@ -105,7 +105,43 @@ carries raw provider error text (which can include account state) and is reachab
 
 ### Validation
 
-To be recorded after the v0.8.0 deploy. Established on `main` before tagging: full local suite
+Deployed **2026-12-17 17:08 CST (09:08 UTC)** by Sean Liu. Tag `v0.8.0` = annotated object
+`ed3624aa` -> commit `6d21c12` (main HEAD, includes the release-prep merge of #176);
+`deploy-ecs.yml` run `50016872695`: pre-deploy checks success, deploy success.
+
+| Check | Result |
+|---|---|
+| `/healthz/` | `{"status":"ok","database":"ok","cache":"ok","version":"v0.8.0","revision":"6d21c12"}` |
+| Image / health | `waypost-app:v0.8.0`, container `healthy` |
+| `deploy.log` | `2026-12-17T17:08:35+08:00 	 tag 	 v0.8.0 	 6d21c12 	 OK 	 /srv/waypost/backups/pg/pre-v0.8.0-2026-12-17-170801.dump` |
+| `hongwen/0006` | `[X] 0006_hongwenprovidersettings`; `to_regclass` returns `hongwen_hongwenprovidersettings`; **0 rows**, which is correct: no key has been stored in the database yet, so the environment variables remain authoritative |
+| Incident fix present in the *served* source, not inferred from the tag | `/app/hongwen/services/llm/dashscope_client.py:91 def _raise_if_error_chunk`, called at `:286`; `_stream_error_detail` present in both provider clients |
+| Guard that was deliberately kept | `provider_router.py:162` still refuses a mid-stream retry when `yielded_any` is set (or when backup == primary); the fix moves the error *before* the yield instead of weakening that rule |
+| `/hongwen/models/` | 404 under v0.7.0, now the named URL resolves (`hongwen:models` -> `/en-us/hongwen/models/`, `hongwen:provider_keys` -> `/en-us/hongwen/models/keys/`) and the anonymous request gets a login redirect instead of a missing route |
+| Untouched contracts | `hongwen/services/chat.py` session guard and the `api` Hongwen view signatures were checked against the plan's do-not list; the mini program still calls `wx_login` unchanged |
+
+**Row-count diff against the same-day pre-deploy snapshot taken at 17:01 CST.** Companies 15,
+locations 638, assets 5266, inspections 178, devices 5112, photos 10534, batches 5, profiles 18,
+sessions 115, assistant messages 159, user messages 48, superusers 3, staff 2 - **identical**.
+
+**One metric did move, and it is not attributed to this release.** `accounts.User` went 26 -> 22 ->
+20 across the hour: by name, `auto_leo-yao` and `tom.shi@hengji-info.com` disappeared between the
+17:02 and 17:17 snapshots. No `LogEntry` touches `accounts.User`, which is expected because
+`UserDeleteView` is a plain staff-gated `DeleteView` that writes no admin log, and the container
+was recreated by this deploy at 17:08, so its request log cannot reach back over the window. The
+Hongwen profile, session and message counts were unaffected, so the removed accounts had no chat
+history. Nothing in v0.8.0 deletes accounts; this is recorded as an unattributed operator action
+to confirm, not as a release outcome.
+
+**Not verified in this cycle.** The authenticated superuser flows (storing a key on the models
+page, the probe button, and the page never echoing a stored secret) need a logged-in session and
+were covered by tests rather than by production clicking. The mini-program change is source-only:
+the WeChat bundle has not been uploaded, reviewed or checked on a device, so Track C is delivered
+in the repository but not yet on users' phones. Knowledge-base retrieval still returns HTTP 400
+`Arrearage` from the Qwen account; this release makes that visible on `/hongwen/models/` and makes
+chat survive it via the backup model, but it does not settle the bill.
+
+Established on `main` before tagging: full local suite
 `Ran 1037 tests` with a failure set identical to the known environment baseline; every merge commit
 green on PostgreSQL 16 CI; the models page rendered with real credentials for both roles while provider
 stubs were set to raise, proving page load issues no billed call; the fallback repair proven by
