@@ -161,6 +161,51 @@ class ModelsPageTests(TestCase):
         self.assertEqual(instance.stored_secret('qwen'), DB_KEY)
         self.assertEqual(instance.updated_by_id, root.id)
 
+    def test_rotating_one_key_never_rewrites_the_other_columns(self):
+        """The save must be column-scoped, or concurrent rotations silently lose one another.
+
+        A full-row UPDATE writes the key columns this request never touched using whatever the
+        loaded instance held; if another admin committed a rotation in the meantime, that value
+        is overwritten with a stale one while the page still reports "Stored". Reproduced before
+        the fix: admin2 saving only Volcengine erased admin1's Qwen rotation.
+        """
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self._as_superuser()
+        HongwenProviderSettings.objects.create(
+            id=1,
+            encrypted_volcengine_api_key='preexisting-ark-token',
+            volcengine_key_hint='…keep',
+            encrypted_volcengine_speech_api_key='preexisting-speech-token',
+            volcengine_speech_key_hint='…hold',
+        )
+        with CaptureQueriesContext(connection) as captured:
+            self.client.post(reverse('hongwen:provider_keys'), {'qwen_api_key': DB_KEY})
+
+        updates = [q['sql'] for q in captured.captured_queries if q['sql'].lstrip().upper().startswith('UPDATE')]
+        self.assertTrue(updates, 'expected an UPDATE on the settings row')
+        stmt = updates[-1]
+        self.assertIn('encrypted_qwen_api_key', stmt)
+        self.assertIn('qwen_key_hint', stmt)
+        for untouched in ('encrypted_volcengine_api_key', 'encrypted_volcengine_speech_api_key',
+                          'volcengine_key_hint', 'volcengine_speech_key_hint'):
+            self.assertNotIn(untouched, stmt, f'the UPDATE rewrites a column this request did not change: {stmt}')
+
+        row = HongwenProviderSettings.objects.get(pk=1)
+        self.assertEqual(row.encrypted_volcengine_api_key, 'preexisting-ark-token')
+        self.assertEqual(row.encrypted_volcengine_speech_api_key, 'preexisting-speech-token')
+        self.assertEqual(row.stored_secret('qwen'), DB_KEY)
+        self.assertIsNotNone(row.updated_by_id)
+
+    def test_first_ever_rotation_still_creates_the_row(self):
+        """update_fields on an unsaved instance is invalid, so the create path must stay plain."""
+        self._as_superuser()
+        self.assertEqual(HongwenProviderSettings.objects.count(), 0)
+        self.client.post(reverse('hongwen:provider_keys'), {'qwen_api_key': DB_KEY})
+        row = HongwenProviderSettings.objects.get(pk=1)
+        self.assertEqual(row.stored_secret('qwen'), DB_KEY)
+
     def test_blank_fields_keep_the_stored_key(self):
         self._as_superuser()
         self.client.post(self.keys_url, {'qwen_api_key': DB_KEY})

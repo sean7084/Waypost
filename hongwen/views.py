@@ -38,6 +38,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.cache import cache
+from django.db import transaction
 from django.db.models import Count
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
@@ -679,14 +680,31 @@ class HongwenProviderKeyUpdateView(HongwenSuperuserOnlyMixin, View):
             messages.info(request, _('No new key was entered, so nothing changed.'))
             return redirect('hongwen:models')
 
-        instance = HongwenProviderSettings.get_solo()
-        for key_name, raw_value in provided.items():
-            instance.set_stored_secret(key_name, raw_value)
-            # Identifiers only: never the key, its plaintext or its token.
-            logger.info('Hongwen provider key "%s" replaced by user %s', key_name, request.user.id)
+        # Reload and write inside one locked transaction, and persist only the columns this
+        # request changed. A full-row save of an instance read before another admin's rotation
+        # committed would rewrite the untouched key columns with that stale value, so one of two
+        # concurrent rotations is silently lost while the page still reports "Stored" - which
+        # during an outage reads as "I replaced the key and it did not take effect".
+        with transaction.atomic():
+            instance = HongwenProviderSettings.objects.select_for_update().filter(pk=1).first()
+            missing = instance is None
+            if missing:
+                instance = HongwenProviderSettings(pk=1)
 
-        instance.updated_by = request.user
-        instance.save()
+            touched: List[str] = []
+            for key_name, raw_value in provided.items():
+                instance.set_stored_secret(key_name, raw_value)
+                encrypted_field, hint_field = HongwenProviderSettings.KEY_FIELDS[key_name]
+                touched += [encrypted_field, hint_field]
+                # Identifiers only: never the key, its plaintext or its token.
+                logger.info('Hongwen provider key "%s" replaced by user %s', key_name, request.user.id)
+
+            instance.updated_by = request.user
+            if missing:
+                instance.save()
+            else:
+                # updated_at is auto_now, so it must be named or the timestamp would not move.
+                instance.save(update_fields=touched + ['updated_by', 'updated_at'])
         cache.delete(probe.CACHE_KEY)
         names = ', '.join(str(CREDENTIAL_LABELS[name][1]) for name in provided)
         messages.success(request, _('Stored %(names)s. Takes effect on the next request.') % {'names': names})
