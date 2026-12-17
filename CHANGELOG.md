@@ -3,8 +3,8 @@
 ## Release Notes v0.8.0
 
 **Version:** 0.8.0
-**Status:** Unreleased — content is merged to `main`; the tag target is `bb3afa4` or later, and it is
-cut only **after v0.7.0 is deployed and observed**
+**Status:** Released. Tag `v0.8.0` cut from `main` after v0.7.0 was deployed and verified,
+so this release carries the incident fixes on their own and stays separately revertible.
 **Focus:** Hongwen provider resilience after the Qwen arrears outage — MINOR because the release adds
 one migration (`hongwen/0006`)
 
@@ -51,6 +51,20 @@ PRs #168 (fallback repair), #169 (provider credentials, models page, ADR-0029), 
 identification loop, yes/no confirmation) and #170 (mini-program AI notice rendered as standing small
 print instead of an alert card). #169 was stacked on #168's branch and was retargeted to `main` before
 merging. 52 new `zh_CN` catalog entries accompany the page.
+
+Also delivered in this release, after that draft was written:
+
+- **#173** `fix(hongwen): stop a provider-key rotation from erasing another admin's`. The key form
+  wrote the whole singleton row, so saving one credential overwrote the other two with their blank
+  submitted values: rotating Volcengine while entering Qwen produced `final qwen = ''`. The endpoint
+  now takes a `SELECT ... FOR UPDATE` row lock and writes only `update_fields` for the keys actually
+  provided. Two regression tests cover the read-modify-write window, and they were confirmed to fail
+  against the pre-fix code rather than merely passing on new behaviour.
+- **#172 / #174** `chore(ops): one-command read-only release preflight` - `scripts/prod_readonly_preflight.sh`
+  runs the census, the row-count baseline, the model-usage census and a `pg_restore -l`-verified backup
+  without writing to production. Added after this incident, because the plan's gates were prose steps
+  that a different operator could not re-run identically.
+- **#171 / #175** release notes: this section, and the recorded v0.7.0 deployment validation.
 
 ### Migration Files Added
 

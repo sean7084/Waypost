@@ -274,6 +274,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 
 | Version | Date | Focus |
 |---------|------|-------|
+| v0.8.0 | December 2026 | Hongwen provider resilience after the Qwen arrears outage: an error chunk arriving inside an HTTP-200 stream now raises instead of counting as produced content, so the backup model actually fires; provider credentials moved into the database behind a superuser-gated /hongwen/models/ page (ADR-0029); company matching, the identification loop and yes/no confirmation fixed; mini-program AI notice rendered as standing small print |
 | v0.7.0 | December 2026 | Single superuser marker, split Waypost/Hongwen directories with web account deletion, one 用户管理 nav, one row-action pattern, Hongwen console can observe any user's chat, inspections scheduling calendar + per-user list columns + roster type-ahead assign + comments |
 | v0.6.0 | December 2026 | Order management consolidated under `oms/` (flattened URLs), quotation import UX + template preview, mailbox inbox resilience, 出库 delivery PDF |
 | v0.5.5 | December 2026 | Directory Type column + filter, API `user_type`, registration timezone |
@@ -286,7 +287,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 | v0.4.0 | November 2026 | Hongwen (泓问) customer helpdesk merged into Waypost — native WeChat mini program, RAG chat with SSE, guided triage, staff admin; ams→waypost domain cutover |
 | v0.3.0 | November 2026 | Quotation Excel import with per-line review and rollback, RFQ LLM spend metering/cap, gated OSS media backend, deploy checkpoint + runner-drift hardening, debug-only security guards |
 
-### Current Status (v0.7.0)
+### Current Status (v0.8.0)
 
 #### Fully Operational Features
 
