@@ -72,8 +72,17 @@ ssh_run() {
 scp_put() { "$SCP_BIN" -i "$SSH_KEY" -P "$PORT" -o BatchMode=yes -q "$@"; }
 
 sudo_run() {
-  local pw="$1"; shift
-  printf '%s\n' "$pw" | ssh_run "sudo -S -p '' bash -c \"$(printf '%s' "$1" | sed 's/"/\\"/g')\""
+  # Transport the payload base64-encoded. Base64's alphabet contains no quote, $, backslash or
+  # newline, so the command survives ssh -> sudo -S -> bash -c untouched and no caller has to
+  # hand-escape through three layers. Both bugs found in this tool came from that hand-escaping.
+  local pw="$1" payload b64
+  payload="$2"
+  b64="$(printf '%s' "$payload" | base64 | tr -d '\n')"
+  if [ -z "$b64" ]; then
+    echo "sudo_run: empty payload, refusing" >&2
+    return 70
+  fi
+  printf '%s\n' "$pw" | ssh_run "sudo -S -p '' bash -c 'echo $b64 | base64 -d | bash'"
 }
 
 [ -d "$OUT_DIR" ] || mkdir -p "$OUT_DIR"
