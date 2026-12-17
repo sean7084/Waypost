@@ -6,9 +6,13 @@ on:
     branches: [main]
     paths:
       - 'miniprogram/**'
+      - 'hongwen-miniprogram/**'
+      - '.github/workflows/miniprogram-ci.yml'
   pull_request:
     paths:
       - 'miniprogram/**'
+      - 'hongwen-miniprogram/**'
+      - '.github/workflows/miniprogram-ci.yml'
 
 jobs:
   lint:
@@ -36,6 +40,31 @@ jobs:
           else
             echo "No miniprogram/package.json yet; add eslint + a lint script to enable JS linting."
           fi
+
+  # The 泓问 app was split out of `miniprogram/` and never picked up coverage: its
+  # `test` script (vitest) existed but nothing ran it, so `hongwen-miniprogram/**`
+  # changes reached main untested. Its lint script exists too, hence no --if-present.
+  hongwen:
+    name: Lint and test the Hongwen mini program
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hongwen-miniprogram
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests (vitest)
+        run: npm test
 
   # Optional preview build: runs only after `lint` passes, only on push, and only
   # when the WECHAT_CI_PRIVATE_KEY + WECHAT_MINI_APPID repo secrets are set
