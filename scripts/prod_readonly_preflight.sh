@@ -64,9 +64,11 @@ ok()     { OKS+=("$1");      printf '  OK     %s\n' "$1"; }
 note()   { printf '  ..     %s\n' "$1"; }
 
 ssh_run() {
-  # -n keeps ssh from eating our stdin, which matters when this runs inside a pipe.
-  "$SSH_BIN" -i "$SSH_KEY" -p "$PORT" -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new \
-      -n "$REMOTE_USER@$HOST" "$@"
+  # No -n: the sudo chain feeds the password through this connection stdin, and -n
+  # redirects stdin from /dev/null, which made every 'sudo -S' fail with
+  # 'no password was provided' while plain ssh worked. Remote commands here never
+  # read stdin themselves (they run with sh -c and never pipe from /dev/stdin).
+  "$SSH_BIN" -i "$SSH_KEY" -p "$PORT" -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new "$REMOTE_USER@$HOST" "$@"
 }
 
 scp_put() { "$SCP_BIN" -i "$SSH_KEY" -P "$PORT" -o BatchMode=yes -q "$@"; }
@@ -152,8 +154,15 @@ else
         warn "$key DIFFERS from local ($sha8/$last4 vs $local_val) - confirm which is authoritative before overwriting"
       fi
     done < <(grep '^FP|' "$OUT_DIR/a2.txt")
-    if grep -q '|MISSING|' "$OUT_DIR/a2.txt"; then
-      block "a credential is absent in production: $(grep '|MISSING|' "$OUT_DIR/a2.txt" | cut -d'|' -f2 | tr '\n' ' ')"
+    # Only credentials the application actually reads can block a deploy.
+    # VOLCENGINE_RESOURCE_ID is compared for information: no code reads it
+    # (volcengine_client._asr_resource_id derives the value from the model name).
+    required_missing="$(grep '|MISSING|' "$OUT_DIR/a2.txt" | cut -d'|' -f2 | grep -E '^(QWEN_API_KEY|VOLCENGINE_API_KEY|VOLCENGINE_SPEECH_API_KEY)$' | tr '\n' ' ')"
+    if [ -n "$required_missing" ]; then
+      block "an application credential is absent in production: $required_missing"
+    fi
+    if grep -q '^FP|VOLCENGINE_RESOURCE_ID|MISSING' "$OUT_DIR/a2.txt"; then
+      note "VOLCENGINE_RESOURCE_ID not set in production - harmless, no code reads it"
     fi
   else
     block "a2_read.sh produced no parseable output - see $OUT_DIR/a2.txt"
