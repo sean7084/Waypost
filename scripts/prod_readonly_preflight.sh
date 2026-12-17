@@ -206,14 +206,24 @@ say "B4 restore point"
 if [ "$WITH_BACKUP" -eq 0 ]; then
   warn "--with-backup not given: NO dump taken. Run again with --with-backup before any tag push."
 else
-  sudo_run "$PW" "STAMP=\$(date +%Y%m%d_%H%M%S); D=/srv/waypost/backups/db_\${STAMP}_pre.dmp; docker -H unix:///run/user/1004/docker.sock exec waypost_db pg_dump -U waypost_django -d waypost_db -Fc -f /tmp/pre.dump && docker -H unix:///run/user/1004/docker.sock cp waypost_db:/tmp/pre.dump \$D && docker -H unix:///run/user/1004/docker.sock exec waypost_db rm -f /tmp/pre.dump && pg_restore -l \$D > /tmp/toc.txt 2>&1 && grep -v '^;' /tmp/toc.txt | grep -v '^[[:space:]]*\$' > /tmp/entries.txt; T=\$(awk '\$4==\"TABLE\" && \$5!=\"DATA\" {c++} END {print c+0}' /tmp/entries.txt 2>/dev/null || echo 0); echo \"BACKUP_PATH=\$D TABLES=\$T\"; rm -f /tmp/toc.txt /tmp/entries.txt" \
-    > "$OUT_DIR/backup.txt" 2>&1
-  tables="$(sed -n 's/.*TABLES=\([0-9]*\).*/\1/p' "$OUT_DIR/backup.txt" | tail -1)"
-  if [ -n "$tables" ] && [ "$tables" -gt 0 ]; then
-    ok "restore point taken with $tables tables - $(cat "$OUT_DIR/backup.txt")"
-  else
-    block "backup verification failed (TABLES=${tables:-unset}) - do NOT deploy without a working restore point"
-  fi
+  # The dump logic runs from an uploaded file, NOT an inline string: the login shell expands
+  # $(date) and ${STAMP} before `sudo bash -c` ever sees them, which silently produced
+  # db__pre.dmp (no timestamp, collides across runs) and an empty table count.
+  scp_put "$SCRIPT_DIR/b4_backup.sh" "$REMOTE_USER@$HOST:/tmp/wp_b4.sh" >/dev/null 2>&1 \
+    && sudo_run "$PW" "sed -i 's/\r$//' /tmp/wp_b4.sh; bash /tmp/wp_b4.sh; rm -f /tmp/wp_b4.sh" \
+      > "$OUT_DIR/backup.txt" 2>&1
+  result_line="$(grep -m1 'BACKUP_RESULT=' "$OUT_DIR/backup.txt" || true)"
+  tables="$(printf '%s' "$result_line" | sed -n 's/.*TABLES=\([0-9]*\).*/\1/p')"
+  case "$result_line" in
+    *'BACKUP_RESULT=ok'*)
+      if [ "${tables:-0}" -gt 0 ]; then
+        ok "restore point verified: $tables tables - $(printf '%s' "$result_line")"
+      else
+        block "dump exists but its TOC lists 0 tables - not a usable restore point: $result_line"
+      fi ;;
+    *)
+      block "backup step did not report success (${result_line:-no BACKUP_RESULT line}) - see $OUT_DIR/backup.txt" ;;
+  esac
 fi
 
 say VERDICT
