@@ -8,7 +8,7 @@ a superuser - including a Hongwen administrator who can see the table.
 from unittest import mock
 
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import translation
 
@@ -148,6 +148,46 @@ class ModelsPageTests(TestCase):
         self.assertEqual(res.status_code, 302)
         self.assertEqual(HongwenProviderSettings.objects.count(), 0)
 
+    def test_write_paths_under_real_csrf_enforcement(self):
+        """The shipped tests use a client that ignores CSRF, so they cannot see a 403.
+
+        A dead button that only appears to work in tests is the failure class this covers:
+        the page sends `X-CSRFToken`, and the form sends `csrfmiddlewaretoken`.
+        """
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self._as_superuser())
+        csrf_client.get(reverse('hongwen:models'))
+        token = csrf_client.cookies['csrftoken'].value
+        self.assertTrue(token, 'the page load must mint a CSRF token')
+
+        refused = csrf_client.post(self.keys_url, {'qwen_api_key': DB_KEY})
+        self.assertEqual(refused.status_code, 403, 'a tokenless key POST must not be accepted')
+        self.assertEqual(HongwenProviderSettings.objects.count(), 0)
+
+        accepted = csrf_client.post(self.keys_url,
+                                    {'qwen_api_key': DB_KEY, 'csrfmiddlewaretoken': token})
+        self.assertEqual(accepted.status_code, 302)
+        self.assertEqual(HongwenProviderSettings.objects.get(pk=1).stored_secret('qwen'), DB_KEY)
+
+    def test_probe_endpoint_accepts_the_pages_csrf_header(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self._as_superuser())
+        csrf_client.get(reverse('hongwen:models'))
+        token = csrf_client.cookies['csrftoken'].value
+        probe_url = reverse('hongwen:model_probe')
+
+        with mock.patch('hongwen.services.llm.provider_router.chat_completion',
+                        return_value={'choices': []}), \
+             mock.patch('hongwen.services.llm.provider_router.embed_text', return_value=[[0.1]]):
+            no_token = csrf_client.post(probe_url, content_type='application/json', body='{}')
+            self.assertEqual(no_token.status_code, 403, 'probe must not run unauthenticated')
+
+            # Exactly the header the page's fetch() sets.
+            with_header = csrf_client.post(probe_url, content_type='application/json', body='{}',
+                                           headers={'X-CSRFToken': token})
+        self.assertEqual(with_header.status_code, 200, with_header.content[:200])
+        self.assertEqual(len(with_header.json()['results']), 6)
+
     def test_get_on_the_keys_view_is_refused(self):
         """POST-only: a form resubmit or a stray link must not be able to rotate a key."""
         self._as_superuser()
@@ -160,6 +200,51 @@ class ModelsPageTests(TestCase):
         instance = HongwenProviderSettings.objects.get(pk=1)
         self.assertEqual(instance.stored_secret('qwen'), DB_KEY)
         self.assertEqual(instance.updated_by_id, root.id)
+
+    def test_rotating_one_key_never_rewrites_the_other_columns(self):
+        """The save must be column-scoped, or concurrent rotations silently lose one another.
+
+        A full-row UPDATE writes the key columns this request never touched using whatever the
+        loaded instance held; if another admin committed a rotation in the meantime, that value
+        is overwritten with a stale one while the page still reports "Stored". Reproduced before
+        the fix: admin2 saving only Volcengine erased admin1's Qwen rotation.
+        """
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self._as_superuser()
+        HongwenProviderSettings.objects.create(
+            id=1,
+            encrypted_volcengine_api_key='preexisting-ark-token',
+            volcengine_key_hint='…keep',
+            encrypted_volcengine_speech_api_key='preexisting-speech-token',
+            volcengine_speech_key_hint='…hold',
+        )
+        with CaptureQueriesContext(connection) as captured:
+            self.client.post(reverse('hongwen:provider_keys'), {'qwen_api_key': DB_KEY})
+
+        updates = [q['sql'] for q in captured.captured_queries if q['sql'].lstrip().upper().startswith('UPDATE')]
+        self.assertTrue(updates, 'expected an UPDATE on the settings row')
+        stmt = updates[-1]
+        self.assertIn('encrypted_qwen_api_key', stmt)
+        self.assertIn('qwen_key_hint', stmt)
+        for untouched in ('encrypted_volcengine_api_key', 'encrypted_volcengine_speech_api_key',
+                          'volcengine_key_hint', 'volcengine_speech_key_hint'):
+            self.assertNotIn(untouched, stmt, f'the UPDATE rewrites a column this request did not change: {stmt}')
+
+        row = HongwenProviderSettings.objects.get(pk=1)
+        self.assertEqual(row.encrypted_volcengine_api_key, 'preexisting-ark-token')
+        self.assertEqual(row.encrypted_volcengine_speech_api_key, 'preexisting-speech-token')
+        self.assertEqual(row.stored_secret('qwen'), DB_KEY)
+        self.assertIsNotNone(row.updated_by_id)
+
+    def test_first_ever_rotation_still_creates_the_row(self):
+        """update_fields on an unsaved instance is invalid, so the create path must stay plain."""
+        self._as_superuser()
+        self.assertEqual(HongwenProviderSettings.objects.count(), 0)
+        self.client.post(reverse('hongwen:provider_keys'), {'qwen_api_key': DB_KEY})
+        row = HongwenProviderSettings.objects.get(pk=1)
+        self.assertEqual(row.stored_secret('qwen'), DB_KEY)
 
     def test_blank_fields_keep_the_stored_key(self):
         self._as_superuser()
