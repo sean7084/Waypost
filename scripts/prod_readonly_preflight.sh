@@ -199,6 +199,24 @@ else
   warn "no checkpoint line captured - cannot determine whether a deploy would take a restore point"
 fi
 
+say "B1b host tooling the tarball fallback depends on"
+if [ -f "$OUT_DIR/a2.txt" ] && grep -q -- '--- tooling ---' "$OUT_DIR/a2.txt"; then
+  for tool in jq curl pg_restore; do
+    line="$(grep -m1 "$tool" "$OUT_DIR/a2.txt" || true)"
+    case "$line" in
+      *"$tool present"*) ok "$tool available on the host" ;;
+      *"$tool MISSING"*)
+        case "$tool" in
+          # ci-deploy.sh's codeload fallback calls jq and hard-fails without it, and this
+          # host's git transport is unreliable enough that the fallback is the likely path.
+          jq) block "jq absent on the host - the codeload fallback would fail (install jq before deploying)" ;;
+          *) warn "$tool absent on the host" ;;
+        esac ;;
+      *) warn "no $tool probe result captured" ;;
+    esac
+  done
+fi
+
 say "B2 superuser census (read-only)"
 if [ -f "$SCRIPT_DIR/census_superadmin.py" ]; then
   scp_put "$SCRIPT_DIR/census_superadmin.py" "$REMOTE_USER@$HOST:/tmp/wp_census.py" >/dev/null 2>&1 \

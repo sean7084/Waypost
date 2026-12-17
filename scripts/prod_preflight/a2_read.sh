@@ -40,5 +40,9 @@ else
   echo 'db container NOT running (auto -> external/none: verify DB_CHECKPOINT_MODE explicitly)'
 fi
 
+echo '--- tooling ---'
+command -v jq >/dev/null 2>&1 && echo 'jq present' || echo 'jq MISSING'
+command -v curl >/dev/null 2>&1 && echo 'curl present' || echo 'curl MISSING'
+command -v pg_restore >/dev/null 2>&1 && echo 'pg_restore present' || echo 'pg_restore MISSING'
 echo '--- app image tag ---'
 docker -H unix:///run/user/1004/docker.sock inspect -f '{{.Config.Image}}' waypost_app 2>/dev/null || echo 'unknown'
