@@ -16,6 +16,7 @@ every field, relation, primary-key type and constraint below reflects the code, 
 |---|---|---|
 | `UUIDField` PK | `accounts.User`, `accounts.LoginAttempt`, `accounts.UserSession`, `accounts.WeChatIdentity`, **all** `assets.*`, **all** `audit.*`, **all** `inspections.*`, **all** `reports.*`, `purchases.PurchaseReceipt` | UUID4 default; safe to expose in URLs, no cross-DB sequence concerns |
 | `BigAutoField` PK | **all** `companies.*`, `quotations.*`, `deliveries.*`, `invoices.*`, `products.*`, `purchases.PurchaseOrder`/`PurchaseOrderItem`, `accounts.AdminRole`, `accounts.ReceivedEmailMessage`, `accounts.UserMailboxSettings` | Sequential 64-bit ids |
+| `BigAutoField` PK (Hongwen) | **all** `hongwen.*` except `hongwen.HongwenProviderSettings` | That singleton uses `PositiveSmallIntegerField` with `pk=1` (enumerated 2026-12-17) |
 | `AutoField` PK | `otp_totp.TOTPDevice`, `otp_static.StaticDevice`, `otp_static.StaticToken` | Third-party (`django-otp`) — do not change |
 | Singleton | `accounts.SystemSMTPSettings` (`PositiveSmallIntegerField` PK, fixed id `1`) | One row system-wide |
 
@@ -534,6 +535,43 @@ a mutation queue without duplicating rows. `InspectionDevice.asset` is nullable 
 an onsite-new device has no register entry yet.
 
 ---
+
+### 3.9 Hongwen customer helpdesk (`hongwen`)
+
+Generated from the deployed app registry on 2026-12-17 (12 models). Cardinalities are the real relation
+kinds and nullability, read from each field's `one_to_one` / `many_to_one` flags and `null`, not inferred
+from naming.
+
+```mermaid
+erDiagram
+    User ||--o| HongwenProfile : "one account, one helpdesk profile"
+    User ||--o| UserProfile : "legacy profile, pre-merge"
+    User ||--o{ ChatSession : "owns"
+    ChatSession |o--o{ Message : "groups (session FK is nullable)"
+    User ||--o{ Message : "author"
+    User ||--o{ UploadFile : "uploaded"
+    Company |o--o{ HongwenProfile : "identified client"
+    Company |o--o{ KBDocument : "document scope"
+    KBDocument ||--o{ KBChunk : "chunked into"
+    Company |o--o{ TriagePlaybook : "playbook scope"
+    TriagePlaybook ||--o{ TriageStep : "ordered steps"
+    TriageAsset |o--o{ TriageStep : "illustrates"
+    TriagePlaybook ||--o{ TriageSession : "instantiates"
+    User ||--o{ TriageSession : "runs"
+    User |o--o{ HongwenProviderSettings : "last writer"
+```
+
+| Model | Table | PK | Notes |
+|---|---|---|---|
+| `ChatSession` | `hongwen_chatsession` | `BigAutoField` | `session_id` is the externally visible id; `user` is required |
+| `Message` | `hongwen_message` | `BigAutoField` | `content` is a JSON string; provider metadata (`model_used`, `identifying`, `verifying_customer_id`, `kb_unavailable`) lives **inside** it, not in columns |
+| `HongwenProfile` | `hongwen_hongwenprofile` | `BigAutoField` | One-to-one with `User`; the nullable `customer` FK to `companies.Company` is what the identification flow writes. The field kept its old name when `hongwen.Customer` was retired behind the `hongwen-customer` client tag |
+| `HongwenProviderSettings` | `hongwen_hongwenprovidersettings` | `PositiveSmallIntegerField` | Added by `hongwen/0006`. Singleton row `pk=1` with three Fernet-encrypted provider keys plus last-four hints, and a nullable `updated_by`; reads never return plaintext (ADR-0029) |
+| `KBDocument` / `KBChunk` | `hongwen_kbdocument` / `hongwen_kbchunk` | `BigAutoField` | Chunk `embedding` is a `JSONField`; `chunk_type`, `metadata_json`, `source_path`, `page_or_section` carry retrieval provenance |
+| `TriagePlaybook` / `TriageStep` / `TriageAsset` | `hongwen_triageplaybook` / `hongwen_triagestep` / `hongwen_triageasset` | `BigAutoField` | Guided troubleshooting; steps carry `quick_replies_json` and `branch_map_json` |
+| `TriageSession` | `hongwen_triagesession` | `BigAutoField` | `answers_json` plus `current_step_index` |
+| `UserProfile` | `hongwen_userprofile` | `BigAutoField` | Legacy one-to-one profile from the pre-merge helpdesk, superseded by `HongwenProfile` |
+| `UploadFile` | `hongwen_uploadfile` | `BigAutoField` | Per-user upload records |
 
 ## 4. Unique business keys (quick reference)
 
