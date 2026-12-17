@@ -94,7 +94,9 @@ fi
 
 health="$(curl -sL --max-time 25 "$HEALTH_URL" || true)"
 printf '%s\n' "$health" > "$OUT_DIR/healthz.json"
-if printf '%s' "$health" | grep -q '"status": *"ok"'; then
+# Here-string, not a pipe: under set -o pipefail a `grep -q` that exits on its first match
+  # can SIGPIPE its producer, and the pipeline then reports failure for a HEALTHY host.
+  if grep -q '"status": *"ok"' <<< "$health"; then
   ver="$(printf '%s' "$health" | sed -n 's/.*"version": *"\([^"]*\)".*/\1/p')"
   rev="$(printf '%s' "$health" | sed -n 's/.*"revision": *"\([^"]*\)".*/\1/p')"
   ok "healthz ok (version=$ver revision=$rev) - recorded to $OUT_DIR/healthz.json"
@@ -175,7 +177,8 @@ if [ -f "$SCRIPT_DIR/census_superadmin.py" ]; then
     else
       ok "census lists no promotions"
     fi
-    if sed -n '/WILL be promoted/,/already superusers/p' "$OUT_DIR/census.txt" | grep -q 'active=False'; then
+    promo_section="$(sed -n '/WILL be promoted/,/already superusers/p' "$OUT_DIR/census.txt")"
+    if grep -q 'active=False' <<< "$promo_section"; then
       warn "at least one INACTIVE account would gain is_superuser - review it explicitly"
     fi
   else
