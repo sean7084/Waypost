@@ -8,7 +8,7 @@ a superuser - including a Hongwen administrator who can see the table.
 from unittest import mock
 
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import translation
 
@@ -147,6 +147,46 @@ class ModelsPageTests(TestCase):
         res = self.client.post(self.keys_url, {'qwen_api_key': DB_KEY})
         self.assertEqual(res.status_code, 302)
         self.assertEqual(HongwenProviderSettings.objects.count(), 0)
+
+    def test_write_paths_under_real_csrf_enforcement(self):
+        """The shipped tests use a client that ignores CSRF, so they cannot see a 403.
+
+        A dead button that only appears to work in tests is the failure class this covers:
+        the page sends `X-CSRFToken`, and the form sends `csrfmiddlewaretoken`.
+        """
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self._as_superuser())
+        csrf_client.get(reverse('hongwen:models'))
+        token = csrf_client.cookies['csrftoken'].value
+        self.assertTrue(token, 'the page load must mint a CSRF token')
+
+        refused = csrf_client.post(self.keys_url, {'qwen_api_key': DB_KEY})
+        self.assertEqual(refused.status_code, 403, 'a tokenless key POST must not be accepted')
+        self.assertEqual(HongwenProviderSettings.objects.count(), 0)
+
+        accepted = csrf_client.post(self.keys_url,
+                                    {'qwen_api_key': DB_KEY, 'csrfmiddlewaretoken': token})
+        self.assertEqual(accepted.status_code, 302)
+        self.assertEqual(HongwenProviderSettings.objects.get(pk=1).stored_secret('qwen'), DB_KEY)
+
+    def test_probe_endpoint_accepts_the_pages_csrf_header(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self._as_superuser())
+        csrf_client.get(reverse('hongwen:models'))
+        token = csrf_client.cookies['csrftoken'].value
+        probe_url = reverse('hongwen:model_probe')
+
+        with mock.patch('hongwen.services.llm.provider_router.chat_completion',
+                        return_value={'choices': []}), \
+             mock.patch('hongwen.services.llm.provider_router.embed_text', return_value=[[0.1]]):
+            no_token = csrf_client.post(probe_url, content_type='application/json', body='{}')
+            self.assertEqual(no_token.status_code, 403, 'probe must not run unauthenticated')
+
+            # Exactly the header the page's fetch() sets.
+            with_header = csrf_client.post(probe_url, content_type='application/json', body='{}',
+                                           headers={'X-CSRFToken': token})
+        self.assertEqual(with_header.status_code, 200, with_header.content[:200])
+        self.assertEqual(len(with_header.json()['results']), 6)
 
     def test_get_on_the_keys_view_is_refused(self):
         """POST-only: a form resubmit or a stray link must not be able to rotate a key."""
