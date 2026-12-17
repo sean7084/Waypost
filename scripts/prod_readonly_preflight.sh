@@ -161,14 +161,42 @@ else
 fi
 
 say "B1 checkpoint mode resolution"
+# Resolution mirrors docker/bin/_pg_checkpoint.sh: env var, then a host .env line, else auto;
+# auto becomes compose ONLY when the db service is running, otherwise it behaves like none.
+EFFECTIVE_MODE="unknown"
 if [ -f "$OUT_DIR/a2.txt" ] && grep -q -- '--- checkpoint ---' "$OUT_DIR/a2.txt"; then
   cp_line="$(grep -A1 -- '--- checkpoint ---' "$OUT_DIR/a2.txt" | tail -1)"
+  declared="auto"
   case "$cp_line" in
-    *"DB_CHECKPOINT_MODE unset"*) warn "DB_CHECKPOINT_MODE unset -> resolves to auto; confirm a dump is actually taken" ;;
-    *=none*|*": none"*) block "DB_CHECKPOINT_MODE=none -> the deploy takes NO host dump; a manual backup is the only restore point" ;;
-    *=missing*|*": missing"*) block "DB_CHECKPOINT_MODE resolves to missing -> no automatic restore point" ;;
-    *) ok "DB_CHECKPOINT_MODE: $cp_line" ;;
+    *"DB_CHECKPOINT_MODE unset"*) declared="auto" ;;
+    *=none*|*": none"*)     declared="none" ;;
+    *=missing*|*": missing"*) declared="missing" ;;
+    *=compose*|*": compose"*) declared="compose" ;;
+    *=external*|*": external"*) declared="external" ;;
+    *=auto*|*": auto"*)     declared="auto" ;;
+    *) warn "unrecognised DB_CHECKPOINT_MODE line: $cp_line - treated as auto" ;;
   esac
+
+  if grep -q 'db container running' "$OUT_DIR/a2.txt"; then db_running=1; else db_running=0; fi
+
+  case "$declared:$db_running" in
+    none:*|missing:*) EFFECTIVE_MODE="$declared" ;;
+    auto:1)  EFFECTIVE_MODE="compose" ;;
+    auto:0)  EFFECTIVE_MODE="none" ;;
+    compose:0) EFFECTIVE_MODE="compose_db_absent" ;;
+    *)       EFFECTIVE_MODE="$declared" ;;
+  esac
+
+  case "$EFFECTIVE_MODE" in
+    compose) ok "DB_CHECKPOINT_MODE -> compose (declared $declared, db running): the deploy takes a dump" ;;
+    external) ok "DB_CHECKPOINT_MODE -> external: checkpoints are managed outside compose, confirm the host path exists" ;;
+    compose_db_absent) warn "declared compose but waypost_db is not running - the automatic dump may be skipped" ;;
+    *) warn "DB_CHECKPOINT_MODE -> $EFFECTIVE_MODE (declared: $declared): the deploy takes NO host-side dump" ;;
+  esac
+  printf 'declared=%s db_running=%s effective=%s\n' "$declared" "$db_running" "$EFFECTIVE_MODE" \
+    > "$OUT_DIR/checkpoint.txt"
+else
+  warn "no checkpoint line captured - cannot determine whether a deploy would take a restore point"
 fi
 
 say "B2 superuser census (read-only)"
@@ -226,6 +254,8 @@ else
   case "$result_line" in
     *'BACKUP_RESULT=ok'*)
       if [ "${tables:-0}" -gt 0 ]; then
+        BACKUP_VERIFIED=1
+        BACKUP_PATH_SEEN="$(printf '%s' "$result_line" | sed -n 's/.*PATH=\([^ ]*\).*/\1/p')"
         ok "restore point verified: $tables tables - $(printf '%s' "$result_line")"
       else
         block "dump exists but its TOC lists 0 tables - not a usable restore point: $result_line"
@@ -234,6 +264,18 @@ else
       block "backup step did not report success (${result_line:-no BACKUP_RESULT line}) - see $OUT_DIR/backup.txt" ;;
   esac
 fi
+
+# A missing automatic restore point is only fatal if the operator did not take one by hand.
+case "$EFFECTIVE_MODE" in
+  none|missing)
+    if [ "${BACKUP_VERIFIED:-0}" -eq 1 ]; then
+      note "no automatic dump ($EFFECTIVE_MODE), but a verified manual dump exists: $BACKUP_PATH_SEEN"
+    elif [ "$WITH_BACKUP" -eq 1 ]; then
+      block "deploy would take NO restore point (DB_CHECKPOINT_MODE -> $EFFECTIVE_MODE) and the manual dump did not verify"
+    else
+      block "deploy would take NO restore point (DB_CHECKPOINT_MODE -> $EFFECTIVE_MODE): rerun with --with-backup or fix the host setting"
+    fi ;;
+esac
 
 say VERDICT
 printf '\n  OK         %d\n  WARN       %d\n  BLOCK      %d\n' "${#OKS[@]}" "${#WARNINGS[@]}" "${#BLOCKERS[@]}"
