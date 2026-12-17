@@ -298,6 +298,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 - Asset Assignment & Return with audit trails
 - Asset activity log with field-level change tracking (`assets.AssetActivityLog` / `AssetFieldChange`)
 - Multi-language support (EN/ZH)
+- Hongwen model operations page (`/hongwen/models/`): live capability and fallback state, recent model usage from real replies, and superuser-only provider-key storage that takes effect without a restart
 - Admin panel with Django styling
 - Data export (CSV, Excel, PDF)
 - Mobile-responsive Bootstrap 5 design

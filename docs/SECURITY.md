@@ -37,6 +37,7 @@ Include: vulnerability type, impact assessment, reproduction steps, and a minima
 | CSRF protection | ✅ `CsrfViewMiddleware` | `settings.py` |
 | Session timeout (24h) | ✅ | `SESSION_COOKIE_AGE = 86400` |
 | Credential encryption at rest | ✅ Fernet | `accounts/crypto.py` |
+| Hongwen provider API keys at rest | ✅ Fernet, superuser-write only | `hongwen.HongwenProviderSettings` |
 | Env-driven secrets + fail-fast guards | ✅ | `settings.py` |
 | Non-enumerable primary keys (UUID) | ⚠️ **users/assets/inspections/reports only** — `companies`, locations and contacts use enumerable integers | models; ADR-0013 |
 | Security headers (XSS/nosniff/frame) | ✅ | `settings.py` |
@@ -117,6 +118,31 @@ Generate a key:
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
+### Hongwen provider credentials (v0.8.0)
+
+The Hongwen LLM provider keys can be stored in the database instead of the host `.env`, so a rotation
+during an incident no longer needs SSH access to production.
+
+- **Storage:** `hongwen.HongwenProviderSettings`, a singleton row (`pk=1`) with
+  `encrypted_qwen_api_key`, `encrypted_volcengine_api_key` and
+  `encrypted_volcengine_speech_api_key`, all Fernet-encrypted through the same
+  `accounts/crypto.py` helpers as mailbox/SMTP secrets.
+- **Precedence:** database value first, then the `QWEN_API_KEY` /
+  `VOLCENGINE_API_KEY` / `VOLCENGINE_SPEECH_API_KEY` environment variables. **No caching**, so a
+  replacement takes effect on the next request.
+- **Reads never expose plaintext:** the models page renders only a source label and a
+  last-four-character hint. The stored value is never placed in a form value, log line, or error.
+- **Writes are superuser-only and POST-only.** A Hongwen administrator sees the capability table with
+  no credential form; `GET /hongwen/models/keys/` returns 405.
+- **Blast radius of a missing encryption key:** with `DJANGO_FIELD_ENCRYPTION_KEY` unset,
+  `accounts/crypto.py` derives a key from `SECRET_KEY`, so rotating `SECRET_KEY` silently makes every
+  stored credential unreadable - reported as *unset* rather than as a decrypt failure, which means no
+  mailbox, no SMTP config and no provider key. Verify with `python manage.py
+  check_encrypted_secrets` after any `SECRET_KEY` change.
+- **Embedding deliberately does not fail over across providers**: different embedding models produce
+  incompatible vector spaces, so a "successful" cross-provider fallback would return plausible but
+  wrong neighbours. Retrieval instead reports `kb_unavailable`. See ADR-0029.
+
 > **Key rotation:** changing `DJANGO_FIELD_ENCRYPTION_KEY` after data exists requires a re-encryption migration (decrypt with the old key, encrypt with the new). Rotation is not yet automated.
 
 ### Other protections
@@ -130,6 +156,7 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 
 - Secrets are read from a **repo-local `.env`** file (loaded by `waypost/runtime_setup.py`), which is **not committed** (`.gitignore`). See `.env.example`.
 - Key secrets: `DJANGO_SECRET_KEY`, `DJANGO_FIELD_ENCRYPTION_KEY`, `DATABASE_PASSWORD`, `minimax_token_plan_key`.
+- Runtime-replaceable (stored encrypted, superuser-gated): `QWEN_API_KEY`, `VOLCENGINE_API_KEY`, `VOLCENGINE_SPEECH_API_KEY` via the Hongwen models page.
 - **Fail-fast guards** (`settings.py`) refuse to start when `DEBUG=False` and:
   - `DJANGO_SECRET_KEY` is unset (still the insecure dev fallback), or
   - `DJANGO_FIELD_ENCRYPTION_KEY` is unset.
