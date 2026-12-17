@@ -186,7 +186,34 @@ anyone with inspection access comment on a store they cannot see. Both views now
 
 ### Validation
 
-To be recorded after the v0.7.0 deploy.
+Deployed **2026-12-17 16:36 CST (08:36 UTC)** by Sean Liu, tag-promoted from `f4bab96`
+(`deploy-ecs.yml` run `50011426462`: pre-flight and deploy both success).
+
+| Check | Result |
+|---|---|
+| `/healthz/` | `{"status":"ok","database":"ok","cache":"ok","version":"v0.7.0","revision":"f4bab96"}` |
+| `deploy.log` | `2026-12-17T16:36:10+08:00 \\t tag \\t v0.7.0 \\t f4bab96 \\t OK \\t /srv/waypost/backups/pg/pre-v0.7.0-2026-12-17-163538.dump` — the automatic checkpoint really was taken |
+| Image | `waypost-app:v0.7.0` |
+| Row-count diff vs pre-deploy snapshot | **all 13 `stable` metrics identical**: companies 15, locations 638, assets 5266, inspections 178, devices 5112, photos 10534, batches 5, users 26 (active 22), staff 2, profiles 18, sessions 115, assistant messages 159, user messages 48 |
+| `accounts/0030` effect | `is_superuser` **1 → 3**, exactly the two accounts named in the pre-deploy census: `jimmy.wang@hengji-info.com`, `sean.liu@hengji-info.com`; `admin` already held it |
+| `accounts/0031` effect | `AdminRole` rows **7 → 6**; the `superadmin` role row is gone and no account is linked to it |
+| `inspections/0009` effect | `InspectionComment` and `InspectionListPreference` created (0 rows, expected) |
+| Page checks (per sub-app, not just healthz) | login, dashboard, `/hongwen/chatbot/`, `/hongwen/users/`, `/hongwen/kb/`, `/inspections/`, `/companies/`, `/assets/`, `/oms/quotations/`, `/zh-cn/hongwen/chatbot/` → **all 200** |
+| Static + i18n | `/static/css/tokens.css` 200 with `text/css`; login page references `static/css/tokens.css` and `static/css/waypost.css`; `zh-cn` login renders 登录 / 用户名 / 密码 |
+| API | `/api/v1/hongwen/auth/wx_login` returns 400 for an empty body (route live, validation working) |
+
+**Rollback position.** `ci-deploy.sh` restores image and source but **not** the database, so a
+post-migration rollback leaves `v0.6.1` code on the new schema. That state was tested before this
+deploy by serving the previous release's code against a schema containing these migrations: 18/18
+pages 200, and `is_superadmin()` keeps working because it ORs the flag with the (now absent) role.
+Independent restore points also exist: `pre-v0.7.0-2026-12-17-163538.dump` (automatic) and
+`db_20261217_160200_pre.dmp` (manual, TOC verified in-container at 78 tables).
+
+**Not verified, and deliberately not claimed.** `accounts/0030`'s elevation is not cleanly
+reversible; the two promoted accounts were reviewed and approved by the operator beforehand.
+Knowledge-base retrieval still fails in production with HTTP 400 `Arrearage` from the Qwen
+account — a billing condition unrelated to this release, and one this release only makes
+*visible*, not fix. Mini-program behaviour was not re-tested on a device in this cycle.
 
 ---
 
