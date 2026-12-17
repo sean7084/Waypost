@@ -147,6 +147,33 @@ stored and no account was deleted; one `django_session` row was created by `forc
 | zh-cn rendering | `/zh-cn/hongwen/models/` 200 with Chinese chrome |
 | Delete confirmation | superusers get **302** (the refusal guard fires live); an ordinary `wx_` account renders the `Delete User` confirmation with a real POST form |
 
+**Production behaviour checked against live data (read-only, zero provider calls).** The reported
+symptom was the assistant failing to identify the customer, so the shipped matcher was exercised
+against the three real production Hongwen customers instead of fixtures:
+
+| Input shape | `Acme Corp` (62) | 上海珩际信息科技有限公司 (3) | 恩思恩时尚（中国）商贸有限公司 (25) |
+|---|---|---|---|
+| exact name | resolved | resolved | resolved |
+| name embedded in a sentence | resolved | resolved | resolved |
+| ASCII name lowercased | resolved | n/a | n/a |
+| complaint naming no customer | no guess (`None`) | no guess | no guess |
+
+- Two-character prefixes (`Ac`, 上海, 恩思) deliberately do **not** resolve: requiring a meaningful
+  substring is what stops the matcher from guessing the wrong client, so those are design choices,
+  not failures.
+- WS2's confirmation chips are live: `_confirm_quick_replies()` returns
+  `company_confirm_yes` / `company_confirm_no` with labels 是的 / 否.
+- The no-op-fallback risk from the arrears era is gone in configuration: the running process
+  resolves `PRIMARY_* = volcengine/doubao-seed-2-2-turbo-261215` against
+  `BACKUP_* = qwen/qwen3.7-plus` for text, vision and omni, so a retry has somewhere to go.
+- `BACKUP_EMBED_MODEL` does name a different provider, which is **not** a breach of the
+  "never fail over embeddings" rule: `orchestrator._search_knowledge_base` documents and implements
+  no cross-provider embed fallback and surfaces `kb_unavailable` instead, and the backup embed
+  reference is read only by the models page and the probe for display.
+- Correction to my own first probe here: it asserted the chips by looking for `content`/`是`/`Yes`
+  and reported both false. The real shape is `label_zh`/`value`, so the chips were live all along
+  and only my check was wrong.
+
 Two things this did **not** verify, stated as gaps rather than passes: no credential was actually
 saved to production (that would replace a live key), so the write path rests on #173's tests plus the
 405/role-gate evidence above; and the "protected children refuse deletion" branch is unexercisable
