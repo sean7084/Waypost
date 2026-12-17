@@ -174,6 +174,30 @@ against the three real production Hongwen customers instead of fixtures:
   and reported both false. The real shape is `label_zh`/`value`, so the chips were live all along
   and only my check was wrong.
 
+**Plan §7 items 1-3, driven on a clone of the live database** (`pg_restore` of
+`pre-v0.8.0-2026-12-17-170801.dump` into `waypost_scratch080`, executed with
+`docker compose run --rm -e TAG=v0.8.0 -e DATABASE_NAME=waypost_scratch080 app`, clone dropped
+afterwards; the live database was never opened for writing). Real provider keys, real customer rows.
+
+- First turn of a new session asks 您来自哪家公司？, and the **next** message `我公司是MCM` produced
+  **您是来自 恩思恩时尚（中国）商贸有限公司 吗？** with both `company_confirm_yes` /
+  `company_confirm_no` chips - deterministic match, no LLM round-trip.
+- 是的 answered 已成功关联您的账户。 and set the profile's client to **25**.
+- A separate session ended with the free-text denial 不对 and left the profile **unlinked**, asking for
+  clarification instead of repeating the identification question - the reported dead loop is gone.
+- **Not reproduced:** an explicit 否 in a third session did *not* surface the 4008383636 support number;
+  it returned an ordinary clarification reply and `meta.identifying` was absent. That branch was observed
+  locally on 2026-12-16, so item 2's negative path stays unverified against production-shaped data.
+- The arrears condition fired for real during the same run: every knowledge-base lookup raised
+  `RuntimeError: Embedding failed for model 'text-embedding-v4' with HTTP 400 ... "code":"Arrearage"`,
+  and `_search_knowledge_base` degraded to `kb_unavailable` while the reply still streamed from the
+  Volcengine primary. That is the incident's exact failure mode exercised on production data, returning
+  an answer rather than a 500.
+- Correction to my own first attempt: I sent the company name as the *first* message of a session and
+  read the resulting 您来自哪家公司？ prompt as a matcher failure. The matcher runs on the second turn.
+  A second attempt also had to be redone because `docker compose run` was invoked without `TAG`, which
+  silently selected the stale `waypost-app:latest` image whose app list has no `hongwen` at all.
+
 Two things this did **not** verify, stated as gaps rather than passes: no credential was actually
 saved to production (that would replace a live key), so the write path rests on #173's tests plus the
 405/role-gate evidence above; and the "protected children refuse deletion" branch is unexercisable
