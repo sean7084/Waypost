@@ -259,7 +259,9 @@
         regenerate: "{% trans 'Regenerate' %}",
         confirmDeleteSession: "{% trans 'Delete this session and its messages?' %}",
         sessionActionFailed: "{% trans 'Session action failed.' %}",
-        noMetadata: "{% trans 'No metadata yet.' %}"
+        noMetadata: "{% trans 'No metadata yet.' %}",
+        pickerPlaceholder: "{% trans 'Type to filter users' %}",
+        pickerNoResults: "{% trans 'No matching users' %}"
     };
 
     var stream = document.getElementById('wq-chat-stream');
@@ -699,13 +701,23 @@
 
     var picker = document.getElementById('wq-user-picker');
     if (picker) {
+        // A clear/backspace is not a selection: TomSelect re-dispatches a native `change`
+        // when an item is removed, which used to reload the page mid-typing.
+        var go = function (value) {
+            if (!value) { return; }
+            window.location.assign(CHAT_BASE + '?user_id=' + encodeURIComponent(value));
+        };
         if (window.TomSelect) {
             new TomSelect(picker, { create: false, allowEmptyOption: true, maxOptions: 300,
-                searchField: ['text'], sortField: [{ field: 'text', direction: 'asc' }] });
+                searchField: ['text'], sortField: [{ field: 'text', direction: 'asc' }],
+                placeholder: MSG.pickerPlaceholder,
+                render: { no_results: function (data, escape) {
+                    return '<div class="no-results">' + escape(MSG.pickerNoResults) + '</div>';
+                } },
+                onChange: go });
+        } else {
+            picker.addEventListener('change', function () { go(picker.value); });
         }
-        picker.addEventListener('change', function () {
-            window.location.assign(CHAT_BASE + (picker.value ? '?user_id=' + encodeURIComponent(picker.value) : ''));
-        });
     }
 })();
 </script>
