@@ -687,3 +687,6 @@ msgstr ""
 
 msgid "No matching users"
 msgstr ""
+
+msgid "Last chat"
+msgstr ""
