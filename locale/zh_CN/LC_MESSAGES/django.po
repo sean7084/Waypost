@@ -9163,3 +9163,45 @@ msgstr "没有匹配的用户"
 
 msgid "Last chat"
 msgstr "最近对话"
+
+msgid "Reset Data"
+msgstr "重置数据"
+
+msgid "Yes, Reset"
+msgstr "确认重置"
+
+msgid "Also delete uploaded files"
+msgstr "同时删除已上传的文件"
+
+msgid "The following are kept:"
+msgstr "以下内容会保留："
+
+msgid "Reset the conversation state for \"{{ name }}\"?"
+msgstr "重置“{{ name }}”的对话状态？"
+
+msgid "This will remove:"
+msgstr "将移除："
+
+msgid "Nothing to remove."
+msgstr "没有可移除的数据。"
+
+msgid "Customer data reset for %(name)s."
+msgstr "已重置 %(name)s 的客户数据。"
+
+msgid "Triage Sessions"
+msgstr "引导会话"
+
+msgid "Learning Profile"
+msgstr "学习画像"
+
+msgid "Account, sign-in and roles"
+msgstr "账号、登录凭据与角色"
+
+msgid "Client-facing external ID"
+msgstr "客户端外部 ID"
+
+msgid "Nickname, avatar and mobile"
+msgstr "昵称、头像与手机号"
+
+msgid "Uploaded files (unless selected)"
+msgstr "上传的文件（除非勾选删除）"

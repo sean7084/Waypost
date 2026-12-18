@@ -225,3 +225,11 @@ class KBUploadForm(forms.Form):
                     % {'name': upload.name},
                 )
         return uploads
+
+
+class HongwenUserResetForm(forms.Form):
+    include_uploads = forms.BooleanField(
+        required=False,
+        label=_('Also delete uploaded files'),
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+    )

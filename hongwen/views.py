@@ -49,9 +49,13 @@ from django.views.generic import (
 )
 
 from companies.models import Company
-from hongwen.forms import KBUploadForm, HongwenProfileForm, HongwenProviderKeyForm, HongwenUserCreateForm
-from hongwen.models import ChatSession, Message, HongwenProfile, HongwenProviderSettings
+from hongwen.forms import (
+    KBUploadForm, HongwenProfileForm, HongwenProviderKeyForm, HongwenUserCreateForm,
+    HongwenUserResetForm,
+)
+from hongwen.models import ChatSession, Message, HongwenProfile, HongwenProviderSettings, UploadFile
 from hongwen.services import admin_chat, sse
+from hongwen.services.reset import reset_customer_state, reset_impact
 from hongwen.services.chat import (
     ChatError, ChatInputBlocked, ChatSessionNotFound, RegenerateConflict, RegenerateUnavailable,
     stream_start_meta,
@@ -171,6 +175,43 @@ class HongwenUserBumpTokenView(HongwenAdminMixin, View):
             % {'name': profile.external_id},
         )
         return redirect('hongwen:user_list')
+
+
+class HongwenUserResetView(HongwenAdminMixin, FormView):
+    """Reset a customer's conversation state so identification can be re-tested.
+
+    Unlike deletion this is allowed on staff-role accounts and on your own account: it never
+    touches authority, credentials or the client-facing external_id.
+    """
+
+    form_class = HongwenUserResetForm
+    template_name = 'hongwen/user_confirm_reset.html'
+    success_url = reverse_lazy('hongwen:user_list')
+
+    def setup(self, request, *args, **kwargs):
+        super().setup(request, *args, **kwargs)
+        self.profile = get_object_or_404(
+            HongwenProfile.objects.select_related('user', 'customer'), pk=self.kwargs['pk'])
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        include = self.request.POST.get('include_uploads') == 'on' if self.request.method == 'POST' else False
+        context['profile'] = self.profile
+        context['impact'] = reset_impact(self.profile, include_uploads=include)
+        context['upload_count'] = UploadFile.objects.filter(user=self.profile.user).count()
+        context['kept'] = [
+            _('Account, sign-in and roles'), _('Client-facing external ID'),
+            _('Nickname, avatar and mobile'), _('Uploaded files (unless selected)'),
+        ]
+        return context
+
+    def form_valid(self, form):
+        include = form.cleaned_data['include_uploads']
+        counts = reset_customer_state(self.profile, include_uploads=include)
+        logger.warning('Hongwen data reset: actor=%s target=%s counts=%s',
+                       self.request.user.username, self.profile.user.username, counts)
+        messages.success(self.request, _('Customer data reset for %(name)s.') % {'name': self.profile.external_id})
+        return super().form_valid(form)
 
 
 class HongwenUserDeleteView(HongwenAdminMixin, DeleteView):

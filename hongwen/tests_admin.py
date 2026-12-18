@@ -20,7 +20,10 @@ from django.urls.exceptions import NoReverseMatch
 
 from accounts.models import AdminRole
 from companies.models import Company
-from hongwen.models import ChatSession, KBChunk, KBDocument, Message, HongwenProfile
+from hongwen.models import (
+    ChatSession, KBChunk, KBDocument, Message, HongwenProfile,
+    TriagePlaybook, TriageSession, UploadFile, UserProfile,
+)
 from hongwen.services.llm.orchestrator import ReplyPreparation
 
 User = get_user_model()
@@ -826,3 +829,119 @@ class UserListActivityColumnTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.context['profiles']), 20)
         self.assertLess(len(ctx), 40, 'expected a bounded query count, got %d' % len(ctx))
+
+
+class UserResetTests(TestCase):
+    def setUp(self):
+        self.admin = _superadmin()
+        self.client.force_login(self.admin)
+        self.tmp_root = tempfile.mkdtemp(prefix='hongwen-test-reset-')
+        ov = override_settings(HONGWEN_PRIVATE_MEDIA_ROOT=self.tmp_root)
+        ov.enable()
+        self.addCleanup(ov.disable)
+        self.company = Company.objects.create(name='Acme Reset', code='ACMERST', tags=[Company.HONGWEN_CUSTOMER])
+        self.user, self.profile = _customer_user(username='reset_me', customer=self.company)
+        self.session = ChatSession.objects.create(user=self.user, session_id='sess_reset1')
+        Message.objects.create(
+            user=self.user, session_id='sess_reset1', role='assistant', type='text',
+            content=json.dumps({'text': '您是来自 Acme Reset 吗？',
+                                'meta': {'verifying_customer_id': self.company.id}}, ensure_ascii=False),
+        )
+
+    def _url(self, profile=None):
+        return reverse('hongwen:user_reset', args=[(profile or self.profile).pk])
+
+    def test_reset_clears_customer_and_chat_state(self):
+        UserProfile.objects.create(user=self.user)
+        response = self.client.post(self._url(), {})
+        self.assertRedirects(response, reverse('hongwen:user_list'))
+        self.profile.refresh_from_db()
+        self.assertIsNone(self.profile.customer_id)
+        self.assertEqual(ChatSession.objects.filter(user=self.user).count(), 0)
+        self.assertEqual(Message.objects.filter(user=self.user).count(), 0)
+        self.assertEqual(UserProfile.objects.filter(user=self.user).count(), 0)
+
+    def test_reset_retriggers_the_identification_greeting(self):
+        from hongwen.services import chat
+        self.client.post(self._url(), {})
+        user = User.objects.get(pk=self.user.pk)
+        state = chat.load_chat_bootstrap_state(user)
+        self.assertIn('请问您来自哪家公司', state['greeting'])
+
+    def test_reset_removes_stale_identification_meta(self):
+        from hongwen.services import chat
+        self.client.post(self._url(), {})
+        user = User.objects.get(pk=self.user.pk)
+        state = chat.load_chat_bootstrap_state(user)
+        self.assertNotIn('您是来自', state['greeting'])
+        self.assertTrue(state['latest_assistant_meta'].get('identifying'))
+
+    def test_reset_preserves_staff_authority(self):
+        staff = _it_admin(username='it_reset')
+        profile = HongwenProfile.objects.create(user=staff, external_id='it_reset')
+        self.client.post(self._url(profile), {})
+        staff.refresh_from_db()
+        profile.refresh_from_db()
+        self.assertTrue(staff.roles.filter(code='it_administrator').exists())
+        self.assertTrue(staff.check_password('pw'))
+        self.assertTrue(staff.is_active)
+        self.assertIsNone(profile.customer_id)
+
+    def test_reset_allowed_on_own_account(self):
+        own = HongwenProfile.objects.create(user=self.admin, external_id='root')
+        response = self.client.post(self._url(own), {})
+        self.assertRedirects(response, reverse('hongwen:user_list'))
+
+    def test_reset_preserves_external_id_and_uploads_by_default(self):
+        from hongwen.services.utils.file_store import private_storage, store_upload_bytes
+        upload = store_upload_bytes(
+            user=self.user, filename='voice.mp3', data=b'AUDIO', file_type='audio', mime_type='audio/mpeg',
+        )
+        name = upload.file.name
+        self.client.post(self._url(), {})
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.external_id, 'reset_me')
+        self.assertTrue(UploadFile.objects.filter(pk=upload.pk).exists())
+        self.assertTrue(private_storage().exists(name))
+
+    def test_reset_include_uploads_deletes_rows_and_blobs(self):
+        from hongwen.services.utils.file_store import private_storage, store_upload_bytes
+        upload = store_upload_bytes(
+            user=self.user, filename='voice.mp3', data=b'AUDIO', file_type='audio', mime_type='audio/mpeg',
+        )
+        name = upload.file.name
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self._url(), {'include_uploads': 'on'})
+        self.assertFalse(UploadFile.objects.filter(pk=upload.pk).exists())
+        self.assertFalse(private_storage().exists(name))
+
+    def test_reset_deletes_triage_sessions(self):
+        playbook = TriagePlaybook.objects.create(slug='reset-pb', title_zh='T', symptom_summary_zh='S')
+        TriageSession.objects.create(user=self.user, session_id='sess_reset1', playbook=playbook)
+        self.client.post(self._url(), {})
+        self.assertEqual(TriageSession.objects.filter(user=self.user).count(), 0)
+
+    def test_reset_bumps_token_version(self):
+        before = self.profile.token_version
+        self.client.post(self._url(), {})
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.token_version, before + 1)
+
+    def test_reset_get_renders_confirm_and_writes_nothing(self):
+        response = self.client.get(self._url())
+        self.assertEqual(response.status_code, 200)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.customer_id, self.company.pk)
+        self.assertTrue(Message.objects.filter(user=self.user).exists())
+
+    def test_reset_confirm_page_enumerates_impact(self):
+        response = self.client.get(self._url())
+        impact = dict(response.context['impact'])
+        self.assertEqual(impact.get('Messages'), 1)
+        self.assertEqual(impact.get('Chat Sessions'), 1)
+
+    def test_reset_denied_for_non_hongwen_admin(self):
+        self.client.force_login(_plain('nobody_reset'))
+        response = self.client.get(self._url())
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, reverse('dashboard:dashboard'))
