@@ -1,5 +1,81 @@
 # Waypost - Changelog
 
+## Release Notes v0.9.0
+
+**Version:** 0.9.0
+**Status:** Pre-release - prepared for tag `v0.9.0`; not yet tagged or deployed.
+**Focus:** Hongwen console operations and automatic customer-account binding - MINOR because the release
+adds two migrations (`accounts/0032_accountmergelog`, `hongwen/0007_hongwenprofile_previous_external_ids`).
+
+### Highlights
+
+1. **Reset Data on the Hongwen customer list (#189).** A new warning row action on `/hongwen/users/` opens a
+   confirmation page and clears a customer's conversation state - attribution (`profile.customer`), every
+   `Message` (which removes the persisted identification meta), every `ChatSession`, every `TriageSession`
+   and the learning profile - and bumps `token_version`. It preserves the account, credentials, roles and the
+   client-facing `external_id`, so it is allowed where account deletion is refused (staff-role accounts and
+   your own account). Uploaded files are kept by default; an unchecked checkbox deletes them too, with blob
+   removal deferred to `transaction.on_commit`. The next chat load asks 请问您来自哪家公司？ again.
+2. **Automatic account binding on an attested phone (#191).** When the WeChat `get-phone` exchange yields a
+   number that matches exactly one existing active account, that account absorbs the WeChat login: chat
+   history and uploads move over, the survivor keeps its authority, its `HongwenProfile` absorbs the
+   duplicate's `external_id` into `previous_external_ids` (so pre-merge uploads and TTS streams stay
+   reachable), `token_version` is bumped, and an `AccountMergeLog` row records the merge. The response is the
+   normal login payload plus `phone` and `merged: true`; the mini program stores it through the existing
+   session path. Ambiguity (0 or 2+ matches) and precondition conflicts (a survivor-owned OneToOne,
+   `CompanyUser` same-company, `WeChatIdentity (appid, openid)`, `TriageSession (user, session_id)`) are
+   logged and never raise into the customer's flow. `update_wx_user` no longer writes `mobile` from the
+   client-supplied `userInfo.phoneNumber`, so `HongwenProfile.mobile` is attested-only.
+3. **Token-version bumps now really sign a client out (#190, security).** `_tokens_for_profile` stamped `tv`
+   only on the access token, and the stock `TokenRefreshView` copies claims from the refresh token - so a
+   refreshed access token had no `tv` claim and `HongwenJWTAuthentication` (which enforces `tv` only when
+   present) accepted it. The refresh token now carries `tv` too, so a bump invalidates refreshed tokens.
+4. **Usable user picker and session search on the chat console (#187).** The admin picker navigated on every
+   native `change` (TomSelect re-dispatches it on Backspace), so clearing the selected item reloaded the
+   page mid-typing; it now uses TomSelect's `onChange` and ignores empty values. The default option shows the
+   current user's display name via the existing `me` sentinel and the actor is excluded from the list. New
+   GET session search (title or message content, scoped to the observed user, before the 20-summary cap).
+5. **Last Login on the customer directory (#188).** `wx_login` stamps `last_login` on both paths; the list
+   annotates `last_chat_at` with a correlated subquery and shows `last_login`, else a labelled
+   `Last chat: ...` fallback, else `Never`. The list is now ordered by `external_id`.
+
+### Delivered Scope
+
+- #187 picker fix + session search; #188 last-login column + `wx_login` stamp; #189 reset data;
+  #190 security: refresh token carries `tv`; #191 phone auto-binding, merge service, `--phone` finder,
+  audit log, `previous_external_ids`.
+- Housekeeping since v0.8.0 (docs / CI / tests): #177, #178, #180, #181, #182 v0.8.0 validation and
+  corrections; #179 Hongwen mini-program CI job + WS4 notice guard; #183 security docs; #184 WEB_ROUTES
+  hongwen section; #185 DATABASE_SCHEMA hongwen context; #186 automator item-8 race fixed.
+
+### Migration Files Added
+
+- `accounts/0032_accountmergelog` - CreateModel `AccountMergeLog` (audit row for every merge)
+- `hongwen/0007_hongwenprofile_previous_external_ids` - AddField `previous_external_ids` JSONField (default list)
+
+Both are additive; no data migration.
+
+### Security
+
+- Closes the `token_version` refresh bypass (#190) - the existing "force sign-out" button and Reset Data now
+  really invalidate a client.
+- `userInfo.phoneNumber` is no longer trusted for `HongwenProfile.mobile` (#191); only the WeChat-attested
+  get-phone exchange writes it.
+- Accepted risk, recorded: an automatic merge of a WeChat principal into a privileged account makes that
+  device's JWT a privileged subject. Mitigations: attested path only, unique-candidate requirement,
+  conflict refusal, `token_version` bump, audit row, never transferring authority.
+
+### Deploy notes
+
+- Take `scripts/prod_readonly_preflight.sh --with-backup` first. Deploy from a tag only.
+- Migrations are additive; rollback of code alone is safe (previous tag), a merge is not reversible by
+  rollback (database dump only).
+- After deploy verify `Config.Image`, healthz `version` / `revision`, and one real page per sub-app.
+
+### Validation
+
+To be recorded after the v0.9.0 deploy.
+
 ## Release Notes v0.8.0
 
 **Version:** 0.8.0
