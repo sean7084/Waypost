@@ -3,7 +3,7 @@
 ## Release Notes v0.9.0
 
 **Version:** 0.9.0
-**Status:** Pre-release - prepared for tag `v0.9.0`; not yet tagged or deployed.
+**Status:** Released. Tag `v0.9.0` cut from the release-prep merge `a6ef1a2` and deployed 2026-12-18 20:25 CST.
 **Focus:** Hongwen console operations and automatic customer-account binding - MINOR because the release
 adds two migrations (`accounts/0032_accountmergelog`, `hongwen/0007_hongwenprofile_previous_external_ids`).
 
@@ -74,7 +74,27 @@ Both are additive; no data migration.
 
 ### Validation
 
-To be recorded after the v0.9.0 deploy.
+Deployed **2026-12-18 20:25 CST (12:25 UTC)**. Tag `v0.9.0` = annotated object `636d5609` -> commit `a6ef1a2`
+(the release-prep merge of #192); `deploy-ecs.yml` run `50294183790`: pre-deploy checks success, deploy success.
+
+| Check | Result |
+|---|---|
+| `/healthz/` | `{"status":"ok","database":"ok","cache":"ok","version":"v0.9.0","revision":"a6ef1a2"}` |
+| Image / health | `waypost-app:v0.9.0`, container healthy |
+| `deploy.log` | `2026-12-18T20:25:49+08:00 tag v0.9.0 a6ef1a2 OK /srv/waypost/backups/pg/pre-v0.9.0-2026-12-18-202235.dump` |
+| Migrations | `accounts/0032_accountmergelog` [X], `hongwen/0007_hongwenprofile_previous_external_ids` [X] |
+| Row counts vs the preflight baseline (20:20) | identical: companies 15, inspections 201, users 21 (active 19, superusers 3, staff 2), Hongwen profiles 17, chat sessions 110, messages 157 assistant / 51 user |
+| `/zh-cn/hongwen/users/` (superuser, in-container) | 200; Last Login header present; Reset action links to `/zh-cn/hongwen/users/<pk>/reset/` |
+| `/zh-cn/hongwen/chatbot/` (superuser, in-container) | 200; picker default `value="me"`; `name="search"` input present; `查看用户会话` label absent |
+| Models / fields | `AccountMergeLog` loads; `HongwenProfile.previous_external_ids` present |
+| Preflight | `scripts/prod_readonly_preflight.sh --with-backup` -> GO (0 BLOCK, 3 known WARN); restore point `db_20261218_202108_pre.dmp` (81 tables) |
+
+**Not done in this cycle (operator's call, recorded, not applied):** the automatic phone merge on production.
+`merge_duplicate_users --phone 13311827833` dry-run identified the pair `keep sean.liu@hengji-info.com <- merge
+wx_okCNX3fxgOeS` (88 sessions, 124 messages, 5 uploads) and - by the CLI's default strict contract - refused on
+two survivor-owned OneToOne profiles; the automatic in-app binding path resolves those explicitly, and applying
+either route is left to the operator. No Reset Data POST and no merge was run on production, and the mini-program
+was not uploaded for review.
 
 ## Release Notes v0.8.0
 
