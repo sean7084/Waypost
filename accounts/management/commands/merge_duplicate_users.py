@@ -16,6 +16,7 @@ Safety:
 Usage:
   merge_duplicate_users --keep alice@x.com --merge alice@x.com_h7
   merge_duplicate_users --auto            # find "<name>_hN" -> "<name>" pairs
+  merge_duplicate_users --phone 13800138000   # find the pair by a phone number
   ... --apply                             # execute (default is dry-run)
 """
 from __future__ import annotations
@@ -24,35 +25,17 @@ import re
 from collections import Counter
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db import models as dm
-from django.db import transaction
+
+from accounts.services.merge import (
+    M2M_FIELDS, MergeConflict, merge_preconditions, merge_users, related_rows,
+)
 
 SUFFIX = re.compile(r'^(?P<base>.+)_(?:h\d+|dup\d*)$')
 
 
-def _related_rows(obj):
-    """(accessor, manager, count, on_delete_name) for every reverse relation."""
-    out = []
-    for rel in obj._meta.related_objects:
-        acc = rel.get_accessor_name()
-        if not acc:
-            continue
-        try:
-            mgr = getattr(obj, acc)
-        except Exception:
-            # Reverse OneToOne raises RelatedObjectDoesNotExist when absent.
-            continue
-        is_o2o = isinstance(rel.field, dm.OneToOneField)
-        try:
-            n = 1 if is_o2o else mgr.count()
-        except Exception:
-            continue
-        if not n:
-            continue
-        od = getattr(rel.field.remote_field, 'on_delete', None)
-        out.append((acc, mgr, n, getattr(od, '__name__', str(od)), is_o2o,
-                    rel.field.name))
-    return out
+def _has_authority(user):
+    return bool(user.has_usable_password() or user.is_staff or user.is_superuser
+                or user.roles.exists())
 
 
 class Command(BaseCommand):
@@ -63,15 +46,50 @@ class Command(BaseCommand):
         parser.add_argument('--merge', help='Username of the duplicate to absorb and delete.')
         parser.add_argument('--auto', action='store_true',
                             help='Find "<name>_hN"/"<name>_dupN" duplicates whose base exists.')
+        parser.add_argument('--phone', help='Find the pair by a phone number (normalised).')
         parser.add_argument('--apply', action='store_true',
                             help='Execute the merge (default is dry-run).')
 
     def handle(self, *args, **opts):
         from accounts.models import User
+        from utils.phone import normalise_phone
 
         apply = opts['apply']
         pairs = []
-        if opts['auto']:
+        if opts['phone']:
+            from hongwen.models import HongwenProfile
+            digits = normalise_phone(opts['phone'])
+            if not digits:
+                raise CommandError('--phone needs at least 7 digits.')
+            phone_users = {u.pk: u for u in User.objects.filter(is_active=True)
+                           if normalise_phone(u.phone_number) == digits}
+            mobile_users = {pr.user_id: pr.user for pr in HongwenProfile.objects.select_related('user')
+                            if normalise_phone(pr.mobile) == digits}
+            if len(phone_users) != 1 or len(mobile_users) != 1:
+                detail = 'User.phone_number: %s | HongwenProfile.mobile: %s' % (
+                    ', '.join(u.username for u in phone_users.values()) or '(none)',
+                    ', '.join(u.username for u in mobile_users.values()) or '(none)',
+                )
+                raise CommandError(
+                    '--phone %s: need exactly one account whose phone_number matches and one Hongwen '
+                    'profile whose mobile matches. Found %s' % (digits, detail))
+            phone_user = next(iter(phone_users.values()))
+            mobile_user = next(iter(mobile_users.values()))
+            if phone_user.pk == mobile_user.pk:
+                raise CommandError(
+                    '--phone %s: both sides are the same account (%s); nothing to merge.'
+                    % (digits, phone_user.username))
+            authoritative = [u for u in (phone_user, mobile_user) if _has_authority(u)]
+            if len(authoritative) != 1:
+                raise CommandError(
+                    '--phone %s: ambiguous direction (authority-bearing: %s); '
+                    'use --keep/--merge explicitly.'
+                    % (digits, ', '.join(u.username for u in authoritative) or 'none'))
+            survivor = authoritative[0]
+            duplicate = mobile_user if survivor.pk == phone_user.pk else phone_user
+            pairs.append((survivor, duplicate))
+            self.stdout.write(f'  phone {digits}: keep {survivor.username} <- merge {duplicate.username}')
+        elif opts['auto']:
             for u in User.objects.all().order_by('username'):
                 m = SUFFIX.match(u.username or '')
                 if not m:
@@ -93,7 +111,7 @@ class Command(BaseCommand):
                 raise CommandError('--keep and --merge must be different accounts')
             pairs.append((base, dup))
         else:
-            raise CommandError('Provide --keep and --merge, or --auto.')
+            raise CommandError('Provide --keep and --merge, --auto, or --phone.')
 
         self.stdout.write(self.style.MIGRATE_HEADING(
             f'{"APPLYING" if apply else "DRY-RUN"} — {len(pairs)} pair(s)'))
@@ -121,23 +139,16 @@ class Command(BaseCommand):
         self.stdout.write(f'    merge: active={dup.is_active} usable_pw={dup.has_usable_password()} '
                           f'email={dup.email or "(blank)"}')
 
-        conflicts = []
-        for acc, mgr, n, od, is_o2o, fname_fk in _related_rows(dup):
-            if is_o2o:
-                try:
-                    already = getattr(base, acc)
-                except Exception:
-                    already = None
-                if already is not None:
-                    conflicts.append(f'{acc}: survivor already owns one')
-                    self.stdout.write(self.style.ERROR(f'    CONFLICT {acc} (survivor owns one)'))
-                    continue
+        conflicts = merge_preconditions(base, dup)
+        for blocker in conflicts:
+            self.stdout.write(self.style.ERROR(f'    CONFLICT {blocker}'))
+
+        for acc, mgr, n, od, is_o2o, fname_fk in related_rows(dup):
             self.stdout.write(f'    move {acc}: {n}' + ('  [OneToOne]' if is_o2o else ''))
             totals[acc] += n
 
         # many-to-many on the user itself must be unioned, never replaced
-        for fname in ('roles', 'managed_companies', 'managed_divisions',
-                      'managed_locations', 'service_cities', 'groups', 'user_permissions'):
+        for fname in M2M_FIELDS:
             if not hasattr(dup, fname):
                 continue
             dup_ids = set(getattr(dup, fname).values_list('pk', flat=True))
@@ -157,23 +168,10 @@ class Command(BaseCommand):
             self.stdout.write(self.style.NOTICE('    -> would delete the duplicate account'))
             return True
 
-        with transaction.atomic():
-            for acc, mgr, n, od, is_o2o, fname_fk in _related_rows(dup):
-                if is_o2o:
-                    obj = getattr(dup, acc)
-                    setattr(obj, fname_fk, base)
-                    obj.save()
-                else:
-                    mgr.update(**{fname_fk: base})
-            for fname in ('roles', 'managed_companies', 'managed_divisions',
-                          'managed_locations', 'service_cities', 'groups', 'user_permissions'):
-                if hasattr(dup, fname):
-                    getattr(base, fname).add(*getattr(dup, fname).all())
-            # Preserve any contact detail the survivor lacks rather than discarding it.
-            for field in ('email', 'phone_number', 'chinese_name', 'wechat_id', 'department'):
-                if not getattr(base, field, None) and getattr(dup, field, None):
-                    setattr(base, field, getattr(dup, field))
-            base.save()
-            dup.delete()
+        try:
+            merge_users(base, dup, trigger='cli')
+        except MergeConflict as exc:
+            self.stdout.write(self.style.ERROR(f'    -> NOT merged: {exc}'))
+            return False
         self.stdout.write(self.style.SUCCESS('    -> merged and duplicate deleted'))
         return True
