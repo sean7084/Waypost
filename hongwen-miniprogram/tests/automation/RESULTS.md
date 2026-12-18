@@ -1,8 +1,8 @@
 # 泓问小程序 DevTools Automator 运行时测试报告
 
-- 生成时间：2026-12-11T05:12:48.159Z
+- 生成时间：2026-12-18T06:47:30.318Z
 - AppID：wxd152caad9f9c76ef（品牌「泓问」）
-- 自动化端口：ws://localhost:9425（WeChat DevTools，platform=devtools）
+- 自动化端口：ws://localhost:9420（WeChat DevTools，platform=devtools）
 - 后端：harness 自有 Django 服务 http://127.0.0.1:8001（共享 dev SQLite 与 SECRET_KEY）
 - 汇总：PASS 11 / FAIL 0 / MANUAL 1（共 12 项）
 
@@ -11,7 +11,7 @@
 - **Qwen/DashScope 账户欠费（Arrearage）**：primary embed（text-embedding-v4）、primary TTS（cosyvoice-v3-flash）、primary ASR（qwen3-asr-flash）调用返回 HTTP 400 Arrearage。
 - **Volcengine 正常**：primary text/omni/vision（doubao-seed-2-0-lite-260428）流式聊天实测打通；backup embed（doubao-embedding-vision-251215）用于 triage 种子与匹配；TTS 自动回退到 volcengine/seed-tts-2.0 实测合成成功。
 - 因 primary embed 欠费且用户的 :8000 服务不可重启，harness 另起 :8001 服务并以进程级 `PRIMARY_EMBED_MODEL=volcengine/doubao-embedding-vision-251215` 覆盖（**不修改仓库 .env / config/env.js**），客户端经 automator `evaluate` 运行时把 API origin 指向 :8001。
-- triage 种子：playbooks=["no-internet"], steps=11, customer_id=1。
+- triage 种子：playbooks=["no-internet"], steps=11, customer_id=40。
 - 流式必须连真 Django：`mockWxMethod('request')` 无法伪造 enableChunked 分帧，项 5/8 的打字机与重答均走真实 SSE。
 
 ## 逐项结果
@@ -33,10 +33,10 @@
 
 ### 1. 首页可浏览 + 自愿登录 (wx.login) — PASS
 
-- 方式：auto 耗时：19831ms
+- 方式：auto 耗时：22461ms
 - 断言/证据：
   - guest: stays on pages/index/index, notice "仅限内部员工可使用", button "微信登录", no token stored
-  - doLogin: wx.login -> /auth/wx_login -> chat, session_id=pc_sess_312d8141889e, getUserProfile calls=0
+  - doLogin: wx.login -> /auth/wx_login -> chat, session_id=pc_sess_fe03473a1da7, getUserProfile calls=0
   - returning user (stored token): homepage enters chat without any popup
   - loggedOut=1: stays on the browseable homepage, no auto re-login
 - 截图：
@@ -46,17 +46,17 @@
 
 ### 2. 头像昵称授权已移除 (无 getUserProfile) — PASS
 
-- 方式：auto 耗时：11228ms
+- 方式：auto 耗时：16202ms
 - 断言/证据：
   - source scan clean: pages/index/index.js, pages/index/index.wxml, pages/chat/chat.wxml, utils/api.js, utils/auth.js
   - login path issues no profile authorization and stores no nickname/avatar
-  - chat bootstrap session_id=pc_sess_861746e003a1
+  - chat bootstrap session_id=pc_sess_21dc24d74770
 - 截图：
   - ![02-no-profile-auth.png](screenshots/02-no-profile-auth.png)
 
 ### 3. 侧边栏可选手机号授权 (getPhoneNumber -> get-phone) — PASS
 
-- 方式：mock 耗时：8506ms
+- 方式：mock 耗时：8844ms
 - 断言/证据：
   - chat surface has no phone banner; row lives in the drawer and is 269px wide like its siblings; refusing keeps hasPhone=false
   - real backend branch: /auth/get-phone fake code -> HTTP 400 "获取手机号失败"
@@ -70,12 +70,12 @@
 
 ### 4. 会话抽屉 CRUD（新建/切换/重命名/删除当前自动 bootstrap） — PASS
 
-- 方式：auto 耗时：7453ms
+- 方式：auto 耗时：7604ms
 - 断言/证据：
-  - new: force_new created session pc_sess_4a8616747e64 (previous pc_sess_861746e003a1)
-  - select: tapped .session-item-main -> currentSessionId=pc_sess_861746e003a1
+  - new: force_new created session pc_sess_55c17c944a74 (previous pc_sess_21dc24d74770)
+  - select: tapped .session-item-main -> currentSessionId=pc_sess_21dc24d74770
   - rename: editable modal -> PATCH title="自动化重命名会话" reflected in drawer
-  - delete-current: deleted pc_sess_861746e003a1 -> auto bootstrap currentSessionId=pc_sess_4a8616747e64, removed from list
+  - delete-current: deleted pc_sess_21dc24d74770 -> auto bootstrap currentSessionId=pc_sess_55c17c944a74, removed from list
 - 截图：
   - ![04-drawer-list.png](screenshots/04-drawer-list.png)
   - ![04-drawer-renamed.png](screenshots/04-drawer-renamed.png)
@@ -83,9 +83,9 @@
 
 ### 5. 流式回复 / quick_replies / 附件预览 — PASS
 
-- 方式：auto 耗时：21951ms
+- 方式：auto 耗时：32790ms
 - 断言/证据：
-  - typewriter: reply 106 chars, 3 incremental growth samples over 76 polls (real SSE deltas)
+  - typewriter: reply 104 chars, 4 incremental growth samples over 84 polls (real SSE deltas)
   - KB empty (no documents ingested) -> used_knowledge_base=false; typewriter still works on pure provider stream
   - quick_replies: triage intake chips [iPad / iPhone | Windows 电脑 | 收银打印机 / AIO | 其他设备]
   - quick_reply tap advanced flow: attachment image + 2 next-step chips
@@ -98,7 +98,7 @@
 
 ### 6. 语音录制（电平/取消/发送/转写/自动朗读） — MANUAL
 
-- 方式：manual 耗时：4671ms
+- 方式：manual 耗时：4729ms
 - 断言/证据：
   - composer mounted (input-wrap present, meterBars=null); recording requires a real microphone (simulator has none)
   - 电平算法 estimateVoiceLevel 是 input-bar 组件方法（非导出纯函数），未纳入 vitest；真机验证电平条随音量起伏。
@@ -112,11 +112,11 @@
 
 ### 7. TTS 两路径（speak/stream 与 speak 回退）/ 停止 — PASS
 
-- 方式：mock 耗时：15024ms
+- 方式：mock 耗时：12688ms
 - 断言/证据：
   - speak fallback: /speak -> download -> persisted cache http://usr/tts_tts-automator-msg.mp3 (exists=true); Qwen primary arrears -> Volcengine seed-tts-2.0
   - stop: re-invoking playAssistantSpeech on the active message clears assistantActionState.activeMessageId
-  - speak/stream: POST -> http://127.0.0.1:8001/api/v1/hongwen/speak/stream/5c62df063b8548be990174a61f06fdb0 (model dashscope/cosyvoice-v3-flash); GET 200, 18093 bytes, audio/mpeg
+  - speak/stream: POST -> http://127.0.0.1:8001/api/v1/hongwen/speak/stream/418368e25bda4930ab09f5b35baa8454 (model dashscope/cosyvoice-v3-flash); GET 200, 41851 bytes, audio/mpeg
   - MANUAL(真机): 模拟器无声卡输出，需真机扫码确认两条路径实际可听、再次点击停止。
 - 截图：
   - ![07-tts-cached.png](screenshots/07-tts-cached.png)
@@ -126,10 +126,10 @@
 
 ### 8. 重答 regenerate（仅最新可用 / 失败回滚） — PASS
 
-- 方式：auto 耗时：26095ms
+- 方式：auto 耗时：34067ms
 - 断言/证据：
   - eligibility: regenerateAssistantMessage(older id) -> false, "仅支持重答最新回复", content unchanged
-  - chip tap regenerate: latest 1796965902142_84a86b7c145e88 re-answered (74 -> 74 chars, real SSE)
+  - chip tap regenerate: latest 1797576348677_ea37706045775 re-answered (72 -> 75 chars, real SSE)
   - rollback: mocked wx.request failure -> returns false, content restored to original
 - 截图：
   - ![08-regenerated.png](screenshots/08-regenerated.png)
@@ -137,11 +137,11 @@
 
 ### 9. 图片上传（压缩 <=15MB / pending / 随文字 mixed 提交） — PASS
 
-- 方式：mock 耗时：22734ms
+- 方式：mock 耗时：27937ms
 - 断言/证据：
-  - chooseMedia(album mock) -> real compressImage/saveFile -> http://store/nEKkRz5AlWL36a08b807772d47a6952a970f5b138ba0.jpg (21280 bytes <=15MB)
-  - upload: real wx.uploadFile /files/upload -> file_id=6cb86e793dde4b32b585525d5ca8c8f8, type=image
-  - mixed submit: text + image_file_ids=[6cb86e793dde4b32b585525d5ca8c8f8] -> type mixed SSE reply (301 chars), pending cleared
+  - chooseMedia(album mock) -> real compressImage/saveFile -> http://store/YkrTjanFviTb6a08b807772d47a6952a970f5b138ba0.jpg (21280 bytes <=15MB)
+  - upload: real wx.uploadFile /files/upload -> file_id=2be947ddecb3470396d833cfcc4a7e0c, type=image
+  - mixed submit: text + image_file_ids=[2be947ddecb3470396d833cfcc4a7e0c] -> type mixed SSE reply (314 chars), pending cleared
   - MANUAL(真机): 相册/拍照两条真实入口与系统压缩需真机扫码验证。
 - 截图：
   - ![09-pending-media.png](screenshots/09-pending-media.png)
@@ -151,7 +151,7 @@
 
 ### 10. 401 刷新（有效 refresh 重试 / 无效 refresh 回登录页） — PASS
 
-- 方式：auto 耗时：8963ms
+- 方式：auto 耗时：9341ms
 - 断言/证据：
   - valid refresh: 401 -> /api/v1/auth/token/refresh/ 200 -> new access stored, request retried OK, stayed on chat
   - invalid refresh: 401 -> refresh fails -> clearTokens + reLaunch '?loggedOut=1', prompt="已退出登录。可重新登录，或继续浏览本页介绍与示例。"
@@ -163,7 +163,7 @@
 
 ### 11. 刘海屏自定义导航栏 / 胶囊对齐 / 抽屉顶部 — PASS
 
-- 方式：mock 耗时：8501ms
+- 方式：mock 耗时：8838ms
 - 断言/证据：
   - notch metrics: statusBar=47, capsule 48..80 -> inset=47, height=34, panelTop=81; centres hamburger=64, title=64, capsule=64
   - drawer alignment: drawer style="top:81px", mask style="top:81px", drawer top=81
@@ -179,7 +179,7 @@
 
 ### 12. 审核合规：内部范围说明 + 先浏览后登录 + AI 生成显著标识 — PASS
 
-- 方式：auto 耗时：13781ms
+- 方式：auto 耗时：14535ms
 - 断言/证据：
   - guest homepage: notice "仅限内部员工可使用", AI notice "本服务内容由 AI 生成，仅供参考", 2 sample AI labels, 0 dialogs
   - chat page: standing notice "本服务内容由 AI 生成，仅供参考" + 1 per-bubble AI labels

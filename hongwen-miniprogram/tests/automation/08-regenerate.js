@@ -57,8 +57,22 @@ module.exports = {
     lib.assert(chip, '.action-chip[data-action=regenerate] rendered for latest reply');
     const beforeLatest = second.content;
     await chip.tap();
+    // `sending` is still false in the tick after tap(), and onStart clears the bubble, so
+    // waiting on the flag alone captures a half-written (or empty) reply and the later
+    // rollback comparison can never match it. Require: flag clear, text non-empty, value
+    // stable across two polls.
+    let settled = null;
     await lib.waitFor(
-      async () => ((await chat.data('sending')) === false ? true : null),
+      async () => {
+        const sending = await chat.data('sending');
+        const id = await chat.data('latestAssistantId');
+        const list = await chat.data('messages');
+        const row = list.find((x) => x.id === id);
+        const text = String((row && row.content) || '');
+        const done = sending === false && text.trim().length > 0 && settled === text;
+        settled = text;
+        return done ? true : null;
+      },
       { timeout: 120000, interval: 200, label: 'regenerate stream complete' }
     );
     const latestId = await chat.data('latestAssistantId');
