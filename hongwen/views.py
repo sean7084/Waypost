@@ -420,10 +420,11 @@ class HongwenChatbotView(HongwenAdminMixin, TemplateView):
     def get(self, request, *args, **kwargs):
         force_new = str(request.GET.get('force_new') or '').strip().lower() in {'1', 'true', 'yes', 'on'}
         requested = str(request.GET.get('session_id') or '').strip() or None
+        search = str(request.GET.get('search') or '').strip()
         target = admin_chat.resolve_console_target_user(request.user, request.GET.get('user_id'))
         try:
             state = admin_chat.load_admin_chat_state(
-                request.user, session_id=requested, force_new=force_new, target_user=target,
+                request.user, session_id=requested, force_new=force_new, target_user=target, search=search,
             )
         except ChatSessionNotFound:
             messages.error(request, _('Chat session not found.'))
@@ -440,9 +441,10 @@ class HongwenChatbotView(HongwenAdminMixin, TemplateView):
             'staff_display': request.user.get_full_name_display(),
             'target_user': target,
             'is_own_console': target == request.user,
+            'search': search,
             'composer_session_id': state['session_id'] if target == request.user else own_session,
             'user_options': User.objects.filter(hongwen_chat_sessions__isnull=False)
-                            .distinct().order_by('username'),
+                            .exclude(pk=request.user.pk).distinct().order_by('username'),
         })
         return self.render_to_response(context)
 

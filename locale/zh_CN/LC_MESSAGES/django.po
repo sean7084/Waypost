@@ -8887,12 +8887,6 @@ msgstr "发表评论"
 msgid "Removed user"
 msgstr "已删除的用户"
 
-msgid "View user sessions"
-msgstr "查看用户会话"
-
-msgid "My console"
-msgstr "我的控制台"
-
 msgid "Current session"
 msgstr "当前会话"
 
@@ -9154,3 +9148,15 @@ msgstr "未配置"
 
 msgid "stored in database"
 msgstr "已存于数据库"
+
+msgid "Search sessions"
+msgstr "搜索会话"
+
+msgid "No matching sessions."
+msgstr "没有匹配的会话。"
+
+msgid "Type to filter users"
+msgstr "输入以筛选用户"
+
+msgid "No matching users"
+msgstr "没有匹配的用户"

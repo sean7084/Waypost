@@ -83,7 +83,7 @@ def resolve_console_target_user(actor, raw_id):
 
 
 def load_admin_chat_state(user, *, session_id: Optional[str] = None, force_new: bool = False,
-                          target_user=None) -> Dict[str, Any]:
+                          target_user=None, search: str = '') -> Dict[str, Any]:
     """Admin variant of chat.load_chat_bootstrap_state (no profile dereference).
 
     ``user`` is the acting staff member; ``target_user`` selects whose sessions are
@@ -115,7 +115,7 @@ def load_admin_chat_state(user, *, session_id: Optional[str] = None, force_new: 
 
     state = serialize_chat_session_state(owner, session, restored=restored)
     state['session_summaries'] = list_chat_session_summaries(
-        owner, current_session_id=str(state.get('session_id') or ''),
+        owner, current_session_id=str(state.get('session_id') or ''), search=search,
     )
     return state
 

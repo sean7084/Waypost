@@ -130,13 +130,26 @@
             <div class="card mb-4">
                 <div class="card-body">
                     <h2 class="h6 mb-3">{% trans "Sessions" %}</h2>
-                    <label for="wq-user-picker" class="form-label small text-muted mb-1">{% trans "View user sessions" %}</label>
-                    <select id="wq-user-picker" class="form-select form-select-sm mb-3">
-                        <option value="">{% trans "My console" %}</option>
+                    <select id="wq-user-picker" class="form-select form-select-sm mb-3" aria-label="{% trans 'User' %}">
+                        <option value="me" {% if is_own_console %}selected{% endif %}>{{ staff_display }}</option>
                         {% for u in user_options %}
                         <option value="{{ u.pk }}" {% if u == target_user and not is_own_console %}selected{% endif %}>{{ u.get_full_name_display }} ({{ u.username }})</option>
                         {% endfor %}
                     </select>
+                    <form method="get" class="d-flex gap-2 mb-3">
+                        <input type="hidden" name="user_id" value="{{ target_user.pk }}">
+                        <input type="hidden" name="session_id" value="{{ session_id }}">
+                        <input type="text" name="search" class="form-control form-control-sm"
+                               placeholder="{% trans 'Search sessions' %}" value="{{ search }}" aria-label="{% trans 'Search sessions' %}">
+                        <button type="submit" class="btn btn-sm btn-outline-primary" title="{% trans 'Search' %}">
+                            <i class="fas fa-search"></i>
+                        </button>
+                        {% if search %}
+                        <a href="?user_id={{ target_user.pk }}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Clear' %}">
+                            <i class="fas fa-times"></i>
+                        </a>
+                        {% endif %}
+                    </form>
                     {% if session_summaries %}
                     <div class="list-group list-group-flush wq-session-list" id="wq-session-list">
                         {% for item in session_summaries %}
@@ -164,7 +177,7 @@
                         {% endfor %}
                     </div>
                     {% else %}
-                    <p class="text-muted small mb-0">{% trans "No sessions yet." %}</p>
+                    <p class="text-muted small mb-0">{% if search %}{% trans "No matching sessions." %}{% else %}{% trans "No sessions yet." %}{% endif %}</p>
                     {% endif %}
                 </div>
             </div>
@@ -260,7 +273,9 @@
         regenerate: "{% trans 'Regenerate' %}",
         confirmDeleteSession: "{% trans 'Delete this session and its messages?' %}",
         sessionActionFailed: "{% trans 'Session action failed.' %}",
-        noMetadata: "{% trans 'No metadata yet.' %}"
+        noMetadata: "{% trans 'No metadata yet.' %}",
+        pickerPlaceholder: "{% trans 'Type to filter users' %}",
+        pickerNoResults: "{% trans 'No matching users' %}"
     };
 
     var stream = document.getElementById('wq-chat-stream');
@@ -700,13 +715,23 @@
 
     var picker = document.getElementById('wq-user-picker');
     if (picker) {
+        // A clear/backspace is not a selection: TomSelect re-dispatches a native `change`
+        // when an item is removed, which used to reload the page mid-typing.
+        var go = function (value) {
+            if (!value) { return; }
+            window.location.assign(CHAT_BASE + '?user_id=' + encodeURIComponent(value));
+        };
         if (window.TomSelect) {
             new TomSelect(picker, { create: false, allowEmptyOption: true, maxOptions: 300,
-                searchField: ['text'], sortField: [{ field: 'text', direction: 'asc' }] });
+                searchField: ['text'], sortField: [{ field: 'text', direction: 'asc' }],
+                placeholder: MSG.pickerPlaceholder,
+                render: { no_results: function (data, escape) {
+                    return '<div class="no-results">' + escape(MSG.pickerNoResults) + '</div>';
+                } },
+                onChange: go });
+        } else {
+            picker.addEventListener('change', function () { go(picker.value); });
         }
-        picker.addEventListener('change', function () {
-            window.location.assign(CHAT_BASE + (picker.value ? '?user_id=' + encodeURIComponent(picker.value) : ''));
-        });
     }
 })();
 </script>
