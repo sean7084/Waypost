@@ -690,3 +690,45 @@ msgstr ""
 
 msgid "Last chat"
 msgstr ""
+
+msgid "Reset Data"
+msgstr ""
+
+msgid "Yes, Reset"
+msgstr ""
+
+msgid "Also delete uploaded files"
+msgstr ""
+
+msgid "The following are kept:"
+msgstr ""
+
+msgid "Reset the conversation state for \"{{ name }}\"?"
+msgstr ""
+
+msgid "This will remove:"
+msgstr ""
+
+msgid "Nothing to remove."
+msgstr ""
+
+msgid "Customer data reset for %(name)s."
+msgstr ""
+
+msgid "Triage Sessions"
+msgstr ""
+
+msgid "Learning Profile"
+msgstr ""
+
+msgid "Account, sign-in and roles"
+msgstr ""
+
+msgid "Client-facing external ID"
+msgstr ""
+
+msgid "Nickname, avatar and mobile"
+msgstr ""
+
+msgid "Uploaded files (unless selected)"
+msgstr ""
