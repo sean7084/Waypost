@@ -39,7 +39,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, OuterRef, Subquery
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
@@ -97,7 +97,15 @@ class HongwenUserListView(HongwenAdminMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        queryset = HongwenProfile.objects.select_related('user', 'customer')
+        last_message = (
+            Message.objects.filter(user=OuterRef('user_id'))
+            .order_by('-created_at', '-id').values('created_at')[:1]
+        )
+        queryset = (
+            HongwenProfile.objects.select_related('user', 'customer')
+            .annotate(last_chat_at=Subquery(last_message))
+            .order_by('external_id')
+        )
         search = self.request.GET.get('search', '').strip()
         if search:
             queryset = queryset.filter(external_id__icontains=search)
