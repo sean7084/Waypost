@@ -590,7 +590,9 @@ class HongwenSpeakStreamDownloadView(HongwenAPIView):
 
     def get(self, request, stream_id):
         entry = registries.load_tts_stream(stream_id)
-        if not entry or entry.get('external_id') != request.user.hongwen_profile.external_id:
+        profile = request.user.hongwen_profile
+        allowed_external_ids = {profile.external_id, *(profile.previous_external_ids or [])}
+        if not entry or entry.get('external_id') not in allowed_external_ids:
             return Response({'detail': 'Audio stream not found'}, status=status.HTTP_404_NOT_FOUND)
         response = HttpResponse(entry.get('audio') or b'', content_type='audio/mpeg')
         response['Cache-Control'] = 'no-store'
