@@ -60,4 +60,19 @@ describe('session storage', () => {
     expect(auth.isLoggedIn()).toBe(false);
     expect(auth.hasPhone()).toBe(false);
   });
+
+  it('storePhoneResult stores a merged session and ignores the plain phone response', () => {
+    const store = useStorage();
+    expect(auth.storePhoneResult({ status: 'success', phone: '13800138000' })).toBe(false);
+    expect(store.size).toBe(0);
+    expect(auth.isLoggedIn()).toBe(false);
+
+    const merged = { status: 'ok', merged: true, auth_token: 'a2', refresh: 'r2',
+      user: { user_id: 'u-2', external_id: 'sean.liu' } };
+    expect(auth.storePhoneResult(merged)).toBe(true);
+    expect(store.get('auth_token')).toBe('a2');
+    expect(store.get('user_id')).toBe('u-2');
+    expect(auth.isLoggedIn()).toBe(true);
+    expect(auth.getStoredUser().external_id).toBe('sean.liu');
+  });
 });

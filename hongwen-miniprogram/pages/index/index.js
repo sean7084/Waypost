@@ -95,8 +95,12 @@ Page({
       const res = await this.loginWithCode();
       auth.storeSession(res);
       this.syncAppSession();
+      let activeRes = res;
       try {
-        await api.getPhone({ code: detail.code });
+        const phoneRes = await api.getPhone({ code: detail.code });
+        // An attested phone may have merged this login into an existing account; the
+        // response then re-mints the session for the survivor.
+        if (auth.storePhoneResult(phoneRes)) activeRes = phoneRes;
         auth.setHasPhone(true);
         this.syncAppSession();
       } catch (_e) {
@@ -104,7 +108,7 @@ Page({
         wx.showToast({ title: '手机号未附加', icon: 'none' });
       }
       this.setData({ loading: false });
-      this.finishLogin(res);
+      this.finishLogin(activeRes);
     } catch (err) {
       this.reportLoginFailure(err);
     }
