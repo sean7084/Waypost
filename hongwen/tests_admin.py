@@ -782,3 +782,47 @@ class SessionSearchTests(TestCase):
     def test_empty_search_is_unchanged(self):
         response = self.client.get(reverse('hongwen:chatbot'), {'user_id': self.a_user.pk})
         self.assertEqual([s['session_id'] for s in response.context['session_summaries']], ['sess_a1'])
+
+
+class UserListActivityColumnTests(TestCase):
+    def setUp(self):
+        self.admin = _superadmin()
+        self.client.force_login(self.admin)
+
+    def test_list_shows_last_login(self):
+        from django.utils import timezone
+        user, _profile = _customer_user(username='act_login')
+        user.last_login = timezone.now()
+        user.save(update_fields=['last_login'])
+        response = self.client.get(reverse('hongwen:user_list'))
+        html = response.content.decode('utf-8')
+        self.assertContains(response, 'Last Login')
+        self.assertIn(' ago', html)
+        self.assertNotIn('Never', html)
+        self.assertNotIn('Last chat', html)
+
+    def test_list_falls_back_to_last_chat_activity(self):
+        user, _profile = _customer_user(username='act_chat')
+        ChatSession.objects.create(user=user, session_id='sess_act1')
+        Message.objects.create(user=user, session_id='sess_act1', role='user', type='text',
+                               content=json.dumps({'text': 'hello'}))
+        response = self.client.get(reverse('hongwen:user_list'))
+        html = response.content.decode('utf-8')
+        self.assertIn('Last chat', html)
+        self.assertNotIn('Never', html)
+
+    def test_list_shows_never_without_activity(self):
+        _customer_user(username='act_quiet')
+        response = self.client.get(reverse('hongwen:user_list'))
+        self.assertContains(response, 'Never')
+
+    def test_list_query_count_is_bounded(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        for i in range(22):
+            _customer_user(username='act_bulk_%02d' % i)
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get(reverse('hongwen:user_list'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context['profiles']), 20)
+        self.assertLess(len(ctx), 40, 'expected a bounded query count, got %d' % len(ctx))
