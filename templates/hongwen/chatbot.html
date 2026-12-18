@@ -136,6 +136,20 @@
                         <option value="{{ u.pk }}" {% if u == target_user and not is_own_console %}selected{% endif %}>{{ u.get_full_name_display }} ({{ u.username }})</option>
                         {% endfor %}
                     </select>
+                    <form method="get" class="d-flex gap-2 mb-3">
+                        <input type="hidden" name="user_id" value="{{ target_user.pk }}">
+                        <input type="hidden" name="session_id" value="{{ session_id }}">
+                        <input type="text" name="search" class="form-control form-control-sm"
+                               placeholder="{% trans 'Search sessions' %}" value="{{ search }}" aria-label="{% trans 'Search sessions' %}">
+                        <button type="submit" class="btn btn-sm btn-outline-primary" title="{% trans 'Search' %}">
+                            <i class="fas fa-search"></i>
+                        </button>
+                        {% if search %}
+                        <a href="?user_id={{ target_user.pk }}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Clear' %}">
+                            <i class="fas fa-times"></i>
+                        </a>
+                        {% endif %}
+                    </form>
                     {% if session_summaries %}
                     <div class="list-group list-group-flush wq-session-list" id="wq-session-list">
                         {% for item in session_summaries %}
@@ -163,7 +177,7 @@
                         {% endfor %}
                     </div>
                     {% else %}
-                    <p class="text-muted small mb-0">{% trans "No sessions yet." %}</p>
+                    <p class="text-muted small mb-0">{% if search %}{% trans "No matching sessions." %}{% else %}{% trans "No sessions yet." %}{% endif %}</p>
                     {% endif %}
                 </div>
             </div>

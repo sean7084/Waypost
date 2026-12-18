@@ -580,9 +580,6 @@ msgstr ""
 msgid "Removed user"
 msgstr "Removed user"
 
-msgid "My console"
-msgstr "My console"
-
 msgid "Current session"
 msgstr "Current session"
 
@@ -677,4 +674,16 @@ msgid "Upload File"
 msgstr ""
 
 msgid "Upload Files"
+msgstr ""
+
+msgid "Search sessions"
+msgstr ""
+
+msgid "No matching sessions."
+msgstr ""
+
+msgid "Type to filter users"
+msgstr ""
+
+msgid "No matching users"
 msgstr ""
