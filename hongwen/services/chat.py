@@ -28,6 +28,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from accounts.models import WeChatIdentity
@@ -477,11 +478,24 @@ def serialize_chat_session_summary(session: ChatSession, *, messages: List[Messa
     }
 
 
-def list_chat_session_summaries(user, *, current_session_id: str = '', limit: int = SESSION_SUMMARY_LIMIT) -> List[Dict[str, Any]]:
+def list_chat_session_summaries(user, *, current_session_id: str = '', limit: int = SESSION_SUMMARY_LIMIT, search: str = '') -> List[Dict[str, Any]]:
     sessions = list(ChatSession.objects.filter(user=user).order_by('-created_at', '-id'))
     if not sessions:
         return []
     session_ids = [str(session.session_id or '') for session in sessions if str(session.session_id or '').strip()]
+    term = (search or '').strip()
+    if term and session_ids:
+        matched = set(
+            Message.objects.filter(user=user, session_id__in=session_ids)
+            .filter(Q(content__icontains=term))
+            .values_list('session_id', flat=True)
+        )
+        titled = {
+            str(s.session_id or '') for s in sessions
+            if term.casefold() in str(s.title or '').casefold()
+        }
+        keep = matched | titled
+        session_ids = [sid for sid in session_ids if sid in keep]
     messages = (
         list(Message.objects.filter(user=user, session_id__in=session_ids).order_by('created_at', 'id'))
         if session_ids else []
