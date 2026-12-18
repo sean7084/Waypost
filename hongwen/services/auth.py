@@ -64,6 +64,10 @@ def _tokens_for_profile(profile):
     (setting it on ``refresh.access_token`` inline would mutate a throwaway).
     """
     refresh = RefreshToken.for_user(profile.user)
+    # The refresh token carries tv too: the stock TokenRefreshView builds the new
+    # access token by copying the refresh token's claims, so a refresh without tv
+    # would mint a token the tv check never sees (a bump could not sign a client out).
+    refresh['tv'] = profile.token_version
     access = refresh.access_token
     access['tv'] = profile.token_version
     return str(access), str(refresh)

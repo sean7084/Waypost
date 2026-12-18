@@ -12,7 +12,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient, APIRequestFactory
 from rest_framework_simplejwt.exceptions import AuthenticationFailed
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from accounts.models import WeChatIdentity
 from accounts.wechat import WeChatAuthError
@@ -194,8 +194,9 @@ class HongwenJWTAuthenticationTests(TestCase):
             self._authenticate(stale)
 
     def test_customer_token_without_tv_passes(self):
-        # The tv check only fires when the claim is present (spec); a customer
-        # token minted without tv (e.g. via the shared refresh endpoint) passes.
+        # The tv check only fires when the claim is present; a bare for_user token
+        # (no tv) still authenticates. Customer login and the refresh endpoint now
+        # both stamp tv, so this is a defence-in-depth boundary, not a bypass path.
         user, _profile = _make_customer()
         refresh = RefreshToken.for_user(user)
         authenticated, _token = self._authenticate(str(refresh.access_token))
@@ -247,3 +248,45 @@ class StaffDirectoryApiTests(TestCase):
         usernames = {row['username'] for row in res.data['results']}
         self.assertIn('staffer', usernames)
         self.assertNotIn('wx_external', usernames)
+
+
+class HongwenRefreshTokenTvTests(TestCase):
+    """A refreshed access token must carry the tv minted with the refresh token."""
+
+    REFRESH_URL = '/api/v1/auth/token/refresh/'
+
+    def setUp(self):
+        self.factory = APIRequestFactory()
+        self.auth = HongwenJWTAuthentication()
+        self.user, self.profile = _make_customer(username='wx_refresh')
+
+    def _post_refresh(self, refresh):
+        return self.client.post(self.REFRESH_URL, {'refresh': refresh}, content_type='application/json')
+
+    def _token_pair(self):
+        from hongwen.services.auth import _tokens_for_profile
+        return _tokens_for_profile(self.profile)
+
+    def test_refresh_access_token_carries_the_tv_claim(self):
+        _access, refresh = self._token_pair()
+        res = self._post_refresh(refresh)
+        self.assertEqual(res.status_code, 200)
+        token = AccessToken(res.data['access'])
+        self.assertEqual(token['tv'], self.profile.token_version)
+
+    def test_refreshed_token_authenticates(self):
+        _access, refresh = self._token_pair()
+        res = self._post_refresh(refresh)
+        request = self.factory.get('/', HTTP_AUTHORIZATION='Bearer ' + res.data['access'])
+        user, _token = self.auth.authenticate(request)
+        self.assertEqual(user, self.user)
+
+    def test_refresh_after_token_version_bump_is_rejected(self):
+        _access, refresh = self._token_pair()
+        self.profile.token_version += 1
+        self.profile.save(update_fields=['token_version'])
+        res = self._post_refresh(refresh)
+        self.assertEqual(res.status_code, 200)
+        request = self.factory.get('/', HTTP_AUTHORIZATION='Bearer ' + res.data['access'])
+        with self.assertRaises(AuthenticationFailed):
+            self.auth.authenticate(request)
