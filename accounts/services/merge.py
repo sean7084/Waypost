@@ -144,6 +144,7 @@ def merge_users(survivor, duplicate, *, trigger: str, phone_last4: str = '',
                     if absorbed and absorbed != surv_profile.external_id and absorbed not in prev:
                         prev.append(absorbed)
                     surv_profile.previous_external_ids = prev
+                    surv_profile.save(update_fields=['previous_external_ids', 'updated_at'])
                     dup_profile.delete()
                     counts['hongwen_profile_absorbed'] += 1
 
