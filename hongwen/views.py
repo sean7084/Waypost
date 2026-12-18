@@ -442,7 +442,7 @@ class HongwenChatbotView(HongwenAdminMixin, TemplateView):
             'is_own_console': target == request.user,
             'composer_session_id': state['session_id'] if target == request.user else own_session,
             'user_options': User.objects.filter(hongwen_chat_sessions__isnull=False)
-                            .distinct().order_by('username'),
+                            .exclude(pk=request.user.pk).distinct().order_by('username'),
         })
         return self.render_to_response(context)
 
