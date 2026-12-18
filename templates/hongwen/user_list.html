@@ -107,6 +107,9 @@
                                             <i class="fas fa-sign-out-alt"></i>
                                         </button>
                                     </form>
+                                    <a href="{% url 'hongwen:user_reset' profile.pk %}" class="btn btn-sm btn-outline-warning" title="{% trans 'Reset Data' %}">
+                                        <i class="fas fa-rotate-left"></i>
+                                    </a>
                                     <a href="{% url 'hongwen:user_delete' profile.pk %}" class="btn btn-sm btn-outline-danger" title="{% trans 'Delete' %}">
                                         <i class="fas fa-trash"></i>
                                     </a>
