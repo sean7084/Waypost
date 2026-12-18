@@ -245,6 +245,10 @@ if [ -f "$SCRIPT_DIR/census_superadmin.py" ]; then
     if grep -q 'active=False' <<< "$promo_section"; then
       warn "at least one INACTIVE account would gain is_superuser - review it explicitly"
     fi
+  elif grep -q 'Nothing to promote' "$OUT_DIR/census.txt"        && grep -Eq 'active superusers after 0030 \(must be >= 1\): [1-9]' "$OUT_DIR/census.txt"; then
+    # 0030/0031 already applied: there is no superadmin role row left to promote, and the
+    # census still proved at least one active superuser exists. Not a missing census.
+    ok "census ran: 0030/0031 already applied (no superadmin role row); active superusers present"
   else
     block "census did not run - see $OUT_DIR/census.txt (accounts/0030 elevation is not reliably reversible)"
   fi
