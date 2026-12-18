@@ -152,7 +152,10 @@ Page({
       return;
     }
     try {
-      await api.getPhone({ code: e.detail.code });
+      const phoneRes = await api.getPhone({ code: e.detail.code });
+      // An attested phone may have merged this account into an existing one; the
+      // response then re-mints the session for the survivor and we store it.
+      auth.storePhoneResult(phoneRes);
       auth.setHasPhone(true);
       this.setData({ hasPhone: true });
       const app = getApp();

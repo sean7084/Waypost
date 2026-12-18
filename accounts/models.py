@@ -1076,3 +1076,31 @@ class WeChatIdentity(models.Model):
 
     def __str__(self):
         return f'{self.user} @ {self.appid}:{self.openid}'
+
+
+class AccountMergeLog(models.Model):
+    """Audit record for a user merge (automatic phone binding or the CLI command)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    kept_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='merge_logs',
+        verbose_name=_('Kept User'),
+    )
+    merged_username = models.CharField(max_length=150, verbose_name=_('Merged Username'))
+    merged_user_id = models.UUIDField(null=True, blank=True, verbose_name=_('Merged User ID'))
+    phone_last4 = models.CharField(max_length=4, blank=True, verbose_name=_('Phone Last 4'))
+    trigger = models.CharField(max_length=32, verbose_name=_('Trigger'))
+    counts = models.JSONField(default=dict, blank=True, verbose_name=_('Counts'))
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name=_('Created At'))
+
+    class Meta:
+        verbose_name = _('Account Merge Log')
+        verbose_name_plural = _('Account Merge Logs')
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'merge {self.merged_username} -> {self.kept_user_id}'

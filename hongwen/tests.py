@@ -276,7 +276,9 @@ class UpdateWxUserServiceTests(TestCase):
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.nickname, 'Nick')
         self.assertEqual(self.profile.avatar, 'http://a/x.png')
-        self.assertEqual(self.profile.mobile, '13800000000')
+        # userInfo.phoneNumber is client-supplied and unverified: never written (attested
+        # numbers come only from the get-phone code exchange).
+        self.assertIsNone(self.profile.mobile)
         self.assertEqual(payload['status'], 'ok')
         self.assertEqual(AccessToken(payload['auth_token'])['tv'], self.profile.token_version)
 

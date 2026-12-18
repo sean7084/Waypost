@@ -61,6 +61,11 @@ class HongwenProfile(models.Model):
         max_length=128, unique=True, verbose_name=_('External ID'),
         help_text=_('Stable client-facing id; for WeChat customers this equals the username (wx_<openid[:12]>).'),
     )
+    previous_external_ids = models.JSONField(
+        default=list, blank=True,
+        verbose_name=_('Previous External IDs'),
+        help_text=_('External IDs this profile absorbed in an account merge; kept so older uploads keep authorising.'),
+    )
     nickname = models.CharField(max_length=255, null=True, blank=True, verbose_name=_('Nickname'))
     mobile = models.CharField(max_length=32, null=True, blank=True, verbose_name=_('Mobile'))
     avatar = models.CharField(max_length=512, null=True, blank=True, verbose_name=_('Avatar'))

@@ -20,6 +20,8 @@ from hongwen.services.auth import (
     HongwenOpenIDMismatch,
     HongwenPhoneError,
     HongwenPhoneUnavailable,
+    _login_response,
+    bind_by_phone,
     get_phone_number,
     update_wx_user,
     wx_login,
@@ -85,4 +87,11 @@ class HongwenGetPhoneView(APIView):
             return Response({'detail': str(exc)}, status=500)
         except HongwenPhoneError as exc:
             return Response({'detail': str(exc)}, status=400)
+        outcome = bind_by_phone(request.user, phone)
+        merged_profile = outcome.get('profile') if outcome.get('merged') else None
+        if merged_profile is not None:
+            payload = _login_response(merged_profile, 'ok')
+            payload['phone'] = phone
+            payload['merged'] = True
+            return Response(payload, status=200)
         return Response({'status': 'success', 'phone': phone}, status=200)

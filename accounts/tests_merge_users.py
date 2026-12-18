@@ -92,3 +92,65 @@ class MergeDuplicateUsersTests(TestCase):
         self._run('--apply')
         self.base.refresh_from_db()
         self.assertEqual(self.base.phone_number, '+8613900000000')
+
+
+class PhoneFinderAndMergeServiceTests(TestCase):
+    def setUp(self):
+        self.base = User.objects.create_user(username='staff_ph', password='pw')
+        self.base.phone_number = '+86 138 0013 8000'
+        self.base.save(update_fields=['phone_number'])
+        self.dup = User.objects.create_user(username='wx_phone_dup', password=None)
+        self.dup.set_unusable_password()
+        self.dup.save()
+        self.profile = HongwenProfile.objects.create(
+            user=self.dup, external_id='wx_phone_dup', mobile='13800138000')
+
+    def _run(self, *args):
+        out = StringIO()
+        call_command('merge_duplicate_users', *args, stdout=out)
+        return out.getvalue()
+
+    def test_phone_finder_matches_normalised_numbers(self):
+        text = self._run('--phone', '13800138000')
+        self.assertIn('DRY-RUN', text)
+        self.assertIn(self.dup.username, text)
+        self.assertIn(self.base.username, text)
+        self.assertTrue(User.objects.filter(pk=self.dup.pk).exists())
+
+    def test_phone_finder_refuses_ambiguous_match(self):
+        other = User.objects.create_user(username='other_ph', password='pw')
+        other.phone_number = '13800138000'
+        other.save(update_fields=['phone_number'])
+        with self.assertRaises(CommandError):
+            self._run('--phone', '13800138000')
+
+    def test_phone_finder_refuses_when_no_match(self):
+        with self.assertRaises(CommandError):
+            self._run('--phone', '13999999999')
+
+    def test_phone_finder_ignores_too_short_digits(self):
+        with self.assertRaises(CommandError):
+            self._run('--phone', '123')
+
+    def test_merge_writes_audit_log_and_bumps_token_version(self):
+        from accounts.models import AccountMergeLog
+        before_tv = self.profile.token_version
+        self._run('--phone', '13800138000', '--apply')
+        self.assertFalse(User.objects.filter(pk=self.dup.pk).exists())
+        profile = HongwenProfile.objects.get(user=self.base)
+        self.assertEqual(profile.token_version, before_tv + 1)
+        log = AccountMergeLog.objects.get()
+        self.assertEqual(log.merged_username, 'wx_phone_dup')
+        self.assertEqual(log.trigger, 'cli')
+        self.assertEqual(log.kept_user_id, self.base.pk)
+
+    def test_merge_refuses_company_user_conflict_before_writing(self):
+        from companies.models import Company, CompanyUser
+        company = Company.objects.create(name='Co', code='CO')
+        CompanyUser.objects.create(company=company, user=self.base)
+        CompanyUser.objects.create(company=company, user=self.dup)
+        with self.assertRaises(CommandError):
+            self._run('--phone', '13800138000', '--apply')
+        self.assertTrue(User.objects.filter(pk=self.dup.pk).exists())
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.user_id, self.dup.pk)

@@ -55,6 +55,17 @@ function clearSession() {
   wx.removeStorageSync(PHONE_KEY);
 }
 
+// A get-phone response normally carries only {status, phone}. When the attested
+// number merged this WeChat login into an existing account the response is a full
+// re-minted session ({auth_token, refresh, user, merged:true}): store it so the
+// client continues as the surviving account. Returns whether it did.
+function storePhoneResult(payload) {
+  const data = payload && typeof payload === 'object' ? payload : {};
+  if (!data.auth_token) return false;
+  storeSession(data);
+  return true;
+}
+
 module.exports = {
   USER_KEYS,
   PHONE_KEY,
@@ -64,4 +75,5 @@ module.exports = {
   hasPhone,
   setHasPhone,
   clearSession,
+  storePhoneResult,
 };

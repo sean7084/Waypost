@@ -176,7 +176,6 @@ def update_wx_user(user, payload):
     user_info = payload.get('userInfo') or {}
     nickname = user_info.get('nickName')
     avatar = user_info.get('avatarUrl')
-    mobile = user_info.get('phoneNumber')
     updated = []
     if nickname:
         profile.nickname = nickname
@@ -184,9 +183,8 @@ def update_wx_user(user, payload):
     if avatar:
         profile.avatar = avatar
         updated.append('avatar')
-    if mobile:
-        profile.mobile = mobile
-        updated.append('mobile')
+    # mobile is deliberately NOT taken from userInfo.phoneNumber: it is client-supplied
+    # and unverified. Only get_phone_number (a WeChat-attested code exchange) writes it.
     if updated:
         profile.save(update_fields=updated + ['updated_at'])
     return _login_response(profile, 'ok')
@@ -226,3 +224,44 @@ def get_phone_number(user, code):
     profile.mobile = phone
     profile.save(update_fields=['mobile', 'updated_at'])
     return phone
+
+
+def bind_by_phone(user, phone):
+    """Attach an attested phone to the unique existing account that already has it.
+
+    Called after get_phone_number has written the attested number. Finds active
+    accounts whose accounts.User.phone_number normalises to the same digits; only a
+    single candidate is merged into (the candidate survives, ``user`` is absorbed),
+    with the two-Hongwen-profile case resolved explicitly. Never raises into the
+    customer's flow: conflicts and ambiguity are logged and reported as merged=False.
+    """
+    from accounts.models import User
+    from accounts.services.merge import MergeConflict, merge_users
+    from utils.phone import normalise_phone
+
+    digits = normalise_phone(phone)
+    if not digits:
+        return {'merged': False}
+    candidates = [
+        u for u in User.objects.filter(is_active=True).exclude(pk=user.pk)
+        if normalise_phone(u.phone_number) == digits
+    ]
+    if len(candidates) != 1:
+        if len(candidates) > 1:
+            logger.warning('Hongwen phone bind skipped: %d accounts match phone ending %s',
+                           len(candidates), digits[-4:])
+        return {'merged': False}
+    survivor = candidates[0]
+    try:
+        merge_users(survivor, user, trigger='get_phone', phone_last4=digits[-4:],
+                    resolve_profiles=True)
+    except MergeConflict as exc:
+        logger.warning('Hongwen phone bind refused: %s', exc)
+        return {'merged': False}
+    except Exception:
+        logger.exception('Hongwen phone bind failed')
+        return {'merged': False}
+    profile = HongwenProfile.objects.filter(user=survivor).first()
+    if profile is None:
+        return {'merged': False}
+    return {'merged': True, 'profile': profile}
