@@ -496,6 +496,7 @@ def list_chat_session_summaries(user, *, current_session_id: str = '', limit: in
         }
         keep = matched | titled
         session_ids = [sid for sid in session_ids if sid in keep]
+        sessions = [s for s in sessions if str(s.session_id or '') in set(session_ids)]
     messages = (
         list(Message.objects.filter(user=user, session_id__in=session_ids).order_by('created_at', 'id'))
         if session_ids else []
