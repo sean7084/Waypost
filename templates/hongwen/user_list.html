@@ -57,6 +57,7 @@
                             <th>{% trans "Customer" %}</th>
                             <th>{% trans "Permissions" %}</th>
                             <th>{% trans "Token Version" %}</th>
+                            <th>{% trans "Last Login" %}</th>
                             <th class="text-end">{% trans "Actions" %}</th>
                         </tr>
                     </thead>
@@ -85,6 +86,15 @@
                                 {% endif %}
                             </td>
                             <td><span class="badge bg-light text-dark border">{{ profile.token_version }}</span></td>
+                            <td>
+                                {% if profile.user.last_login %}
+                                <span title="{{ profile.user.last_login }}">{{ profile.user.last_login|timesince }} {% trans "ago" %}</span>
+                                {% elif profile.last_chat_at %}
+                                <span class="text-muted" title="{{ profile.last_chat_at }}">{% trans "Last chat" %}: {{ profile.last_chat_at|timesince }} {% trans "ago" %}</span>
+                                {% else %}
+                                <span class="text-muted">{% trans "Never" %}</span>
+                                {% endif %}
+                            </td>
                             <td class="text-end">
                                 <div class="d-inline-flex gap-1">
                                     <a href="{% url 'hongwen:user_edit' profile.pk %}" class="btn btn-sm btn-outline-primary" title="{% trans 'Edit' %}">

@@ -20,6 +20,7 @@ import logging
 
 import requests
 from django.conf import settings
+from django.contrib.auth.models import update_last_login
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -135,6 +136,7 @@ def wx_login(code):
         if unionid and identity.unionid != unionid:
             identity.unionid = unionid
             identity.save(update_fields=['unionid', 'updated_at'])
+        update_last_login(None, user)
         return _login_response(profile, 'ok')
 
     with transaction.atomic():
@@ -147,6 +149,7 @@ def wx_login(code):
             user=user, appid=appid, openid=openid, unionid=session.get('unionid', ''),
         )
     logger.info('Hongwen customer registered: %s', external_id)
+    update_last_login(None, user)
     return _login_response(profile, 'new_user')
 
 

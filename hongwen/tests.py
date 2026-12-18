@@ -219,6 +219,17 @@ class WxLoginServiceTests(TestCase):
         self.assertIn('refresh', payload)
 
     @mock.patch('hongwen.services.auth.code2session', return_value=_FAKE_SESSION)
+    def test_wx_login_stamps_last_login_on_registration_and_return(self, _m):
+        payload = wx_login('code')
+        user = User.objects.get(pk=payload['user']['user_id'])
+        self.assertIsNotNone(user.last_login)
+        first = user.last_login
+        wx_login('code')
+        user.refresh_from_db()
+        self.assertIsNotNone(user.last_login)
+        self.assertGreaterEqual(user.last_login, first)
+
+    @mock.patch('hongwen.services.auth.code2session', return_value=_FAKE_SESSION)
     def test_existing_user_returns_ok(self, _m):
         user, profile = _make_customer(username=f'wx_{_OPENID[:12]}')
         payload = wx_login('code')

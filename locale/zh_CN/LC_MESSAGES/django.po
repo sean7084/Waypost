@@ -9160,3 +9160,6 @@ msgstr "输入以筛选用户"
 
 msgid "No matching users"
 msgstr "没有匹配的用户"
+
+msgid "Last chat"
+msgstr "最近对话"
