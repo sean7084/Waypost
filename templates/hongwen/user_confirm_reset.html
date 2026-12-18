@@ -1,0 +1,58 @@
+{% extends "base/base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Reset Data" %} - Waypost{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-lg-6">
+            <div class="card border-warning">
+                <div class="card-body">
+                    <h1 class="h4 mb-3">
+                        <i class="fas fa-rotate-left text-warning me-2"></i>
+                        {% trans "Reset Data" %}
+                    </h1>
+                    <p>
+                        {% blocktrans with name=profile.external_id %}Reset the conversation state for "{{ name }}"?{% endblocktrans %}
+                    </p>
+                    <p class="fw-semibold mb-1">{% trans "This will remove:" %}</p>
+                    <ul class="small mb-2">
+                        {% for label, count in impact %}
+                        <li>{{ label }}: {{ count }}</li>
+                        {% empty %}
+                        <li>{% trans "Nothing to remove." %}</li>
+                        {% endfor %}
+                    </ul>
+                    <p class="fw-semibold mb-1">{% trans "The following are kept:" %}</p>
+                    <ul class="small mb-2">
+                        {% for item in kept %}
+                        <li>{{ item }}</li>
+                        {% endfor %}
+                    </ul>
+                    <form method="post">
+                        {% csrf_token %}
+                        {% if upload_count %}
+                        <div class="form-check mb-3">
+                            {{ form.include_uploads }}
+                            <label class="form-check-label" for="{{ form.include_uploads.id_for_label }}">
+                                {% trans "Also delete uploaded files" %} ({{ upload_count }})
+                            </label>
+                        </div>
+                        {% endif %}
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-warning">
+                                <i class="fas fa-rotate-left me-1"></i>
+                                {% trans "Yes, Reset" %}
+                            </button>
+                            <a href="{% url 'hongwen:user_list' %}" class="btn btn-outline-secondary">
+                                {% trans "Cancel" %}
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
