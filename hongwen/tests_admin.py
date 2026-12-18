@@ -711,8 +711,74 @@ class AdminCrossUserChatTests(TestCase):
         response = self.client.get(reverse('hongwen:chatbot'), {'user_id': '00000000-0000-0000-0000-000000000000'})
         self.assertEqual(response.status_code, 404)
 
+    def test_picker_default_option_is_the_current_user(self):
+        response = self.client.get(reverse('hongwen:chatbot'))
+        html = response.content.decode('utf-8')
+        self.assertIn('value="me"', html)
+        self.assertIn(self.admin.get_full_name_display(), html)
+
+    def test_picker_excludes_the_actor(self):
+        from hongwen.services import admin_chat
+        admin_chat.create_admin_session(self.admin)
+        response = self.client.get(reverse('hongwen:chatbot'))
+        options = list(response.context['user_options'])
+        self.assertNotIn(self.admin, options)
+        self.assertIn(self.customer, options)
+
+    def test_own_user_id_selects_the_default_option(self):
+        response = self.client.get(reverse('hongwen:chatbot'), {'user_id': self.admin.pk})
+        self.assertTrue(response.context['is_own_console'])
+
     def test_plain_user_cannot_open_the_console(self):
         self.client.force_login(_plain('nobody_console'))
         response = self.client.get(reverse('hongwen:chatbot'))
         self.assertEqual(response.status_code, 302)
         self.assertRedirects(response, reverse('dashboard:dashboard'))
+
+
+class SessionSearchTests(TestCase):
+    """Session search stays inside the observed user's sessions."""
+
+    def setUp(self):
+        self.admin = _superadmin()
+        self.a_user, _pa = _customer_user(username='observe_a')
+        self.b_user, _pb = _customer_user(username='observe_b')
+        ChatSession.objects.create(user=self.a_user, session_id='sess_a1')
+        ChatSession.objects.create(user=self.b_user, session_id='sess_b1')
+        Message.objects.create(
+            user=self.a_user, session_id='sess_a1', role='user', type='text',
+            content=json.dumps({'text': 'printer jam alpha-unique'}),
+        )
+        Message.objects.create(
+            user=self.b_user, session_id='sess_b1', role='user', type='text',
+            content=json.dumps({'text': 'beta-unique question'}),
+        )
+        self.client.force_login(self.admin)
+
+    def test_search_filters_within_the_observed_user(self):
+        response = self.client.get(
+            reverse('hongwen:chatbot'), {'user_id': self.a_user.pk, 'search': 'alpha-unique'},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([s['session_id'] for s in response.context['session_summaries']], ['sess_a1'])
+
+    def test_search_matches_session_title(self):
+        ChatSession.objects.create(user=self.a_user, session_id='sess_a2', title='Special title omega')
+        response = self.client.get(
+            reverse('hongwen:chatbot'), {'user_id': self.a_user.pk, 'search': 'omega'},
+        )
+        self.assertEqual([s['session_id'] for s in response.context['session_summaries']], ['sess_a2'])
+
+    def test_search_does_not_leak_other_users(self):
+        response = self.client.get(
+            reverse('hongwen:chatbot'), {'user_id': self.a_user.pk, 'search': 'beta-unique'},
+        )
+        self.assertEqual(list(response.context['session_summaries']), [])
+        other = self.client.get(
+            reverse('hongwen:chatbot'), {'user_id': self.b_user.pk, 'search': 'alpha-unique'},
+        )
+        self.assertEqual(list(other.context['session_summaries']), [])
+
+    def test_empty_search_is_unchanged(self):
+        response = self.client.get(reverse('hongwen:chatbot'), {'user_id': self.a_user.pk})
+        self.assertEqual([s['session_id'] for s in response.context['session_summaries']], ['sess_a1'])
