@@ -578,14 +578,14 @@ msgid "Post comment"
 msgstr ""
 
 msgid "Removed user"
-msgid "View user sessions"
-msgstr "View user sessions"
+msgstr "Removed user"
 
 msgid "My console"
 msgstr "My console"
 
 msgid "Current session"
 msgstr "Current session"
+
 msgid "Waypost Users"
 msgstr "Waypost Users"
 

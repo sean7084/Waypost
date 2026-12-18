@@ -8887,9 +8887,6 @@ msgstr "发表评论"
 msgid "Removed user"
 msgstr "已删除的用户"
 
-msgid "View user sessions"
-msgstr "查看用户会话"
-
 msgid "My console"
 msgstr "我的控制台"
 
