@@ -25,6 +25,15 @@
             />
           </block>
 
+          <block wx:elif="{{item.type === 'video'}}">
+            <video
+              class="video"
+              src="{{item.content.filePath}}"
+              object-fit="contain"
+              show-fullscreen-btn
+            />
+          </block>
+
           <block wx:elif="{{item.type === 'audio'}}">
             <view
               wx:if="{{item.content.filePath && item.content.playable !== false && !brokenAudioMap[item.id]}}"

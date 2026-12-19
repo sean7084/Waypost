@@ -710,13 +710,16 @@ class FileUploadTests(_PrivateMediaMixin, _CustomerAPIMixin, TestCase):
         self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(res.data['type'], 'audio')
 
-    def test_upload_video_422(self):
+    def test_upload_video_accepted(self):
+        # Video moderation is deferred by operator decision (2026-12-19): the clip is stored
+        # (file_type='video') for a later moderation pass; the models are already moderated.
         res = self.client.post(
             _UPLOAD_URL, {'file': _upload_file('clip.mp4', b'video', 'video/mp4'), 'type': 'video'},
             format='multipart',
         )
-        self.assertEqual(res.status_code, 422)
-        self.assertFalse(UploadFile.objects.exists())
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data['type'], 'video')
+        self.assertTrue(UploadFile.objects.filter(file_type='video').exists())
 
     def test_upload_invalid_type_422(self):
         res = self.client.post(_UPLOAD_URL, {'file': _upload_file(), 'type': 'document'}, format='multipart')
@@ -1058,6 +1061,49 @@ class HistoryExpansionTests(_PrivateMediaMixin, _CustomerAPIMixin, TestCase):
         rows = self.client.get(_BOOTSTRAP_URL, {'session_id': 'sess_img'}).data['messages']
         self.assertEqual(rows[0]['type'], 'text')
         self.assertEqual(rows[0]['content'], '图片消息')
+
+    def test_mixed_expands_video_to_a_video_row(self):
+        video = store_upload_bytes(
+            user=self.user, filename='clip.mp4', data=b'mp4', file_type='video',
+            mime_type='video/mp4', duration_seconds=12,
+        )
+        ChatSession.objects.create(session_id='sess_vid', user=self.user)
+        message = Message.objects.create(
+            user=self.user, session_id='sess_vid', role='user', type='mixed',
+            content=json.dumps({
+                'type': 'mixed',
+                'content': {'text': '看视频', 'video_file_ids': [video.file_id]},
+                'session_id': 'sess_vid',
+            }),
+        )
+        rows = self.client.get(_BOOTSTRAP_URL, {'session_id': 'sess_vid'}).data['messages']
+        video_rows = [r for r in rows if r['type'] == 'video']
+        self.assertEqual(len(video_rows), 1)
+        self.assertEqual(video_rows[0]['id'], f'{message.id}:video:0')
+        self.assertEqual(video_rows[0]['content']['filePath'], f'/api/uploads/{video.file_id}__clip.mp4')
+        self.assertEqual(video_rows[0]['content']['duration'], 12)
+        self.assertTrue(any(r['type'] == 'text' and r['content'] == '看视频' for r in rows))
+
+    def test_video_message_without_upload_falls_back_to_text(self):
+        ChatSession.objects.create(session_id='sess_vid2', user=self.user)
+        Message.objects.create(
+            user=self.user, session_id='sess_vid2', role='user', type='video',
+            content=json.dumps({'type': 'video', 'content': {'file_id': 'missing'}, 'session_id': 'sess_vid2'}),
+        )
+        rows = self.client.get(_BOOTSTRAP_URL, {'session_id': 'sess_vid2'}).data['messages']
+        self.assertEqual(rows[0]['type'], 'text')
+        self.assertEqual(rows[0]['content'], '视频消息')
+
+    def test_mixed_video_without_upload_keeps_the_text_summary(self):
+        ChatSession.objects.create(session_id='sess_vid3', user=self.user)
+        Message.objects.create(
+            user=self.user, session_id='sess_vid3', role='user', type='mixed',
+            content=json.dumps({
+                'type': 'mixed', 'content': {'video_file_ids': ['missing']}, 'session_id': 'sess_vid3',
+            }),
+        )
+        rows = self.client.get(_BOOTSTRAP_URL, {'session_id': 'sess_vid3'}).data['messages']
+        self.assertTrue(any(r['type'] == 'text' and '1' in str(r['content']) for r in rows))
 
     def test_assistant_meta_attachments_caption_normalized(self):
         ChatSession.objects.create(session_id='sess_meta', user=self.user)

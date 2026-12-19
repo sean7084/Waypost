@@ -167,11 +167,23 @@ describe('endpoint contract', () => {
     expect(m.calls.uploadFile[1].formData).toEqual({ type: 'audio' });
   });
 
-  it('refuses a video upload before any network call', async () => {
+  it('uploads a video with type=video', async () => {
+    const m = use({
+      uploadResponses: [
+        { statusCode: 200, data: JSON.stringify({ file_id: 'f-vid', type: 'video' }) },
+      ],
+    });
+    const res = await api.uploadFileOnly({ type: 'video', filePath: 'wxfile://tmp/a.mp4' });
+    expect(res.file_id).toBe('f-vid');
+    expect(m.calls.uploadFile).toHaveLength(1);
+    expect(m.calls.uploadFile[0].formData).toEqual({ type: 'video' });
+    expect(api.UPLOAD_TYPES).toEqual(['image', 'audio', 'video']);
+  });
+
+  it('refuses an unsupported upload type before any network call', async () => {
     const m = use({ uploadResponses: [] });
-    await expect(api.uploadFileOnly({ type: 'video', filePath: 'wxfile://tmp/a.mp4' })).rejects.toThrow('不支持的上传类型');
+    await expect(api.uploadFileOnly({ type: 'document', filePath: 'wxfile://tmp/a.pdf' })).rejects.toThrow('不支持的上传类型');
     expect(m.calls.uploadFile).toHaveLength(0);
-    expect(api.UPLOAD_TYPES).toEqual(['image', 'audio']);
   });
 
   it('rejects an upload answer without file_id', async () => {

@@ -4,13 +4,12 @@
 // Streaming turns go through utils/sse.js (wx.request enableChunked); everything
 // else through utils/request.js (Bearer + single 401 refresh-and-retry).
 //
-// Video is deliberately absent: the backend answers 422 for type=video because
-// WeChat's video moderation verdict arrives asynchronously, after the clip would
-// already have reached the agent (api/hongwen_views.py CHAT_UPLOAD_UNSUPPORTED_TYPES).
+// Video is accepted since 2026-12-19: the models are moderated and clips are retained
+// in private storage for a later moderation pass (api/hongwen_views.py CHAT_UPLOAD_TYPES).
 const request = require('./request');
 const sse = require('./sse');
 
-const UPLOAD_TYPES = ['image', 'audio'];
+const UPLOAD_TYPES = ['image', 'audio', 'video'];
 
 function call(handler, payload) {
   if (typeof handler === 'function') handler(payload);

@@ -87,10 +87,12 @@ logger = logging.getLogger(__name__)
 # Hongwen chat attachments keep the helpdesk's own 15MB cap (main.py:1779) - NOT
 # the staff mini-program's MAX_UPLOAD_SIZE (5MB): phone photos and voice notes
 # are routinely larger, and nginx bounds the whole multipart body at 20m.
-CHAT_UPLOAD_TYPES = {'image', 'audio'}
-# Video is refused for the first release: WeChat only offers an asynchronous
-# video check whose verdict arrives after the clip reached the agent (main.py:1780).
-CHAT_UPLOAD_UNSUPPORTED_TYPES = {'video'}
+CHAT_UPLOAD_TYPES = {'image', 'audio', 'video'}
+# Video was refused in the first release because WeChat's video check is asynchronous
+# (verdict after the clip reached the agent). Accepted since 2026-12-19 by operator
+# decision: the models are already moderated, and clips are retained in private storage
+# (UploadFile.file_type='video') so a later moderation layer can sweep them.
+CHAT_UPLOAD_UNSUPPORTED_TYPES = set()
 CHAT_UPLOAD_MAX_BYTES = 15 * 1024 * 1024
 
 # Extensions Volcengine file ASR accepts without an ffmpeg conversion (main.py:993).
@@ -369,6 +371,12 @@ class HongwenFileUploadView(HongwenAPIView):
                     {'detail': str(_('图片包含不适宜内容，无法发送'))},
                     status=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 )
+
+        if file_type == 'video':
+            # Video moderation is deferred: WeChat only offers an asynchronous media check
+            # whose verdict arrives after the clip; the clip is stored (file_type='video')
+            # so a later moderation pass can enumerate it.
+            logger.info('Accepted video upload from user %s for deferred moderation', request.user.id)
 
         original_filename = os.path.basename(uploaded.name or '') or f'{file_type}-attachment'
         stored = store_upload_bytes(

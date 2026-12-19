@@ -303,6 +303,18 @@ def _frontend_image_message(*, message_id: str, role: str, upload: Optional[Uplo
     }
 
 
+def _frontend_video_message(*, message_id: str, role: str, upload: Optional[UploadFile]) -> Optional[Dict[str, Any]]:
+    video_url = upload_public_url(upload)
+    if not video_url:
+        return None
+    return {
+        'id': message_id,
+        'role': role,
+        'type': 'video',
+        'content': {'filePath': video_url, 'duration': int(getattr(upload, 'duration_seconds', 0) or 0)},
+    }
+
+
 def _serialize_frontend_user_message(message: Message, *, upload_lookup: Dict[str, UploadFile]) -> List[Dict[str, Any]]:
     payload = _message_payload(message)
     message_id = str(message.id)
@@ -335,6 +347,14 @@ def _serialize_frontend_user_message(message: Message, *, upload_lookup: Dict[st
             return [image_message]
         return [{'id': message_id, 'role': 'user', 'type': 'text', 'content': str(_('图片消息'))}]
 
+    if normalized_type == 'video':
+        video_payload = payload if isinstance(payload, dict) else {}
+        upload = upload_lookup.get(str(video_payload.get('file_id') or '').strip())
+        video_message = _frontend_video_message(message_id=message_id, role='user', upload=upload)
+        if video_message:
+            return [video_message]
+        return [{'id': message_id, 'role': 'user', 'type': 'text', 'content': str(_('视频消息'))}]
+
     if normalized_type == 'mixed' and isinstance(payload, dict):
         items: List[Dict[str, Any]] = []
         for index, file_id in enumerate(payload.get('image_file_ids') or []):
@@ -353,11 +373,20 @@ def _serialize_frontend_user_message(message: Message, *, upload_lookup: Dict[st
                 'id': f'{message_id}:text' if items else message_id,
                 'role': 'user', 'type': 'text', 'content': text,
             })
-        video_count = len(payload.get('video_file_ids') or [])
-        if video_count:
+        video_ids = payload.get('video_file_ids') or []
+        video_rendered = 0
+        for index, file_id in enumerate(video_ids):
+            upload = upload_lookup.get(str(file_id or '').strip())
+            video_message = _frontend_video_message(
+                message_id=f'{message_id}:video:{index}', role='user', upload=upload)
+            if video_message:
+                items.append(video_message)
+                video_rendered += 1
+        missing_videos = len(video_ids) - video_rendered
+        if missing_videos:
             items.append({
                 'id': f'{message_id}:video', 'role': 'user', 'type': 'text',
-                'content': str(_('已附加 {count} 个视频')).format(count=video_count),
+                'content': str(_('已附加 {count} 个视频')).format(count=missing_videos),
             })
         if items:
             return items
