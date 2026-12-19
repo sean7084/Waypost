@@ -116,3 +116,23 @@ class PhoneBindViewTests(TestCase):
         play = self.client.get(stream_url)
         self.assertEqual(play.status_code, 200)
         self.assertEqual(play.content, b'ID3-mp3')
+
+    def test_absorbed_profile_carries_the_attested_mobile(self):
+        # get_phone_number writes mobile onto the caller's (duplicate) profile just before
+        # the merge; the absorb branch used to delete that profile without carrying it.
+        self.dup_profile.mobile = PHONE
+        self.dup_profile.save(update_fields=['mobile'])
+        res = self._post(self.dup)
+        self.assertTrue(res.data.get('merged'))
+        self.survivor_profile.refresh_from_db()
+        self.assertEqual(self.survivor_profile.mobile, PHONE)
+
+    def test_absorbed_profile_keeps_the_survivors_mobile(self):
+        self.survivor_profile.mobile = '13900000000'
+        self.survivor_profile.save(update_fields=['mobile'])
+        self.dup_profile.mobile = PHONE
+        self.dup_profile.save(update_fields=['mobile'])
+        res = self._post(self.dup)
+        self.assertTrue(res.data.get('merged'))
+        self.survivor_profile.refresh_from_db()
+        self.assertEqual(self.survivor_profile.mobile, '13900000000')
