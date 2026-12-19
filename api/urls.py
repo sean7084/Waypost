@@ -3,7 +3,7 @@ URL configuration for Waypost REST API.
 """
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from rest_framework_simplejwt.views import TokenRefreshView
+from .auth_refresh import WaypostTokenRefreshView
 
 from .views import (
     UserViewSet, CompanyViewSet, LocationViewSet,
@@ -44,7 +44,7 @@ urlpatterns = [
     path('auth/wechat/bind/', WeChatBindView.as_view(), name='wechat-bind'),
     path('auth/wechat/login/', WeChatLoginView.as_view(), name='wechat-login'),
     path('auth/wechat/profile/', WeChatProfileCompleteView.as_view(), name='wechat-profile'),
-    path('auth/token/refresh/', TokenRefreshView.as_view(), name='token-refresh'),
+    path('auth/token/refresh/', WaypostTokenRefreshView.as_view(), name='token-refresh'),
 
     # Hongwen (泓问) customer helpdesk authentication. Business endpoints (chat,
     # upload, KB, triage) are added in PR4.

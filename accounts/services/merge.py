@@ -144,7 +144,15 @@ def merge_users(survivor, duplicate, *, trigger: str, phone_last4: str = '',
                     if absorbed and absorbed != surv_profile.external_id and absorbed not in prev:
                         prev.append(absorbed)
                     surv_profile.previous_external_ids = prev
-                    surv_profile.save(update_fields=['previous_external_ids', 'updated_at'])
+                    # get_phone_number wrote the attested mobile onto THIS profile moments
+                    # before the merge; dropping the profile would discard the number.
+                    changed = ['previous_external_ids', 'updated_at']
+                    for field in ('mobile', 'nickname', 'avatar'):
+                        value = getattr(dup_profile, field, None)
+                        if value and not getattr(surv_profile, field, None):
+                            setattr(surv_profile, field, value)
+                            changed.append(field)
+                    surv_profile.save(update_fields=changed)
                     dup_profile.delete()
                     counts['hongwen_profile_absorbed'] += 1
 

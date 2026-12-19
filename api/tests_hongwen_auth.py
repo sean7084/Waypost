@@ -281,6 +281,14 @@ class HongwenRefreshTokenTvTests(TestCase):
         user, _token = self.auth.authenticate(request)
         self.assertEqual(user, self.user)
 
+    def test_refresh_for_a_deleted_user_is_401_not_500(self):
+        # A merged-away account may still hold a refresh token. The stock serializer does
+        # User.objects.get(...) and raises DoesNotExist -> 500; we answer 401 instead.
+        _access, refresh = self._token_pair()
+        self.user.delete()
+        res = self._post_refresh(refresh)
+        self.assertEqual(res.status_code, 401)
+
     def test_refresh_after_token_version_bump_is_rejected(self):
         _access, refresh = self._token_pair()
         self.profile.token_version += 1
