@@ -196,6 +196,7 @@ class UploadFile(models.Model):
     class FileType(models.TextChoices):
         AUDIO = 'audio', _('Audio')
         IMAGE = 'image', _('Image')
+        VIDEO = 'video', _('Video')
 
     file_id = models.CharField(max_length=32, unique=True, default=_uuid4_hex, editable=False, verbose_name=_('File ID'))
     user = models.ForeignKey(

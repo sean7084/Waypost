@@ -283,15 +283,13 @@ class ApiContractTests(SimpleTestCase):
         self.assertIn("wx.uploadFile", request_source)
         self.assertIn("JSON.parse(res.data)", request_source, "uploadFile answers with a JSON string body")
 
-    def test_video_upload_is_removed(self):
+    def test_video_upload_is_supported(self):
         api_source = _read(API_JS)
-        self.assertIn("const UPLOAD_TYPES = ['image', 'audio'];", api_source)
-        offenders = []
-        for path in _shipped_js_files():
-            text = _read(path)
-            if "video_file_ids" in text or re.search(r"type:\s*'video'", text):
-                offenders.append(_relative(path))
-        self.assertEqual(offenders, [], "video upload was cut from the contract: " + ", ".join(offenders))
+        self.assertIn("const UPLOAD_TYPES = ['image', 'audio', 'video'];", api_source)
+        combined = "\n".join(_read(path) for path in _shipped_js_files())
+        self.assertIn("video_file_ids", combined)
+        self.assertIn("mediaType: ['video']", combined)
+        # Image picking is unchanged.
         self.assertIn("mediaType: ['image']", _read(IMAGE_JS))
 
     def test_streaming_uses_enable_chunked_and_on_chunk_received(self):
