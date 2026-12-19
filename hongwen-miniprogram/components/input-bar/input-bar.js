@@ -101,10 +101,12 @@ Component({
 
     openMore() {
       wx.showActionSheet({
-        itemList: ['从相册选择图片', '拍照'],
+        itemList: ['从相册选择图片', '拍照', '从相册选择视频', '拍摄视频'],
         success: (res) => {
           if (res.tapIndex === 0) this.chooseMedia('album');
           else if (res.tapIndex === 1) this.chooseMedia('camera');
+          else if (res.tapIndex === 2) this.chooseVideo('album');
+          else if (res.tapIndex === 3) this.chooseVideo('camera');
         },
       });
     },
@@ -116,7 +118,24 @@ Component({
         const paths = await image.pickPhotos({ count: 1, sourceType: [source] });
         const filePath = paths && paths[0];
         if (!filePath) return;
-        this.triggerEvent('send-media', { filePath, previewPath: filePath, textDraft });
+        this.triggerEvent('send-media', { filePath, previewPath: filePath, textDraft, mediaType: 'image' });
+        if (textDraft) this.setData({ text: '', hasTextDraft: false });
+      } catch (_e) {
+        // cancelled picker
+      }
+    },
+
+    async chooseVideo(source) {
+      const textDraft = this.data.text.trim();
+      try {
+        const picked = await image.pickVideo({ sourceType: [source] });
+        if (!picked || !picked.filePath) return;
+        this.triggerEvent('send-media', {
+          filePath: picked.filePath,
+          previewPath: picked.thumbPath || '',
+          textDraft,
+          mediaType: 'video',
+        });
         if (textDraft) this.setData({ text: '', hasTextDraft: false });
       } catch (_e) {
         // cancelled picker

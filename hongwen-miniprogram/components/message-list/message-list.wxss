@@ -85,6 +85,12 @@
   border-radius: var(--wp-radius-lg);
 }
 
+.video {
+  width: 480rpx;
+  height: 360rpx;
+  border-radius: var(--wp-radius-lg);
+}
+
 /* --- voice note row ------------------------------------------------------ */
 .audio {
   display: flex;

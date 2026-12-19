@@ -837,7 +837,7 @@ Page({
     this.appendMessage({ id: nextId(), role: 'user', type: 'text', content: text });
 
     if (this.data.pendingMediaFileId) {
-      const reply = await this.callMixedBackend({ text, imageFileIds: [this.data.pendingMediaFileId] });
+      const reply = await this.callMixedBackend({ text, ...this.pendingAttachmentFields() });
       if (reply) this.clearPendingMedia();
       return;
     }
@@ -893,42 +893,49 @@ Page({
     if (!filePath) return;
     const previewPath = payload.previewPath || filePath;
     const textDraft = String(payload.textDraft || '').trim();
+    const mediaType = payload.mediaType === 'video' ? 'video' : 'image';
 
     this.appendMessage({
       id: nextId(),
       role: 'user',
-      type: 'image',
+      type: mediaType,
       content: { filePath, previewPath },
     });
 
-    await this.uploadMediaAsPending(filePath, previewPath);
+    await this.uploadMediaAsPending(filePath, previewPath, mediaType);
     if (!this.data.pendingMediaFileId) return;
 
     if (textDraft) {
-      const reply = await this.callMixedBackend({ text: textDraft, imageFileIds: [this.data.pendingMediaFileId] });
+      const reply = await this.callMixedBackend({ text: textDraft, ...this.pendingAttachmentFields() });
       if (reply) this.clearPendingMedia();
     } else {
-      toast('图片已附加，请发送文字或语音一起提交');
+      toast(mediaType === 'video' ? '视频已附加，请发送文字或语音一起提交' : '图片已附加，请发送文字或语音一起提交');
     }
   },
 
-  async uploadMediaAsPending(filePath, previewPath = '') {
+  async uploadMediaAsPending(filePath, previewPath = '', mediaType = 'image') {
     if (!this.requireCustomer()) return;
     this.setData({ sending: true });
     this.syncMessageUi();
     try {
-      const uploaded = await api.uploadFileOnly({ type: 'image', filePath });
+      const uploaded = await api.uploadFileOnly({ type: mediaType, filePath });
       this.setData({
         pendingMediaFileId: uploaded.file_id,
         pendingMediaPreviewPath: previewPath || filePath,
-        pendingMediaType: 'image',
+        pendingMediaType: mediaType,
       });
     } catch (_e) {
-      toast('图片上传失败');
+      toast(mediaType === 'video' ? '视频上传失败' : '图片上传失败');
     } finally {
       this.setData({ sending: false });
       this.syncMessageUi();
     }
+  },
+
+  pendingAttachmentFields() {
+    if (!this.data.pendingMediaFileId) return {};
+    const key = this.data.pendingMediaType === 'video' ? 'videoFileIds' : 'imageFileIds';
+    return { [key]: [this.data.pendingMediaFileId] };
   },
 
   async transcribeVoiceMessage(filePath) {
@@ -955,7 +962,7 @@ Page({
         if (this.data.pendingMediaFileId) {
           const reply = await this.callMixedBackend({
             text: transcript,
-            imageFileIds: [this.data.pendingMediaFileId],
+            ...this.pendingAttachmentFields(),
             autoSpeakReply: true,
           });
           if (reply) this.clearPendingMedia();
@@ -969,7 +976,7 @@ Page({
       if (this.data.pendingMediaFileId) {
         const reply = await this.callMixedBackend({
           audioFileId: uploaded.file_id,
-          imageFileIds: [this.data.pendingMediaFileId],
+          ...this.pendingAttachmentFields(),
           autoSpeakReply: true,
         });
         if (reply) this.clearPendingMedia();
@@ -988,10 +995,11 @@ Page({
     }
   },
 
-  async callMixedBackend({ text, imageFileIds, audioFileId, autoSpeakReply = false }) {
+  async callMixedBackend({ text, imageFileIds, videoFileIds, audioFileId, autoSpeakReply = false }) {
     const content = {};
     if (text && String(text).trim()) content.text = String(text).trim();
     if (imageFileIds && imageFileIds.length) content.image_file_ids = imageFileIds;
+    if (videoFileIds && videoFileIds.length) content.video_file_ids = videoFileIds;
     if (audioFileId) content.audio_file_id = audioFileId;
     return this.streamReply({ type: 'mixed', content, autoSpeakReply });
   },

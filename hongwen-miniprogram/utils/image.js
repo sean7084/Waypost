@@ -66,8 +66,6 @@ async function compressAndSave(tempFilePath) {
 async function pickPhotos({ count = 1, sourceType = ['album', 'camera'] } = {}) {
   const res = await chooseMedia({
     count,
-    // Image only: WeChat's video moderation is asynchronous, so a clip could not
-    // be checked before it reached the agent (backend answers 422 for video).
     mediaType: ['image'],
     sourceType,
     sizeType: ['compressed'],
@@ -76,4 +74,20 @@ async function pickPhotos({ count = 1, sourceType = ['album', 'camera'] } = {}) 
   return Promise.all((res.tempFiles || []).map((f) => compressAndSave(f.tempFilePath)));
 }
 
-module.exports = { pickPhotos, compressAndSave, MAX_LONG_EDGE, QUALITY };
+// Pick one video. Resolves { filePath, thumbPath } and rejects on cancel.
+// WeChat compresses the clip on pick (60s cap); the backend stores it for a later
+// moderation pass. Keep pages/components on this helper, never on wx.chooseMedia.
+async function pickVideo({ sourceType = ['album', 'camera'] } = {}) {
+  const res = await chooseMedia({
+    count: 1,
+    mediaType: ['video'],
+    sourceType,
+    maxDuration: 60,
+    camera: 'back',
+  });
+  const file = (res.tempFiles || [])[0] || {};
+  if (!file.tempFilePath) throw new Error('chooseMedia returned no video');
+  return { filePath: file.tempFilePath, thumbPath: file.thumbTempFilePath || '' };
+}
+
+module.exports = { pickPhotos, pickVideo, compressAndSave, MAX_LONG_EDGE, QUALITY };
