@@ -1,5 +1,56 @@
 # Waypost - Changelog
 
+## Release Notes v0.10.0
+
+**Version:** 0.10.0
+**Status:** Pre-release - prepared for tag `v0.10.0`; not yet tagged or deployed.
+**Focus:** video attachments and the phone-binding follow-up fixes - MINOR because the release adds one
+state-only migration (`hongwen/0008_alter_uploadfile_file_type`).
+
+### Highlights
+
+1. **Video attachments (#196).** Video was refused because WeChat's video moderation is asynchronous.
+   Accepted since 2026-12-19 by operator decision (the models are already moderated); clips are retained
+   in private storage (`UploadFile.file_type='video'`) for a later moderation layer. `FileType.VIDEO`
+   (state-only AlterField), the API gate lifted (15MB cap unchanged, `imgSecCheck` stays image-only, a
+   deferred-moderation log line on upload), history expands mixed/single video messages into playable
+   `video` rows, and the mini program gained a video picker (`utils/image.js pickVideo`, `+` action-sheet
+   entries, `videoFileIds` in the mixed payload, `<video>` bubble in message-list).
+2. **Phone-binding follow-ups (#195).** The automatic merge absorbed the WeChat profile but discarded the
+   just-attested `mobile`, because `get_phone_number` wrote it onto the profile that was then deleted;
+   `mobile`, `nickname` and `avatar` are now carried onto the survivor when it lacks them (never
+   overwriting). A refresh token whose user was deleted (merged away) now answers **401** instead of a 500
+   `DoesNotExist`.
+3. **Preflight census gate (#193).** The B2 gate now accepts the already-applied 0030/0031 state
+   ("Nothing to promote") when the census still proves at least one active superuser, removing a false
+   NO-GO for every release after v0.7.0.
+
+### Delivered Scope
+
+- #195 carry-over + 401 refresh; #196 video upload (backend + mini program); #193 preflight census gate;
+  #194 v0.9.0 validation record.
+
+### Migration Files Added
+
+- `hongwen/0008_alter_uploadfile_file_type` - AlterField (choices only, state-only; no SQL effect on existing rows)
+
+### Security
+
+- Video moderation is deferred by operator decision; clips are retained (`file_type='video'`) so a later
+  moderation layer can enumerate them. Text accompanying a clip still goes through `check_text`; images
+  still through `imgSecCheck`.
+- No auth change besides the 401-instead-of-500 refresh behaviour.
+
+### Deploy notes
+
+- Preflight `--with-backup`; deploy from a tag only; verify `Config.Image`, healthz `version`/`revision`,
+  `showmigrations` (`hongwen/0008`), and one real page per sub-app.
+- Re-upload the mini program after deploy so the video picker reaches the 体验版.
+
+### Validation
+
+To be recorded after the v0.10.0 deploy.
+
 ## Release Notes v0.9.0
 
 **Version:** 0.9.0
