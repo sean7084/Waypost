@@ -3,7 +3,7 @@
 ## Release Notes v0.10.0
 
 **Version:** 0.10.0
-**Status:** Pre-release - prepared for tag `v0.10.0`; not yet tagged or deployed.
+**Status:** Released. Tag `v0.10.0` cut from the release-prep merge `bb15331` and deployed 2026-12-19 20:46 CST.
 **Focus:** video attachments and the phone-binding follow-up fixes - MINOR because the release adds one
 state-only migration (`hongwen/0008_alter_uploadfile_file_type`).
 
@@ -49,7 +49,24 @@ state-only migration (`hongwen/0008_alter_uploadfile_file_type`).
 
 ### Validation
 
-To be recorded after the v0.10.0 deploy.
+Deployed **2026-12-19 20:46 CST (12:46 UTC)**. Tag `v0.10.0` = annotated object `811f9a1e` -> commit `bb15331`
+(the release-prep merge of #197); `deploy-ecs.yml` run `50488004680`: pre-deploy checks success, deploy success.
+
+| Check | Result |
+|---|---|
+| `/healthz/` | `{"status":"ok","database":"ok","cache":"ok","version":"v0.10.0","revision":"bb15331"}` |
+| Image / health | `waypost-app:v0.10.0`, container healthy |
+| `deploy.log` | `2026-12-19T20:46:59+08:00 tag v0.10.0 bb15331 OK /srv/waypost/backups/pg/pre-v0.10.0-2026-12-19-203603.dump` |
+| Migrations | `hongwen/0008_alter_uploadfile_file_type` [X] |
+| Row counts vs the preflight baseline (20:34) | identical: companies 15, inspections 201, photos 10534, users 20 (active 18, superusers 3, staff 2), Hongwen profiles 16, chat sessions 110, messages 157 assistant / 51 user |
+| `/zh-cn/hongwen/users/` (superuser, in-container) | 200; reset action present |
+| Model state | `UploadFile.FileType.choices` includes `('video', 'Video')` |
+| Preflight | `scripts/prod_readonly_preflight.sh --with-backup` -> GO (0 BLOCK, 3 known WARN); restore point `db_20261219_203434_pre.dmp` (82 tables) |
+
+**Not done in this cycle, operator-side:** the video picker reaches users only after the mini program is
+re-uploaded as a trial build (done after this deploy); `sean.liu@hengji-info.com`'s profile 21 `mobile`
+stays blank until the phone is bound once more (the carry-over fix applies to future merges); video
+moderation is deferred by decision and clips remain retained for a later layer.
 
 ## Release Notes v0.9.0
 
