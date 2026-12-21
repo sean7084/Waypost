@@ -11,7 +11,8 @@ from .views import (
     AssetViewSet, AssetAssignmentViewSet, AssetMaintenanceViewSet
 )
 from .views_auth import (
-    WeChatBindView, WeChatLoginView, WeChatLookupView, WeChatProfileCompleteView,
+    WeChatBindView, WeChatEmailLoginView, WeChatLoginView, WeChatLookupView,
+    WeChatPhoneLoginView, WeChatProfileCompleteView, WeChatTwoFactorView,
 )
 from .hongwen_auth_views import (
     HongwenGetPhoneView, HongwenUpdateUserView, HongwenWxLoginView,
@@ -43,6 +44,9 @@ urlpatterns = [
     path('auth/wechat/lookup/', WeChatLookupView.as_view(), name='wechat-lookup'),
     path('auth/wechat/bind/', WeChatBindView.as_view(), name='wechat-bind'),
     path('auth/wechat/login/', WeChatLoginView.as_view(), name='wechat-login'),
+    path('auth/wechat/email-login/', WeChatEmailLoginView.as_view(), name='wechat-email-login'),
+    path('auth/wechat/phone-login/', WeChatPhoneLoginView.as_view(), name='wechat-phone-login'),
+    path('auth/wechat/2fa/', WeChatTwoFactorView.as_view(), name='wechat-two-factor'),
     path('auth/wechat/profile/', WeChatProfileCompleteView.as_view(), name='wechat-profile'),
     path('auth/token/refresh/', WaypostTokenRefreshView.as_view(), name='token-refresh'),
 

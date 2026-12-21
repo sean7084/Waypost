@@ -17,7 +17,8 @@ from django.test import TestCase, override_settings
 from PIL import Image
 
 from hongwen.models import UploadFile
-from hongwen.services.utils import chunking, email as email_utils, moderation, wechat_token
+from hongwen.services.utils import chunking, email as email_utils, moderation
+from utils import wechat_token
 from hongwen.services.utils.audio_utils import encode_audio_as_base64
 from hongwen.services.utils.file_store import (
     build_attachment_caption,

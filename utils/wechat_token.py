@@ -1,10 +1,10 @@
-"""WeChat API-wide access_token management (moderation + get-phone).
+"""WeChat API-wide access_token management (moderation, get-phone).
 
-Port of helpdesk/backend/app/utils/wechat_token.py. Credentials come from the
-hongwen mini-program settings (``WECHAT_HONGWEN_APPID`` / ``WECHAT_HONGWEN_APPSECRET``,
-PR2) rather than the helpdesk's generic APP_ID/APP_SECRET env. The token cache
-is the whole point: cgi-bin/token is quota-limited (errcode 45009) and tokens
-live 7200s, so every msgSecCheck call must not re-fetch it.
+Port of helpdesk/backend/app/utils/wechat_token.py. One cache entry per appid:
+the hongwen customer app (``WECHAT_HONGWEN_APPID`` / ``WECHAT_HONGWEN_APPSECRET``)
+is the default, and the staff inspection app passes its own credentials
+explicitly. The token cache is the whole point: cgi-bin/token is quota-limited
+(errcode 45009) and tokens live 7200s, so every call must not re-fetch one.
 """
 from __future__ import annotations
 
@@ -24,8 +24,8 @@ _EXPIRY_MARGIN_SECONDS = 300.0
 _REFRESH_ERROR_CODES = {40001, 40014, 42001}
 
 _lock = threading.Lock()
-_token: Optional[str] = None
-_expires_at = 0.0
+# appid -> (token, expires_at monotonic)
+_tokens: dict[str, tuple[str, float]] = {}
 
 
 class WeChatTokenUnavailable(RuntimeError):
@@ -33,39 +33,38 @@ class WeChatTokenUnavailable(RuntimeError):
 
 
 def reset_cache() -> None:
-    """Forget the cached token (tests use it to keep stubbed credentials from leaking)."""
-    global _token, _expires_at
+    """Forget every cached token (tests use it to keep stubbed credentials from leaking)."""
     with _lock:
-        _token = None
-        _expires_at = 0.0
+        _tokens.clear()
 
 
-def _credentials() -> tuple[str, str]:
-    app_id = str(getattr(settings, 'WECHAT_HONGWEN_APPID', '') or '').strip()
-    app_secret = str(getattr(settings, 'WECHAT_HONGWEN_APPSECRET', '') or '').strip()
-    return app_id, app_secret
+def _credentials(appid: Optional[str] = None, secret: Optional[str] = None) -> tuple[str, str]:
+    if appid is None and secret is None:
+        appid = str(getattr(settings, 'WECHAT_HONGWEN_APPID', '') or '').strip()
+        secret = str(getattr(settings, 'WECHAT_HONGWEN_APPSECRET', '') or '').strip()
+    return str(appid or '').strip(), str(secret or '').strip()
 
 
-def has_credentials() -> bool:
-    app_id, app_secret = _credentials()
+def has_credentials(appid: Optional[str] = None, secret: Optional[str] = None) -> bool:
+    app_id, app_secret = _credentials(appid, secret)
     return bool(app_id and app_secret)
 
 
-def get_access_token(*, force_refresh: bool = False) -> Optional[str]:
+def get_access_token(*, force_refresh: bool = False, appid: Optional[str] = None,
+                     secret: Optional[str] = None) -> Optional[str]:
     """Return a valid API-wide access_token, or None when no WeChat credentials exist.
 
     Missing credentials are normal for local development, so this returns None
     instead of raising; callers treat that as "skip the check".
     """
-    global _token, _expires_at
-
-    app_id, app_secret = _credentials()
+    app_id, app_secret = _credentials(appid, secret)
     if not app_id or not app_secret:
         return None
 
     with _lock:
-        if not force_refresh and _token and time.monotonic() < _expires_at:
-            return _token
+        cached = _tokens.get(app_id)
+        if not force_refresh and cached and time.monotonic() < cached[1]:
+            return cached[0]
 
         response = requests.get(
             TOKEN_URL,
@@ -85,9 +84,8 @@ def get_access_token(*, force_refresh: bool = False) -> Optional[str]:
 
         # Floor the cached lifetime so a short expires_in cannot cause a refresh storm.
         lifetime = max(float(payload.get('expires_in') or 7200) - _EXPIRY_MARGIN_SECONDS, 60.0)
-        _token = str(token)
-        _expires_at = time.monotonic() + lifetime
-        return _token
+        _tokens[app_id] = (str(token), time.monotonic() + lifetime)
+        return _tokens[app_id][0]
 
 
 def is_refreshable_error(errcode) -> bool:

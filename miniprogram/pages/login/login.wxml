@@ -4,33 +4,61 @@
     <view class="muted" style="margin-top:8rpx;">首次使用请绑定员工账号</view>
   </view>
 
-  <!-- Step 1: identify by chinese name / phone / wechat / invite code -->
+  <!-- Step 1: email / phone / invite code -->
   <view class="card" wx:if="{{stage === 'name'}}">
     <view class="row" style="margin-bottom:12rpx;">
-      <view class="tag {{lookupMode==='name'?'tag-ok':''}}" data-mode="name" bindtap="onSetMode">中文名</view>
+      <view class="tag {{lookupMode==='email'?'tag-ok':''}}" data-mode="email" bindtap="onSetMode">邮箱</view>
       <view class="tag {{lookupMode==='phone'?'tag-ok':''}}" style="margin-left:12rpx;" data-mode="phone" bindtap="onSetMode">手机号</view>
-      <view class="tag {{lookupMode==='wechat'?'tag-ok':''}}" style="margin-left:12rpx;" data-mode="wechat" bindtap="onSetMode">微信号</view>
       <view class="tag {{lookupMode==='invite'?'tag-ok':''}}" style="margin-left:12rpx;" data-mode="invite" bindtap="onSetMode">邀请码</view>
     </view>
-    <view class="field">
-      <text class="field-label">{{lookupLabel}}</text>
-      <input class="input" data-field="chineseName" value="{{chineseName}}" bindinput="onInput" placeholder="{{lookupPlaceholder}}" />
-    </view>
-    <view wx:if="{{error}}" class="tag tag-warn" style="margin-bottom:12rpx;">{{error}}</view>
-    <view class="btn {{loading ? 'btn-disabled' : ''}}" bindtap="onLookup">
-      {{loading ? '查询中…' : '下一步'}}
-    </view>
+
+    <!-- Email + password -->
+    <block wx:if="{{lookupMode === 'email'}}">
+      <view class="field">
+        <text class="field-label">邮箱</text>
+        <input class="input" data-field="identifier" value="{{identifier}}" bindinput="onInput" placeholder="请输入注册邮箱" />
+      </view>
+      <view class="field">
+        <text class="field-label">密码</text>
+        <input class="input" password data-field="password" value="{{password}}" bindinput="onInput" placeholder="请输入密码" />
+      </view>
+      <view wx:if="{{error}}" class="tag tag-warn" style="margin-bottom:12rpx;">{{error}}</view>
+      <view class="btn {{loading ? 'btn-disabled' : ''}}" bindtap="onEmailLogin">
+        {{loading ? '登录中…' : '登录'}}
+      </view>
+    </block>
+
+    <!-- Phone: WeChat getPhoneNumber, passwordless -->
+    <block wx:if="{{lookupMode === 'phone'}}">
+      <view class="muted" style="margin-bottom:12rpx;">使用微信绑定的手机号一键登录</view>
+      <view wx:if="{{error}}" class="tag tag-warn" style="margin-bottom:12rpx;">{{error}}</view>
+      <button class="btn {{loading ? 'btn-disabled' : ''}}" open-type="getPhoneNumber" bindgetphonenumber="onGetPhone">
+        {{loading ? '登录中…' : '微信手机号快捷登录'}}
+      </button>
+    </block>
+
+    <!-- Invite code -->
+    <block wx:if="{{lookupMode === 'invite'}}">
+      <view class="field">
+        <text class="field-label">邀请码</text>
+        <input class="input" data-field="identifier" value="{{identifier}}" bindinput="onInput" placeholder="请输入管理员提供的邀请码" />
+      </view>
+      <view wx:if="{{error}}" class="tag tag-warn" style="margin-bottom:12rpx;">{{error}}</view>
+      <view class="btn {{loading ? 'btn-disabled' : ''}}" bindtap="onLookup">
+        {{loading ? '查询中…' : '下一步'}}
+      </view>
+    </block>
   </view>
 
   <!-- Step 1b: multiple matches -> pick the right English name -->
   <view class="card" wx:if="{{stage === 'pick'}}">
-    <view class="field-label">找到多个同名，请选择您的英文名：</view>
+    <view class="field-label">找到多个匹配，请选择您的英文名：</view>
     <view wx:for="{{matches}}" wx:key="username" class="btn" style="margin-top:12rpx;"
           data-index="{{index}}" bindtap="onPickMatch">{{item.english_name}}</view>
-    <view class="muted" style="margin-top:16rpx;" bindtap="onBackToName">返回修改中文名</view>
+    <view class="muted" style="margin-top:16rpx;" bindtap="onBackToName">返回修改</view>
   </view>
 
-  <!-- Step 2: confirm English name + password -->
+  <!-- Step 2: confirm English name + password (invite flow) -->
   <view class="card" wx:if="{{stage === 'confirm'}}">
     <view class="field">
       <text class="field-label">请确认您的英文名</text>
@@ -45,6 +73,24 @@
       {{loading ? '绑定中…' : '确认并登录'}}
     </view>
     <view class="muted" style="margin-top:16rpx;text-align:center;" bindtap="onBackToName">不是本人？返回重选</view>
+  </view>
+
+  <!-- Step 2b: two-factor challenge -->
+  <view class="card" wx:if="{{stage === 'twofa'}}">
+    <view wx:if="{{englishName}}" class="field">
+      <text class="field-label">账号</text>
+      <view class="input input-static">{{englishName}}</view>
+    </view>
+    <view class="field">
+      <text class="field-label">双重验证码</text>
+      <input class="input" data-field="twofaToken" value="{{twofaToken}}" bindinput="onInput" placeholder="6 位验证码或备用码" />
+    </view>
+    <view class="muted" style="margin-bottom:12rpx;">请输入身份验证器中的 6 位验证码，或使用备用码</view>
+    <view wx:if="{{error}}" class="tag tag-warn" style="margin-bottom:12rpx;">{{error}}</view>
+    <view class="btn {{loading ? 'btn-disabled' : ''}}" bindtap="onSubmitTwoFa">
+      {{loading ? '验证中…' : '验证并登录'}}
+    </view>
+    <view class="muted" style="margin-top:16rpx;text-align:center;" bindtap="onBackToName">返回登录</view>
   </view>
 
   <!-- Step 3: one-time profile completion (invite-code engineers) -->

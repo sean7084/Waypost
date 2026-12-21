@@ -83,6 +83,209 @@ class WeChatAuthTests(TestCase):
         self.assertTrue(res.data['bound'])
         self.assertIn('access', res.data)
 
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_login_for_2fa_user_returns_challenge_not_tokens(self, _m):
+        self.user.two_factor_enabled = True
+        self.user.save(update_fields=['two_factor_enabled'])
+        WeChatIdentity.objects.create(user=self.user, appid='test-appid', openid='openid-123')
+        res = self.client.post('/api/v1/auth/wechat/login/', {'code': 'wx-code'}, format='json')
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.data['bound'])
+        self.assertTrue(res.data['two_factor_required'])
+        self.assertNotIn('access', res.data)
+
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_bind_for_2fa_user_returns_challenge(self, _m):
+        self.user.two_factor_enabled = True
+        self.user.save(update_fields=['two_factor_enabled'])
+        res = self.client.post('/api/v1/auth/wechat/bind/', {
+            'code': 'wx-code', 'username': 'sean', 'password': 'pw',
+        }, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertTrue(res.data['two_factor_required'])
+        self.assertNotIn('access', res.data)
+
+
+@override_settings(WECHAT_MINI_APPID='test-appid', WECHAT_MINI_APPSECRET='test-secret')
+class WeChatEmailLoginTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username='sean', password='pw', email='sean@example.com',
+        )
+
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_email_password_login_issues_tokens_and_binds(self, _m):
+        res = self.client.post('/api/v1/auth/wechat/email-login/', {
+            'code': 'wx-code', 'email': 'sean@example.com', 'password': 'pw',
+        }, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertTrue(res.data['bound'])
+        self.assertIn('access', res.data)
+        self.assertTrue(WeChatIdentity.objects.filter(
+            appid='test-appid', openid='openid-123', user=self.user).exists())
+
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_email_login_wrong_password(self, _m):
+        res = self.client.post('/api/v1/auth/wechat/email-login/', {
+            'code': 'wx-code', 'email': 'sean@example.com', 'password': 'wrong',
+        }, format='json')
+        self.assertEqual(res.status_code, 401)
+
+    def test_email_login_unknown_email(self):
+        res = self.client.post('/api/v1/auth/wechat/email-login/', {
+            'code': 'wx-code', 'email': 'nobody@example.com', 'password': 'pw',
+        }, format='json')
+        self.assertEqual(res.status_code, 401)
+
+    def test_email_login_ambiguous_email(self):
+        User.objects.create_user(username='other', password='pw', email='sean@example.com')
+        res = self.client.post('/api/v1/auth/wechat/email-login/', {
+            'code': 'wx-code', 'email': 'sean@example.com', 'password': 'pw',
+        }, format='json')
+        self.assertEqual(res.status_code, 409)
+
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_email_login_requires_2fa_when_enabled(self, _m):
+        self.user.two_factor_enabled = True
+        self.user.save(update_fields=['two_factor_enabled'])
+        res = self.client.post('/api/v1/auth/wechat/email-login/', {
+            'code': 'wx-code', 'email': 'sean@example.com', 'password': 'pw',
+        }, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertTrue(res.data['two_factor_required'])
+        self.assertNotIn('access', res.data)
+
+    @mock.patch('api.views_auth.verify_totp', return_value=True)
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_email_login_with_valid_2fa_token_issues_tokens(self, _c, _v):
+        self.user.two_factor_enabled = True
+        self.user.save(update_fields=['two_factor_enabled'])
+        res = self.client.post('/api/v1/auth/wechat/email-login/', {
+            'code': 'wx-code', 'email': 'sean@example.com', 'password': 'pw', 'token': '123456',
+        }, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertIn('access', res.data)
+
+    @mock.patch('api.views_auth.verify_totp', return_value=False)
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_email_login_with_bad_2fa_token_is_401(self, _c, _v):
+        self.user.two_factor_enabled = True
+        self.user.save(update_fields=['two_factor_enabled'])
+        res = self.client.post('/api/v1/auth/wechat/email-login/', {
+            'code': 'wx-code', 'email': 'sean@example.com', 'password': 'pw', 'token': '000000',
+        }, format='json')
+        self.assertEqual(res.status_code, 401)
+
+
+@override_settings(WECHAT_MINI_APPID='test-appid', WECHAT_MINI_APPSECRET='test-secret')
+class WeChatPhoneLoginTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username='sean', password='pw', phone_number='13800138000',
+        )
+
+    @mock.patch('api.views_auth._fetch_phone_number', return_value='13800138000')
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_phone_login_matches_user_and_issues_tokens(self, _c, _p):
+        res = self.client.post('/api/v1/auth/wechat/phone-login/', {
+            'code': 'wx-code', 'phone_code': 'phone-code',
+        }, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertIn('access', res.data)
+        self.assertTrue(WeChatIdentity.objects.filter(
+            appid='test-appid', openid='openid-123', user=self.user).exists())
+
+    @mock.patch('api.views_auth._fetch_phone_number', return_value='13999999999')
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_phone_login_no_matching_user(self, _c, _p):
+        res = self.client.post('/api/v1/auth/wechat/phone-login/', {
+            'code': 'wx-code', 'phone_code': 'phone-code',
+        }, format='json')
+        self.assertEqual(res.status_code, 404)
+
+    @mock.patch('api.views_auth._fetch_phone_number', return_value='13800138000')
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_phone_login_multiple_matching_users_is_409(self, _c, _p):
+        User.objects.create_user(username='other', password='pw', phone_number='+8613800138000')
+        res = self.client.post('/api/v1/auth/wechat/phone-login/', {
+            'code': 'wx-code', 'phone_code': 'phone-code',
+        }, format='json')
+        self.assertEqual(res.status_code, 409)
+
+    @mock.patch('api.views_auth._fetch_phone_number', return_value='13800138000')
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_phone_login_2fa_user_gets_challenge(self, _c, _p):
+        self.user.two_factor_enabled = True
+        self.user.save(update_fields=['two_factor_enabled'])
+        res = self.client.post('/api/v1/auth/wechat/phone-login/', {
+            'code': 'wx-code', 'phone_code': 'phone-code',
+        }, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertTrue(res.data['two_factor_required'])
+        self.assertNotIn('access', res.data)
+
+
+@override_settings(WECHAT_MINI_APPID='test-appid', WECHAT_MINI_APPSECRET='test-secret')
+class WeChatTwoFactorEndpointTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(username='sean', password='pw')
+        WeChatIdentity.objects.create(user=self.user, appid='test-appid', openid='openid-123')
+
+    @mock.patch('api.views_auth.verify_totp', return_value=True)
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_valid_token_issues_tokens(self, _c, _v):
+        res = self.client.post('/api/v1/auth/wechat/2fa/', {
+            'code': 'wx-code', 'token': '123456',
+        }, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertIn('access', res.data)
+        self.assertEqual(res.data['user']['username'], 'sean')
+
+    @mock.patch('api.views_auth.verify_totp', return_value=False)
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_invalid_token_is_401(self, _c, _v):
+        res = self.client.post('/api/v1/auth/wechat/2fa/', {
+            'code': 'wx-code', 'token': '000000',
+        }, format='json')
+        self.assertEqual(res.status_code, 401)
+
+    @mock.patch('api.views_auth.code2session', return_value={'openid': 'unknown', 'unionid': '', 'session_key': ''})
+    def test_unbound_openid_returns_bound_false(self, _c):
+        res = self.client.post('/api/v1/auth/wechat/2fa/', {
+            'code': 'wx-code', 'token': '123456',
+        }, format='json')
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(res.data['bound'])
+
+
+@override_settings(WECHAT_MINI_APPID='test-appid', WECHAT_MINI_APPSECRET='test-secret')
+class WeChatLookupTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username='sean', password='pw', email='sean@example.com', phone_number='13800138000',
+        )
+        self.user.invite_code = 'INVITE123'
+        self.user.save(update_fields=['invite_code'])
+
+    def test_lookup_by_email_finds_user(self):
+        res = self.client.post('/api/v1/auth/wechat/lookup/', {'email': 'SEAN@example.com'}, format='json')
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.data['found'])
+        self.assertEqual(res.data['matches'][0]['username'], 'sean')
+
+    def test_lookup_by_invite_code_finds_user(self):
+        res = self.client.post('/api/v1/auth/wechat/lookup/', {'invite_code': 'invite123'}, format='json')
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.data['found'])
+
+    def test_lookup_requires_an_identifier(self):
+        res = self.client.post('/api/v1/auth/wechat/lookup/', {}, format='json')
+        self.assertEqual(res.status_code, 400)
+
 
 class InspectionApiTests(TestCase):
     def setUp(self):

@@ -1,5 +1,49 @@
 # Waypost - Changelog
 
+## Unreleased
+
+### Mini-program login rework (Waypost inspection client)
+
+- **AppID fix (40029 root cause).** The client (`wx98860eff192ae0a3`) and server
+  (`WECHAT_MINI_APPID=wx6aafa4e05e26c068`) disagreed; every `jscode2session` call failed
+  with 40029 after the password check had already passed. Docs updated; `.env` and the
+  WeChat upload key must be moved to the new owner (secret not in the repo).
+  `code2session` now names the appid and classifies 40029/40163/40013 in its error.
+- **Login options are now email / phone / invite code.** The Chinese-name and WeChat-id
+  tabs are gone. Email + password (+ TOTP/backup token when 2FA is enabled) uses the new
+  `POST /api/v1/auth/wechat/email-login/`; phone uses `open-type="getPhoneNumber"` and the
+  passwordless `POST /api/v1/auth/wechat/phone-login/`; a 2FA challenge is completed by
+  `POST /api/v1/auth/wechat/2fa/`. The openid is captured silently on launch and a bound
+  account logs in automatically (gate on `two_factor_required` when 2FA is on).
+- `utils/wechat_token.py` is now per-appid (hoisted out of `hongwen`); `verify_totp` is
+  shared by the web view and the API.
+
+### Web fixes
+
+- **Inspection assign**: `no_results` was calling global `window.escape()` (missing the
+  TomSelect `escape` parameter) → `%uXXXX` mojibake; and TomSelect clearing its textbox on
+  blur posted empty `query`/`engineer_id` ("请输入现场工程师标识。"). Both fixed in
+  `inspection_detail.html`.
+- **Batch import**: the default-engineer field is gone; imports carry per-device engineers.
+- **Inspection uploads create Assets**: device upserts now get-or-create an
+  `assets.Asset` by serial (reusing the master-import helper), tagged
+  `source=inspection_upload` / `is_pending_review`, so the assets list finds them by
+  serial. The assets list gained `source` and `pending_review` filters.
+- **Nav**: "User Management" renamed to "System Management" (系统管理).
+- **FE invite codes**: `UserRegistrationForm` now includes `wechat_id/invite_code/...`
+  (the non-superuser FE section was invisible), `invite_code` is read-only, the users list
+  and detail show it, and migration `accounts/0033` backfills NULL codes for FE users.
+
+### Delivery label printing
+
+- New `printers` app: `PrinterConfig` CRUD (System Management → Printers), ZPL/EPL/TSPL
+  label renderers (Code128, media presets for silver polyester), and
+  `GET /printers/api/delivery/<pk>/label-jobs/` (recipient label default 1 copy, asset
+  label default 2 copies per device).
+- Delivery detail gained a Print Labels modal; the browser talks to a local print agent
+  (`printers/agent/waypost_print_agent.py`, loopback-only, port 9100 + private-host
+  allowlist) which writes raw TCP to the printer.
+
 ## Release Notes v0.10.0
 
 **Version:** 0.10.0

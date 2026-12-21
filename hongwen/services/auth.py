@@ -28,7 +28,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from accounts.models import User, WeChatIdentity
 from accounts.wechat import code2session
 from hongwen.models import HongwenProfile
-from hongwen.services.utils import wechat_token
+from utils import wechat_token
 
 logger = logging.getLogger(__name__)
 
