@@ -304,6 +304,7 @@ INSTALLED_APPS = [
     'oms.purchases',  # Purchase and stock management
     'oms.deliveries',  # Delivery order management
     'oms.invoices',  # Weekly sharepoint processing and invoice staging
+    'printers',  # Warehouse label printer configurations and label rendering
     'hongwen',  # Hongwen (泓问) customer AI helpdesk mini-program backend
 ]
 

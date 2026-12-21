@@ -620,6 +620,41 @@ erDiagram
 
 ---
 
+## 5. Additions (2026-12-20)
+
+### `printers.PrinterConfig` (new app)
+
+Warehouse label printer registry. BigAutoField PK.
+
+```
+PrinterConfig {
+    bigauto id PK
+    string name
+    choices purpose          recipient | asset
+    choices model            zd421_203 | gt800 | tsc_t300a
+    ipaddress ip_address
+    int port                 default 9100
+    choices media            70x30 | 40x15
+    choices media_material   silver_polyester | paper
+    bool is_active           default true
+    datetime created_at, updated_at
+}
+```
+
+`language` (ZPL/EPL/TSPL) and `dpi` are derived properties from `model`, not columns.
+
+### `assets.Asset` new fields
+
+- `source` — `manual` (default) / `master_import` / `inspection_upload` / `delivery`.
+  Master imports set `master_import`; devices uploaded from the mini program set
+  `inspection_upload`.
+- `is_pending_review` — boolean, default `False`. `True` on assets auto-created by an
+  inspection device upload until an admin confirms them.
+
+Tags/choices use the new `Asset.AssetSource` TextChoices.
+
+---
+
 ## 6. Regenerating this document
 
 The tables and diagrams were produced from the live app registry. To refresh after a model

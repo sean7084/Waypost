@@ -225,6 +225,12 @@
                                     <i class="fas fa-user-plus"></i> {% trans "Add User" %}
                                 </a></li>
                                 {% endif %}
+                                {% if user.is_superuser %}
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item" href="{% url 'printers:printer_list' %}">
+                                    <i class="fas fa-print"></i> {% trans "Printers" %}
+                                </a></li>
+                                {% endif %}
                             </ul>
                         </li>
                         {% endif %}

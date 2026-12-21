@@ -1,0 +1,252 @@
+"""Label rendering service.
+
+Turns a delivery order plus two :class:`printers.models.PrinterConfig` rows into
+print jobs for the local print agent. The agent receives ``{host, port,
+payload_b64}`` jobs and writes the decoded bytes to the printer over raw TCP;
+Django never opens a socket to the office LAN (the Aliyun server cannot reach
+it anyway).
+
+The low-level renderers in ``zpl.py`` / ``epl.py`` / ``tspl.py`` are pure
+functions; the builders here only read model attributes and hand plain values
+to those renderers.
+"""
+
+import base64
+
+from . import epl, tspl, zpl
+
+MIN_COPIES = 1
+MAX_COPIES = 50
+DEFAULT_RECIPIENT_COPIES = 1
+DEFAULT_ASSET_COPIES = 2
+
+# Print settings per media material: ``media_material -> language -> (darkness, speed)``.
+# Silver polyester ("亚银纸") is a smooth synthetic stock that needs more print
+# heat (higher darkness) and a slower feed (lower speed, ips) than plain paper
+# for the transfer to bond evenly; paper runs cooler and faster.
+MEDIA_PRESETS = {
+    'silver_polyester': {
+        'zpl': (15, 2),
+        'epl': (15, 2),
+        'tspl': (12, 2),
+    },
+    'paper': {
+        'zpl': (10, 4),
+        'epl': (10, 4),
+        'tspl': (8, 4),
+    },
+}
+
+RENDERERS = {
+    ('zpl', 'recipient'): zpl.render_recipient_label,
+    ('zpl', 'asset'): zpl.render_asset_label,
+    ('epl', 'recipient'): epl.render_recipient_label,
+    ('epl', 'asset'): epl.render_asset_label,
+    ('tspl', 'recipient'): tspl.render_recipient_label,
+    ('tspl', 'asset'): tspl.render_asset_label,
+}
+
+
+def clamp_copies(value, default=DEFAULT_RECIPIENT_COPIES):
+    """Clamp a copy count to 1..50; unusable values fall back to ``default``."""
+    try:
+        copies = int(value)
+    except (TypeError, ValueError):
+        copies = default
+    return max(MIN_COPIES, min(MAX_COPIES, copies))
+
+
+def media_preset(language, media_material):
+    """Return ``(darkness, speed)`` for a language/material pair, or ``(None, None)``."""
+    return MEDIA_PRESETS.get(media_material, {}).get(language, (None, None))
+
+
+def render_label_payload(*, language, label_kind, media_mm, dpi, data, copies=1, media_material='paper'):
+    """Render one label kind to raw printer bytes, applying the media preset."""
+    renderer = RENDERERS.get((language, label_kind))
+    if renderer is None:
+        raise ValueError(f'Unsupported printer language/label kind: {language!r}/{label_kind!r}')
+    darkness, speed = media_preset(language, media_material)
+    return renderer(
+        media_mm=media_mm,
+        dpi=dpi,
+        data=data,
+        copies=clamp_copies(copies),
+        darkness=darkness,
+        speed=speed,
+    )
+
+
+def build_recipient_label_data(delivery):
+    """Extract the recipient-label fields from a DeliveryOrder."""
+    return {
+        'name': delivery.receiver_name or '',
+        'phone': delivery.receiver_phone or '',
+        'address': delivery.delivery_address or '',
+        'delivery_number': delivery.delivery_number or '',
+    }
+
+
+def build_asset_label_data(item):
+    """Extract the asset-label fields from a DeliveryItem (needs a linked asset)."""
+    asset = item.asset if getattr(item, 'asset_id', None) else None
+    serial_number = getattr(item, 'serial_number', '') or ''
+    brand_name = getattr(item, 'brand_name', '') or ''
+    product_description = getattr(item, 'product_description', '') or ''
+    if asset is None:
+        return {
+            'asset_number': '',
+            'serial_number': serial_number,
+            'brand': brand_name,
+            'model': product_description,
+        }
+
+    brand = brand_name or (asset.brand.name if asset.brand_id else '')
+    model_name = ''
+    if asset.model_id:
+        asset_model = asset.model
+        model_name = getattr(asset_model, 'name', '') or getattr(asset_model, 'model_number', '') or ''
+    if not model_name:
+        model_name = product_description
+    return {
+        'asset_number': asset.asset_number or '',
+        'serial_number': serial_number or asset.serial_number or '',
+        'brand': brand,
+        'model': model_name,
+    }
+
+
+def _job_dict(printer, *, label_kind, copies, payload):
+    return {
+        'host': str(printer.ip_address),
+        'port': int(printer.port),
+        'language': printer.language,
+        'label_kind': label_kind,
+        'copies': copies,
+        'payload_b64': base64.b64encode(payload).decode('ascii'),
+        'printer_name': printer.name,
+    }
+
+
+def _normalize_selected_ids(selected_item_ids):
+    if selected_item_ids is None:
+        return None
+    normalized = set()
+    for value in selected_item_ids:
+        try:
+            normalized.add(int(value))
+        except (TypeError, ValueError):
+            continue
+    return normalized
+
+
+def _build_jobs_and_skipped(
+    delivery,
+    *,
+    recipient_printer,
+    asset_printer,
+    recipient_copies,
+    asset_copies,
+    selected_item_ids,
+):
+    jobs = []
+    skipped = []
+
+    if recipient_printer is not None:
+        recipient_copies = clamp_copies(recipient_copies, DEFAULT_RECIPIENT_COPIES)
+        payload = render_label_payload(
+            language=recipient_printer.language,
+            label_kind='recipient',
+            media_mm=recipient_printer.media_mm,
+            dpi=recipient_printer.dpi,
+            data=build_recipient_label_data(delivery),
+            copies=recipient_copies,
+            media_material=recipient_printer.media_material,
+        )
+        jobs.append(_job_dict(
+            recipient_printer,
+            label_kind='recipient',
+            copies=recipient_copies,
+            payload=payload,
+        ))
+
+    if asset_printer is not None:
+        asset_copies = clamp_copies(asset_copies, DEFAULT_ASSET_COPIES)
+        selected = _normalize_selected_ids(selected_item_ids)
+        items = delivery.items.select_related('asset', 'asset__brand', 'asset__model').all()
+        for item in items:
+            if selected is not None and item.pk not in selected:
+                continue
+            if not item.asset_id:
+                skipped.append({'item_id': item.pk, 'reason': 'no_asset'})
+                continue
+            data = build_asset_label_data(item)
+            if not data['asset_number']:
+                skipped.append({'item_id': item.pk, 'reason': 'missing_asset_number'})
+                continue
+            if not data['serial_number']:
+                skipped.append({'item_id': item.pk, 'reason': 'missing_serial_number'})
+                continue
+            payload = render_label_payload(
+                language=asset_printer.language,
+                label_kind='asset',
+                media_mm=asset_printer.media_mm,
+                dpi=asset_printer.dpi,
+                data=data,
+                copies=asset_copies,
+                media_material=asset_printer.media_material,
+            )
+            jobs.append(_job_dict(
+                asset_printer,
+                label_kind='asset',
+                copies=asset_copies,
+                payload=payload,
+            ))
+
+    return jobs, skipped
+
+
+def build_label_jobs(
+    delivery,
+    *,
+    recipient_printer,
+    asset_printer,
+    recipient_copies=DEFAULT_RECIPIENT_COPIES,
+    asset_copies=DEFAULT_ASSET_COPIES,
+    selected_item_ids=None,
+):
+    """Build the agent job list for a delivery.
+
+    ``selected_item_ids`` (DeliveryItem pks) limits which device lines receive
+    asset labels; ``None`` means all lines, an empty list means none.
+    """
+    jobs, _skipped = _build_jobs_and_skipped(
+        delivery,
+        recipient_printer=recipient_printer,
+        asset_printer=asset_printer,
+        recipient_copies=recipient_copies,
+        asset_copies=asset_copies,
+        selected_item_ids=selected_item_ids,
+    )
+    return jobs
+
+
+def get_label_job_data(
+    delivery,
+    *,
+    recipient_printer=None,
+    asset_printer=None,
+    recipient_copies=DEFAULT_RECIPIENT_COPIES,
+    asset_copies=DEFAULT_ASSET_COPIES,
+    selected_item_ids=None,
+):
+    """API-shaped result: ``{'jobs': [...], 'skipped': [...]}``."""
+    jobs, skipped = _build_jobs_and_skipped(
+        delivery,
+        recipient_printer=recipient_printer,
+        asset_printer=asset_printer,
+        recipient_copies=recipient_copies,
+        asset_copies=asset_copies,
+        selected_item_ids=selected_item_ids,
+    )
+    return {'jobs': jobs, 'skipped': skipped}

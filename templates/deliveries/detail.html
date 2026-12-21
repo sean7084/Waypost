@@ -19,6 +19,9 @@
                 <a href="{% url 'deliveries:pdf' delivery.pk %}" class="btn btn-outline-success">
                     <i class="fas fa-file-pdf"></i> {% trans "Generate PDF" %}
                 </a>
+                <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#labelPrintModal">
+                    <i class="fas fa-print"></i> {% trans "Print Labels" %}
+                </button>
             </div>
         </div>
     </div>
@@ -115,4 +118,290 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="labelPrintModal" tabindex="-1" aria-labelledby="labelPrintModalLabel" aria-hidden="true"
+     data-delivery-pk="{{ delivery.pk }}"
+     data-label-jobs-url="{% url 'printers:delivery_label_jobs' delivery.pk %}"
+     data-printers-url="{% url 'printers:printers_api' %}"
+     data-msg-agent-ready="{% trans 'Agent ready' %}"
+     data-msg-agent-missing="{% trans 'Local print agent is not reachable on 127.0.0.1:18100. Start waypost_print_agent.py (or start_agent.bat) on this PC, then try again.' %}"
+     data-msg-no-printer="{% trans 'Select at least one printer.' %}"
+     data-msg-no-jobs="{% trans 'No label jobs were generated. Check the selected printers and devices.' %}"
+     data-msg-sending="{% trans 'Sending labels to the print agent...' %}"
+     data-msg-request-failed="{% trans 'Could not build the label jobs.' %}"
+     data-msg-agent-failed="{% trans 'The local print agent rejected the request.' %}"
+     data-msg-kind-recipient="{% trans 'Recipient label' %}"
+     data-msg-kind-asset="{% trans 'Asset label' %}"
+     data-msg-copies="{% trans 'copies' %}"
+     data-msg-ok="{% trans 'Printed' %}"
+     data-msg-failed="{% trans 'Failed' %}"
+     data-msg-skipped="{% trans 'Skipped device lines' %}">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="labelPrintModalLabel">{% trans "Print Labels" %}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Close' %}"></button>
+            </div>
+            <div class="modal-body">
+                <div id="labelAgentStatus" class="alert alert-secondary mb-3" role="status">{% trans "Checking local print agent..." %}</div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label for="labelRecipientPrinter" class="form-label">{% trans "Recipient label printer" %}</label>
+                        <select id="labelRecipientPrinter" class="form-select" data-purpose="recipient" data-placeholder="{% trans 'Select printer' %}">
+                            <option value="">{% trans "Select printer" %}</option>
+                        </select>
+                        <label for="labelRecipientCopies" class="form-label mt-3">{% trans "Recipient label copies" %}</label>
+                        <input type="number" id="labelRecipientCopies" class="form-control" min="1" max="50" value="1">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="labelAssetPrinter" class="form-label">{% trans "Asset label printer" %}</label>
+                        <select id="labelAssetPrinter" class="form-select" data-purpose="asset" data-placeholder="{% trans 'Select printer' %}">
+                            <option value="">{% trans "Select printer" %}</option>
+                        </select>
+                        <label for="labelAssetCopies" class="form-label mt-3">{% trans "Asset label copies per device" %}</label>
+                        <input type="number" id="labelAssetCopies" class="form-control" min="1" max="50" value="2">
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <span class="form-label d-block">{% trans "Devices to label" %}</span>
+                    {% if items %}
+                    <div class="border rounded p-2">
+                        {% for item in items %}
+                        {% if item.asset_id %}
+                        <div class="form-check">
+                            <input class="form-check-input label-asset-item" type="checkbox" value="{{ item.pk }}" id="labelItem{{ item.pk }}" checked>
+                            <label class="form-check-label" for="labelItem{{ item.pk }}">
+                                {{ item.asset.asset_number }} &mdash; {{ item.serial_number|default:"-" }}
+                            </label>
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-muted mb-0">{% trans "This delivery has no device lines." %}</p>
+                    {% endif %}
+                </div>
+
+                <div id="labelPrintResults"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% trans "Close" %}</button>
+                <button type="button" class="btn btn-primary" id="labelPrintSend">
+                    <i class="fas fa-print"></i> {% trans "Send to printer" %}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    'use strict';
+
+    var AGENT_BASE = 'http://127.0.0.1:18100';
+    var modalEl = document.getElementById('labelPrintModal');
+    if (!modalEl || typeof fetch !== 'function') {
+        return;
+    }
+
+    var msg = modalEl.dataset;
+    var statusEl = document.getElementById('labelAgentStatus');
+    var resultsEl = document.getElementById('labelPrintResults');
+    var recipientSelect = document.getElementById('labelRecipientPrinter');
+    var assetSelect = document.getElementById('labelAssetPrinter');
+    var recipientCopiesInput = document.getElementById('labelRecipientCopies');
+    var assetCopiesInput = document.getElementById('labelAssetCopies');
+    var sendButton = document.getElementById('labelPrintSend');
+    var printersLoaded = false;
+
+    function setStatus(level, text) {
+        statusEl.className = 'alert alert-' + level + ' mb-3';
+        statusEl.textContent = text;
+    }
+
+    function checkAgent() {
+        var controller = typeof AbortController === 'function' ? new AbortController() : null;
+        var timer = null;
+        var options = { mode: 'cors', cache: 'no-store' };
+        if (controller) {
+            options.signal = controller.signal;
+            timer = setTimeout(function () { controller.abort(); }, 1500);
+        }
+        return fetch(AGENT_BASE + '/ping', options)
+            .then(function (response) {
+                if (timer) { clearTimeout(timer); }
+                if (!response.ok) { throw new Error('HTTP ' + response.status); }
+                return response.json();
+            })
+            .then(function (data) {
+                setStatus('success', msg.msgAgentReady + ' (v' + (data.version || '?') + ')');
+                return true;
+            })
+            .catch(function () {
+                if (timer) { clearTimeout(timer); }
+                setStatus('warning', msg.msgAgentMissing);
+                return false;
+            });
+    }
+
+    function fillSelect(select, printers) {
+        var placeholder = select.dataset.placeholder || '';
+        select.innerHTML = '';
+        var first = document.createElement('option');
+        first.value = '';
+        first.textContent = placeholder;
+        select.appendChild(first);
+        printers.forEach(function (printer) {
+            var option = document.createElement('option');
+            option.value = String(printer.id);
+            option.textContent = printer.name + ' (' + printer.ip_address + ':' + printer.port + ', ' +
+                String(printer.language || '').toUpperCase() + ')';
+            select.appendChild(option);
+        });
+        if (printers.length === 1) {
+            select.value = String(printers[0].id);
+        }
+    }
+
+    function loadPrinters() {
+        return fetch(modalEl.dataset.printersUrl, {
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' }
+        })
+            .then(function (response) {
+                if (!response.ok) { throw new Error('HTTP ' + response.status); }
+                return response.json();
+            })
+            .then(function (data) {
+                var printers = data.printers || [];
+                fillSelect(recipientSelect, printers.filter(function (p) { return p.purpose === 'recipient'; }));
+                fillSelect(assetSelect, printers.filter(function (p) { return p.purpose === 'asset'; }));
+                printersLoaded = true;
+            })
+            .catch(function () {
+                printersLoaded = false;
+            });
+    }
+
+    function readCopies(input, fallback) {
+        var value = parseInt(input.value, 10);
+        if (isNaN(value)) { value = fallback; }
+        return Math.max(1, Math.min(50, value));
+    }
+
+    function clearResults() {
+        resultsEl.innerHTML = '';
+    }
+
+    function appendResultRow(ok, text) {
+        var row = document.createElement('div');
+        row.className = 'alert ' + (ok ? 'alert-success' : 'alert-danger') + ' py-2 mb-2';
+        row.textContent = text;
+        resultsEl.appendChild(row);
+    }
+
+    function appendSkipped(skipped) {
+        (skipped || []).forEach(function (entry) {
+            appendResultRow(false, msg.msgSkipped + ': #' + entry.item_id + ' (' + entry.reason + ')');
+        });
+    }
+
+    function renderResults(jobs, agentData, skipped) {
+        clearResults();
+        var results = agentData.results || [];
+        jobs.forEach(function (job, index) {
+            var kind = job.label_kind === 'recipient' ? msg.msgKindRecipient : msg.msgKindAsset;
+            var result = results[index] || {};
+            var prefix = kind + ' / ' + job.printer_name + ' / ' + job.copies + ' ' + msg.msgCopies + ': ';
+            if (result.ok) {
+                appendResultRow(true, prefix + msg.msgOk);
+            } else {
+                appendResultRow(false, prefix + msg.msgFailed + ' - ' + (result.error || ''));
+            }
+        });
+        appendSkipped(skipped);
+        if (!results.length && agentData.error) {
+            appendResultRow(false, msg.msgAgentFailed + ' - ' + agentData.error);
+        }
+    }
+
+    function sendJobs() {
+        clearResults();
+        if (!recipientSelect.value && !assetSelect.value) {
+            appendResultRow(false, msg.msgNoPrinter);
+            return;
+        }
+        var params = new URLSearchParams();
+        if (recipientSelect.value) { params.set('recipient_printer', recipientSelect.value); }
+        if (assetSelect.value) { params.set('asset_printer', assetSelect.value); }
+        params.set('recipient_copies', String(readCopies(recipientCopiesInput, 1)));
+        params.set('asset_copies', String(readCopies(assetCopiesInput, 2)));
+        if (assetSelect.value) {
+            var selectedIds = Array.prototype.slice
+                .call(document.querySelectorAll('.label-asset-item:checked'))
+                .map(function (input) { return input.value; });
+            params.set('items', selectedIds.join(','));
+        }
+
+        sendButton.disabled = true;
+        appendResultRow(true, msg.msgSending);
+        fetch(modalEl.dataset.labelJobsUrl + '?' + params.toString(), {
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' }
+        })
+            .then(function (response) {
+                return response.json().then(function (data) {
+                    return { ok: response.ok, data: data };
+                });
+            })
+            .then(function (result) {
+                if (!result.ok) {
+                    clearResults();
+                    appendResultRow(false, msg.msgRequestFailed + ' - ' + (result.data.error || ''));
+                    return null;
+                }
+                var jobs = result.data.jobs || [];
+                var skipped = result.data.skipped || [];
+                if (!jobs.length) {
+                    clearResults();
+                    appendResultRow(false, msg.msgNoJobs);
+                    appendSkipped(skipped);
+                    return null;
+                }
+                return fetch(AGENT_BASE + '/print', {
+                    method: 'POST',
+                    mode: 'cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ jobs: jobs })
+                }).then(function (agentResponse) {
+                    return agentResponse.json()
+                        .catch(function () { return {}; })
+                        .then(function (agentData) {
+                            renderResults(jobs, agentData, skipped);
+                        });
+                });
+            })
+            .catch(function (error) {
+                clearResults();
+                appendResultRow(false, msg.msgAgentMissing + ' (' + error.message + ')');
+            })
+            .then(function () {
+                sendButton.disabled = false;
+            });
+    }
+
+    checkAgent();
+    loadPrinters();
+
+    modalEl.addEventListener('show.bs.modal', function () {
+        checkAgent();
+        if (!printersLoaded) { loadPrinters(); }
+    });
+    sendButton.addEventListener('click', sendJobs);
+})();
+</script>
 {% endblock %}
