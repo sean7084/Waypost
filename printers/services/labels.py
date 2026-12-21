@@ -78,11 +78,22 @@ def render_label_payload(*, language, label_kind, media_mm, dpi, data, copies=1,
 
 
 def build_recipient_label_data(delivery):
-    """Extract the recipient-label fields from a DeliveryOrder."""
+    """Recipient label lines: customer/brand, JDA code (or user), location name.
+
+    Mirrors the legacy label layout: line 1 the client/brand, line 2 the store
+    JDA code (falling back to the line's user when present), line 3 the store
+    name. Falls back to the delivery's receiver fields when the quotation has
+    no customer/location yet.
+    """
+    customer = delivery.quotation.customer if delivery.quotation_id else None
+    location = customer.locations.order_by('name').first() if customer is not None else None
+    first_item = delivery.items.first()
+    user_name = (first_item.user_name or '') if first_item is not None else ''
+    jda_code = (location.code or '') if location is not None else ''
     return {
-        'name': delivery.receiver_name or '',
-        'phone': delivery.receiver_phone or '',
-        'address': delivery.delivery_address or '',
+        'name': (customer.name if customer is not None else '') or delivery.receiver_name or '',
+        'phone': jda_code or user_name,
+        'address': (location.name if location is not None else '') or delivery.delivery_address or '',
         'delivery_number': delivery.delivery_number or '',
     }
 
@@ -250,3 +261,38 @@ def get_label_job_data(
         selected_item_ids=selected_item_ids,
     )
     return {'jobs': jobs, 'skipped': skipped}
+
+
+TEST_BARCODE = 'WAYPOST-TEST'
+
+
+def build_test_label_job(printer):
+    """Build a single test-label job for one printer (the printers page button)."""
+    width_mm, height_mm = printer.media_mm
+    if height_mm < 20:
+        # Small media (40x15): use the compact 3-line asset layout.
+        label_kind = 'asset'
+        data = {
+            'asset_number': TEST_BARCODE,
+            'serial_number': printer.name or '',
+            'brand': f'{printer.model.upper()} {printer.language.upper()}',
+            'model': f'{printer.dpi}dpi {width_mm}x{height_mm}mm',
+        }
+    else:
+        label_kind = 'recipient'
+        data = {
+            'name': printer.name or '',
+            'phone': f'{printer.get_model_display()} / {printer.language.upper()} / {printer.dpi}dpi',
+            'address': f'{printer.ip_address}:{printer.port}  {width_mm}x{height_mm}mm {printer.media_material}',
+            'delivery_number': TEST_BARCODE,
+        }
+    payload = render_label_payload(
+        language=printer.language,
+        label_kind=label_kind,
+        media_mm=printer.media_mm,
+        dpi=printer.dpi,
+        data=data,
+        copies=1,
+        media_material=printer.media_material,
+    )
+    return _job_dict(printer, label_kind='test', copies=1, payload=payload)

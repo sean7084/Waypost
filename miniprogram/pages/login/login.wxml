@@ -58,18 +58,15 @@
     <view class="muted" style="margin-top:16rpx;" bindtap="onBackToName">返回修改</view>
   </view>
 
-  <!-- Step 2: confirm English name + password (invite flow) -->
+  <!-- Step 2: confirm English name (invite flow, passwordless) -->
   <view class="card" wx:if="{{stage === 'confirm'}}">
     <view class="field">
       <text class="field-label">请确认您的英文名</text>
       <view class="input input-static">{{englishName}}</view>
     </view>
-    <view class="field">
-      <text class="field-label">密码</text>
-      <input class="input" password data-field="password" value="{{password}}" bindinput="onInput" placeholder="请输入密码" />
-    </view>
+    <view class="muted" style="margin-bottom:12rpx;">使用当前微信直接绑定，无需密码</view>
     <view wx:if="{{error}}" class="tag tag-warn" style="margin-bottom:12rpx;">{{error}}</view>
-    <view class="btn {{loading ? 'btn-disabled' : ''}}" bindtap="onBind">
+    <view class="btn {{loading ? 'btn-disabled' : ''}}" bindtap="onInviteBind">
       {{loading ? '绑定中…' : '确认并登录'}}
     </view>
     <view class="muted" style="margin-top:16rpx;text-align:center;" bindtap="onBackToName">不是本人？返回重选</view>
@@ -100,18 +97,10 @@
       <text class="field-label">中文名</text>
       <input class="input" data-field="profileChineseName" value="{{profileChineseName}}" bindinput="onInput" placeholder="请输入中文名" />
     </view>
-    <view class="field">
-      <text class="field-label">手机号</text>
-      <input class="input" type="number" data-field="profilePhone" value="{{profilePhone}}" bindinput="onInput" placeholder="请输入手机号" />
-    </view>
-    <view class="field">
-      <text class="field-label">微信号（可选）</text>
-      <input class="input" data-field="profileWechat" value="{{profileWechat}}" bindinput="onInput" placeholder="选填" />
-    </view>
     <view wx:if="{{error}}" class="tag tag-warn" style="margin-bottom:12rpx;">{{error}}</view>
-    <view class="btn {{loading ? 'btn-disabled' : ''}}" bindtap="onCompleteProfile">
-      {{loading ? '保存中…' : '保存并开始巡检'}}
-    </view>
+    <button class="btn {{loading ? 'btn-disabled' : ''}}" open-type="getPhoneNumber" bindgetphonenumber="onGetProfilePhone">
+      {{loading ? '保存中…' : '绑定手机号并继续'}}
+    </button>
   </view>
 
   <view class="card" wx:if="{{stage === 'loading'}}">

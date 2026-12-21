@@ -15,8 +15,8 @@ Commands emitted::
     Q<height dots>,<gap>    label length and gap in dots
     D<darkness>             print density (optional, from media preset)
     S<speed>                print speed in ips (optional, from media preset)
-    A<x>,<y>,0,<font>,<h>,<w>,"text"
-    B<x>,<y>,0,1,<narrow>,<wide>,<height>,"barcode"
+    A<x>,<y>,0,<font>,<h>,<w>,N,"text"
+    B<x>,<y>,0,1,<narrow>,<wide>,<height>,B,"barcode"
     P<copies>               print, with native copy count
 
 ``P`` takes the copy count directly (``P1``, ``P2``, ...), so the label block is
@@ -88,7 +88,8 @@ def _header_lines(width_dots, height_dots, dpi, darkness, speed):
 
 def _text_command(x, y, text, target_height):
     mult = _multiplier_for_height(target_height)
-    return f'A{x},{y},0,{EPL_FONT},{mult},{mult},"{sanitize_epl_text(text)}"'
+    # EPL2 ``A`` takes 7 numeric params: x,y,rot,font,h-mult,v-mult,reverse.
+    return f'A{x},{y},0,{EPL_FONT},{mult},{mult},N,"{sanitize_epl_text(text)}"'
 
 
 def render_recipient_label(*, media_mm, dpi, data, copies=1, darkness=None, speed=None):
@@ -123,9 +124,9 @@ def render_recipient_label(*, media_mm, dpi, data, copies=1, darkness=None, spee
     barcode_h = int(round(height_dots * 0.28))
     barcode_h = max(20, min(barcode_h, height_dots - barcode_y - reserve_below))
     barcode_h = min(barcode_h, max(20, height_dots - barcode_y))
-    # B<x>,<y>,0,1,<narrow>,<wide>,<height>,"data": narrow 2 / wide 4 dots.
+    # EPL2 ``B`` takes 8 numeric params: x,y,rot,type,narrow,wide,height,human.
     lines.append(
-        f'B{margin},{barcode_y},0,1,2,4,{barcode_h},'
+        f'B{margin},{barcode_y},0,1,2,4,{barcode_h},B,'
         f'"{sanitize_epl_text(data.get("delivery_number", ""))}"'
     )
     lines.append(f'P{max(1, int(copies))}')
@@ -164,7 +165,7 @@ def render_asset_label(*, media_mm, dpi, data, copies=1, darkness=None, speed=No
     barcode_h = max(20, min(barcode_h, height_dots - barcode_y - reserve_below))
     barcode_h = min(barcode_h, max(20, height_dots - barcode_y))
     lines.append(
-        f'B{margin},{barcode_y},0,1,2,4,{barcode_h},'
+        f'B{margin},{barcode_y},0,1,2,4,{barcode_h},B,'
         f'"{sanitize_epl_text(asset_number)}"'
     )
     lines.append(f'P{max(1, int(copies))}')

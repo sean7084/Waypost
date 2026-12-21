@@ -92,13 +92,13 @@ async function loginByPhone(phoneCode) {
   return absorbAuthResult(data);
 }
 
-// First launch: authenticate with the resolved staff username + password, bind
-// the openid, and return {user} or a two-factor challenge.
-async function bind(username, password) {
+// First launch: bind the openid from a single-use invite code (no password).
+// Returns {user} or a two-factor challenge; the code is consumed server-side.
+async function bindByInvite(inviteCode) {
   const code = await wxLoginCode();
-  const data = await request.request('/auth/wechat/bind/', {
+  const data = await request.request('/auth/wechat/invite-bind/', {
     method: 'POST',
-    data: { code, username, password },
+    data: { code, invite_code: inviteCode },
     auth: false,
   });
   return absorbAuthResult(data);
@@ -141,5 +141,5 @@ async function completeProfile(payload) {
 
 module.exports = {
   getUser, setUser, clearSession, seamlessLogin, lookup, loginByEmail, loginByPhone,
-  bind, submitTwoFactor, ensureSession, needsProfile, completeProfile,
+  bindByInvite, submitTwoFactor, ensureSession, needsProfile, completeProfile,
 };

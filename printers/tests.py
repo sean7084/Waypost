@@ -5,16 +5,18 @@ import datetime
 import http.client
 import ipaddress
 import json
+import tempfile
 import threading
 from decimal import Decimal
+from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from assets.models import Asset, AssetBrand, AssetCategory, AssetModel
-from companies.models import Company
+from companies.models import Company, Location
 from oms.deliveries.models import DeliveryItem, DeliveryOrder
 from oms.products.models import ProductPrice, ServiceItem
 from oms.quotations.models import Quotation, QuotationItem
@@ -102,7 +104,8 @@ class LabelRendererTests(SimpleTestCase):
         self.assertIn('q559', text)
         self.assertIn('Q240,16', text)  # height 240 dots, 2 mm gap = 16 dots
         self.assertIn('"Alice Zhang"', text)
-        self.assertRegex(text, r'B\d+,\d+,0,1,2,4,\d+,"DO-20260101-001"')
+        self.assertRegex(text, r'A\d+,\d+,0,3,\d+,\d+,N,"Alice Zhang"')
+        self.assertRegex(text, r'B\d+,\d+,0,1,2,4,\d+,B,"DO-20260101-001"')
         self.assertTrue(text.rstrip().endswith('P3'))
 
     def test_epl_asset_dimensions_and_default_copy(self):
@@ -113,7 +116,8 @@ class LabelRendererTests(SimpleTestCase):
         self.assertIn('q320', text)  # 40 / 25.4 * 203 = 319.7
         self.assertIn('Q120,16', text)  # 15 / 25.4 * 203 = 119.9
         self.assertIn('"ACME-LAP-001"', text)
-        self.assertRegex(text, r'B\d+,\d+,0,1,2,4,\d+,"ACME-LAP-001"')
+        self.assertRegex(text, r'A\d+,\d+,0,3,\d+,\d+,N,"ACME-LAP-001"')
+        self.assertRegex(text, r'B\d+,\d+,0,1,2,4,\d+,B,"ACME-LAP-001"')
         self.assertTrue(text.rstrip().endswith('P1'))
 
     # --- TSPL --------------------------------------------------------------
@@ -168,6 +172,10 @@ class DeliveryFixtureTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.company = Company.objects.create(name='Acme Trading', code='ACME')
+        cls.store = Location.objects.create(
+            company=cls.company, name='Nanjing Deji', code='22137',
+            location_type=Location.LocationType.STORE,
+        )
         cls.category = AssetCategory.objects.create(name='Laptop', code='LAPTOP')
         cls.brand = AssetBrand.objects.create(name='Dell', code='DELL')
         cls.asset_model = AssetModel.objects.create(
@@ -277,7 +285,9 @@ class LabelJobBuilderTests(DeliveryFixtureTestCase):
         recipient_payload = base64.b64decode(recipient['payload_b64'])
         self.assertTrue(recipient_payload.startswith(b'^XA'))
         self.assertIn(b'^PQ1', recipient_payload)
-        self.assertIn(b'Alice Zhang', recipient_payload)
+        self.assertIn(b'Acme Trading', recipient_payload)
+        self.assertIn(b'22137', recipient_payload)
+        self.assertIn(b'Nanjing Deji', recipient_payload)
 
         asset = asset_jobs[0]
         self.assertEqual(asset['copies'], 2)
@@ -542,6 +552,68 @@ class PrinterCrudPermissionTests(DeliveryFixtureTestCase):
         self.assertEqual(response.status_code, 302)
 
 
+class PrinterTestLabelAndAgentDownloadTests(DeliveryFixtureTestCase):
+    def test_test_label_returns_one_job_for_the_printer(self):
+        self.client.force_login(self.superadmin)
+        response = self.client.get(reverse('printers:printer_test_label', args=[self.recipient_printer.pk]))
+        self.assertEqual(response.status_code, 200)
+        jobs = response.json()['jobs']
+        self.assertEqual(len(jobs), 1)
+        job = jobs[0]
+        self.assertEqual(job['host'], '192.168.1.10')
+        self.assertEqual(job['port'], 9100)
+        self.assertEqual(job['language'], 'zpl')
+        self.assertEqual(job['label_kind'], 'test')
+        payload = base64.b64decode(job['payload_b64']).decode('utf-8')
+        self.assertIn('WAYPOST-TEST', payload)
+
+    def test_test_label_requires_superadmin(self):
+        self.client.force_login(self.regular_user)
+        response = self.client.get(reverse('printers:printer_test_label', args=[self.recipient_printer.pk]))
+        self.assertEqual(response.status_code, 403)
+
+    def test_test_label_on_small_epl_media_uses_compact_layout(self):
+        printer = PrinterConfig.objects.create(
+            name='GT 800', purpose='asset', model='gt800',
+            ip_address='192.168.1.20', media='40x15', media_material='silver_polyester',
+        )
+        self.client.force_login(self.superadmin)
+        response = self.client.get(reverse('printers:printer_test_label', args=[printer.pk]))
+        self.assertEqual(response.status_code, 200)
+        job = response.json()['jobs'][0]
+        self.assertEqual(job['language'], 'epl')
+        lines = base64.b64decode(job['payload_b64']).decode('utf-8').splitlines()
+        a_lines = [line for line in lines if line.startswith('A')]
+        b_lines = [line for line in lines if line.startswith('B')]
+        self.assertEqual(len(a_lines), 3)
+        self.assertEqual(len(b_lines), 1)
+        for line in a_lines:
+            command = line.split('"', 1)[0]
+            self.assertEqual(command.count(','), 7)  # 7 EPL2 A params
+            self.assertIn(',N,"', line)
+        command = b_lines[0].split('"', 1)[0]
+        self.assertEqual(command.count(','), 8)  # 8 EPL2 B params
+        self.assertIn(',B,"WAYPOST-TEST"', b_lines[0])
+
+    def test_agent_download_serves_exe_when_present(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / 'waypost-print-agent.exe'
+            exe.write_bytes(b'MZ fake exe')
+            with override_settings(PRINT_AGENT_EXE_PATH=exe):
+                self.client.force_login(self.regular_user)
+                response = self.client.get(reverse('printers:agent_download'))
+                self.assertEqual(response.status_code, 200)
+                self.assertIn('attachment', response['Content-Disposition'])
+                self.assertEqual(b''.join(response.streaming_content), b'MZ fake exe')
+
+    def test_agent_download_redirects_when_not_built(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with override_settings(PRINT_AGENT_EXE_PATH=Path(tmp) / 'missing.exe'):
+                self.client.force_login(self.superadmin)
+                response = self.client.get(reverse('printers:agent_download'))
+                self.assertEqual(response.status_code, 302)
+
+
 class PrintAgentPolicyTests(SimpleTestCase):
     def test_only_port_9100_is_allowed(self):
         self.assertIsNone(agent.check_target('192.168.1.50', 9100))
@@ -621,7 +693,7 @@ class PrintAgentHttpTests(SimpleTestCase):
     def test_ping_returns_ok_and_version(self):
         status, _headers, data = self._request('GET', '/ping')
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(data), {'ok': True, 'version': '1.0'})
+        self.assertEqual(json.loads(data), {'ok': True, 'version': agent.VERSION})
 
     def test_cors_echoes_only_allowlisted_origins(self):
         status, headers, _data = self._request(

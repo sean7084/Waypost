@@ -436,7 +436,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const FE_OPTIONS = {{ fe_options_json|safe }};
-    const CREATE_LABEL = '{% trans "Person not found - press Enter or click Assign to create" %}';
+    const CREATE_LABEL = '{% trans "Person not found - click Assign to create" %}';
     const sel = document.getElementById('fe-picker');
     const form = document.getElementById('fe-assign-form');
     if (!sel || !form) { return; }
@@ -455,11 +455,13 @@ document.addEventListener('DOMContentLoaded', function () {
         create: true, createOnBlur: false, persist: false, maxOptions: 200,
         placeholder: '{% trans "Chinese name / phone / WeChat id / invite code" %}',
         render: {
+            // create is enabled, so option_create is the only hint; an empty
+            // no_results avoids a second "not found" row on top of it.
             option_create: function (data, escape) { return '<div class="create">' + escape(CREATE_LABEL) + '</div>'; },
-            no_results: function (data, escape) { return '<div class="no-results">' + escape(CREATE_LABEL) + '</div>'; }
+            no_results: function () { return ''; }
         },
-        onChange: function (value) { setFields(value); },
-        onItemAdd: function () { form.requestSubmit(); }
+        // Selecting/creating only fills the hidden fields; the Assign button submits.
+        onChange: function (value) { setFields(value); }
     });
     // TomSelect clears its textbox on blur, so mirror the typed value: clicking
     // Assign blurs the input before the submit handler can read ts.input.value.

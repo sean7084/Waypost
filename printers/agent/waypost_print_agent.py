@@ -8,8 +8,9 @@ opens the raw TCP connection to the printer's port 9100 and writes the payload.
 Why an agent: browsers cannot open raw TCP sockets, and the Django server runs
 on Aliyun and cannot reach the office LAN.
 
-Pure Python standard library only, so it runs on any staff PC with Python 3
-installed (see ``start_agent.bat``).
+When built as the Windows exe it is a windowless tray app (pystray + the
+Waypost icon) that registers itself for auto-start on first run; run from
+source without pystray installed it falls back to a console loop.
 
 Security (anti-open-relay):
   * binds 127.0.0.1 only - never reachable from the LAN;
@@ -27,16 +28,24 @@ import base64
 import ipaddress
 import json
 import logging
+import os
 import socket
 import sys
+import threading
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import urlparse
 
-VERSION = '1.0'
+VERSION = '1.1'
 BIND_HOST = '127.0.0.1'
 DEFAULT_PORT = 18100
 SOCKET_TIMEOUT_SECONDS = 5
 MAX_BODY_BYTES = 1024 * 1024
+
+APP_NAME = 'WaypostPrintAgent'
+RUN_REG_PATH = r'Software\Microsoft\Windows\CurrentVersion\Run'
+WEB_URL_DEFAULT = 'https://waypost.istore-tech.cn/zh-cn/printers/'
 
 # Hard-coded port allowlist: raw label printers (ZPL/EPL/TSPL) listen on 9100.
 ALLOWED_PORTS = frozenset({9100})
@@ -263,11 +272,168 @@ def build_server(host=BIND_HOST, port=DEFAULT_PORT, allow_origins=(), allow_host
     return server
 
 
+# -- Windows integration: settings, auto-start, tray -------------------------
+
+def _state_dir():
+    base = os.environ.get('LOCALAPPDATA') or os.path.expanduser('~')
+    return Path(base) / APP_NAME
+
+
+def _settings_path():
+    return _state_dir() / 'settings.json'
+
+
+def _load_settings():
+    try:
+        return json.loads(_settings_path().read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_settings(data):
+    try:
+        _state_dir().mkdir(parents=True, exist_ok=True)
+        _settings_path().write_text(json.dumps(data), encoding='utf-8')
+    except OSError:
+        pass
+
+
+def autostart_command():
+    """Command line the Run key launches: the exe itself, or python + script."""
+    if getattr(sys, 'frozen', False):
+        return f'"{sys.executable}"'
+    return f'"{sys.executable}" "{Path(__file__).resolve()}"'
+
+
+def is_autostart_enabled():
+    if os.name != 'nt':
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_REG_PATH) as key:
+            winreg.QueryValueEx(key, APP_NAME)
+            return True
+    except OSError:
+        return False
+
+
+def set_autostart(enabled):
+    """Add/remove the HKCU Run entry and remember the user's choice."""
+    if os.name != 'nt':
+        return False
+    try:
+        import winreg
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_REG_PATH) as key:
+            if enabled:
+                winreg.SetValueEx(key, APP_NAME, 0, winreg.REG_SZ, autostart_command())
+            else:
+                try:
+                    winreg.DeleteValue(key, APP_NAME)
+                except FileNotFoundError:
+                    pass
+    except OSError:
+        return False
+    settings = _load_settings()
+    settings['autostart_set'] = True
+    _save_settings(settings)
+    return True
+
+
+def ensure_first_run_autostart():
+    """Enable auto-start on first run unless the user already toggled it."""
+    if os.name != 'nt':
+        return
+    if _load_settings().get('autostart_set'):
+        return
+    set_autostart(True)
+
+
+def icon_path():
+    """Locate favicon.ico: bundled (frozen) first, then the repo static copy."""
+    candidates = []
+    bundle_dir = getattr(sys, '_MEIPASS', None)
+    if bundle_dir:
+        candidates.append(Path(bundle_dir) / 'favicon.ico')
+    repo_root = Path(__file__).resolve().parents[2]
+    candidates.append(repo_root / 'static' / 'images' / 'favicon.ico')
+    candidates.append(repo_root / 'favicon.ico')
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def run_tray(server, web_url=WEB_URL_DEFAULT):
+    """Run the tray icon on the main thread. False when no tray is available."""
+    try:
+        import pystray
+        from PIL import Image
+    except Exception:  # noqa: BLE001 - tray is optional (console fallback)
+        logger.warning('tray support unavailable; running in console mode')
+        return False
+    path = icon_path()
+    if path is None:
+        logger.warning('icon not found; running in console mode')
+        return False
+    image = Image.open(path)
+    image.load()
+
+    def open_settings(icon, item):
+        webbrowser.open(web_url)
+
+    def toggle_autostart(icon, item):
+        set_autostart(not is_autostart_enabled())
+
+    def quit_agent(icon, item):
+        icon.stop()
+
+    menu = pystray.Menu(
+        pystray.MenuItem('打开打印机设置', open_settings, default=True),
+        pystray.MenuItem('开机自启动', toggle_autostart, checked=lambda item: is_autostart_enabled()),
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem('退出', quit_agent),
+    )
+    icon = pystray.Icon(APP_NAME, image, f'Waypost 打印代理 v{VERSION}', menu=menu)
+    icon.run()
+    return True
+
+
+def _configure_logging():
+    handlers = []
+    if sys.stdout is not None:
+        handlers.append(logging.StreamHandler(sys.stdout))
+    else:
+        # Windowed exe: no console, so log next to the settings file.
+        try:
+            _state_dir().mkdir(parents=True, exist_ok=True)
+            handlers.append(logging.FileHandler(_state_dir() / 'agent.log', encoding='utf-8'))
+        except OSError:
+            handlers.append(logging.NullHandler())
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s %(levelname)s %(message)s',
+        handlers=handlers,
+    )
+
+
+def _another_instance_running(port):
+    try:
+        with socket.create_connection((BIND_HOST, port), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description='Waypost local print agent (listens on 127.0.0.1 only).',
     )
     parser.add_argument('--port', type=int, default=DEFAULT_PORT, help='listen port (default 18100)')
+    parser.add_argument(
+        '--web-url',
+        default=WEB_URL_DEFAULT,
+        help='page opened by the tray "open settings" item',
+    )
     parser.add_argument(
         '--allow-origin',
         action='append',
@@ -284,32 +450,39 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
 
-    logging.basicConfig(
-        level=logging.INFO,
-        format='%(asctime)s %(levelname)s %(message)s',
-        stream=sys.stdout,
-    )
+    _configure_logging()
+    if _another_instance_running(args.port):
+        logger.info('print agent already running on port %s; exiting', args.port)
+        return 0
     try:
         server = build_server(
             port=args.port,
             allow_origins=args.allow_origin,
             allow_hosts=args.allow_host,
         )
-    except (ValueError, OSError) as exc:
+    except ValueError as exc:
         logger.error('cannot start print agent: %s', exc)
         return 1
 
+    thread = threading.Thread(
+        target=server.serve_forever, name='print-agent-http', daemon=True,
+    )
+    thread.start()
     logger.info(
         'Waypost print agent v%s listening on http://%s:%s',
         VERSION,
         BIND_HOST,
         server.server_address[1],
     )
+
+    ensure_first_run_autostart()
     try:
-        server.serve_forever()
+        if not run_tray(server, web_url=args.web_url):
+            thread.join()
     except KeyboardInterrupt:
         logger.info('shutting down')
     finally:
+        server.shutdown()
         server.server_close()
     return 0
 

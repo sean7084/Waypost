@@ -2,6 +2,53 @@
 
 ## Unreleased
 
+### Print agent: tray app + auto-start; EPL2 command fix
+
+- **Recipient label layout** now matches the legacy sample: line 1 customer/brand,
+  line 2 the store JDA code (or the line's user when present), line 3 the location
+  name; falls back to receiver fields when the quotation has no customer/location.
+- **getPhoneNumber errors** now surface the real `errMsg` (user cancel vs.
+  "no permission" = mini program lacks enterprise verification) instead of a generic
+  "未授权手机号" message.
+
+- **EPL2 fix (GT800 ERR01 / PAUSED)**: the EPL renderer dropped required command
+  parameters — `A` was missing the 7th reverse-image argument (`N`) and `B` the 8th
+  human-readable argument (`B`); the GT800 rejected the stream. Both fixed.
+- **Small-media test label**: `build_test_label_job` uses the compact 3-line asset layout
+  on media under 20 mm tall (40x15), with short lines sized to fit the label.
+- **Tray agent**: `waypost_print_agent.py` now runs windowless as a system-tray app
+  (pystray + the Waypost favicon), registers the HKCU Run auto-start key on first run
+  (toggle in the tray menu), exits silently if an instance is already listening, and
+  logs to `%LOCALAPPDATA%/WaypostPrintAgent/agent.log` when no console exists.
+  `build_exe.py` builds `--noconsole` with the icon embedded; `start_agent.bat` uses
+  `pythonw`. Ships with the next tagged release.
+
+### Second-round fixes (printers, assign, auth, temp password)
+
+- **Printer pages translated**: the missing `Create Printer` / `Edit Printer` /
+  `* successfully.` / placeholder msgids (and 20 printers-app strings) are now in
+  `locale/zh_CN/LC_MESSAGES/django.po`; `/zh-cn/printers/new/` renders fully Chinese.
+- **Test-page button**: each printer row has a 测试页 button → `GET /printers/<pk>/test-label/`
+  renders a test label (printer name/model/language/media/IP + Code128 `WAYPOST-TEST`) and
+  posts it to the local agent.
+- **Print agent exe**: `printers/agent/build_exe.py` packages the agent with PyInstaller
+  into `runtime/print_agent/waypost-print-agent.exe` (git-ignored);
+  `GET /printers/agent/download/` serves it (download buttons on the printers page and in
+  the delivery Print Labels modal).
+- **Assign dropdown**: removed `onItemAdd → requestSubmit` (selecting reloaded the page and
+  the dropdown vanished); `no_results` is now empty so only the single create hint shows;
+  the hint reads "人员不存在，点击分配新建".
+- **Invite-code login is passwordless and single-use**: `POST /api/v1/auth/wechat/invite-bind/`
+  binds the openid and consumes `invite_code` only when tokens are issued. FE-only accounts
+  cannot log in to the web (`User.can_login_web()`, forms make their password unusable,
+  migration `accounts/0034` clears existing FE-only passwords).
+- **Profile completion via getPhoneNumber**: the profile step drops the manual phone and
+  WeChat-id inputs; the attested phone is stored via `phone_code` on
+  `/api/v1/auth/wechat/profile/`.
+- **Temporary passwords are enforced**: a login with `must_change_password` set is
+  redirected to Change Password (also after 2FA verification), and changing the password
+  clears the flag.
+
 ### Mini-program login rework (Waypost inspection client)
 
 - **AppID fix (40029 root cause).** The client (`wx98860eff192ae0a3`) and server

@@ -25,3 +25,9 @@ ruff==0.16.7
 
 # Model factories for fixtures (brings in Faker)
 factory-boy==3.3.3
+
+# Windows print agent build (local delivery tooling)
+pyinstaller==6.22.3
+
+# Print agent system-tray UI (bundled into the exe)
+pystray==0.19.5

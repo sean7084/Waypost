@@ -123,6 +123,9 @@ class LoginView(FormView):
 
         if user is not None:
             if user.is_active:
+                if not user.can_login_web():
+                    messages.error(self.request, _('Field engineers sign in through the mini program, not the web console.'))
+                    return self.form_invalid(form)
                 # Check if 2FA is enabled or required
                 if user.two_factor_enabled:
                     # 2FA is enabled - store user ID in session and redirect to verification
@@ -141,6 +144,9 @@ class LoginView(FormView):
                 # No 2FA required - proceed with login
                 auth_login(self.request, user)
                 messages.success(self.request, _(f'Welcome back, {user.get_display_name()}!'))
+                if user.must_change_password:
+                    messages.info(self.request, _('You must change your temporary password before continuing.'))
+                    return redirect('accounts:change_password')
 
                 # Redirect to next page or dashboard
                 next_url = self.request.GET.get('next') or self.request.POST.get('next')
@@ -287,6 +293,9 @@ class TwoFactorVerifyView(FormView):
                     self.request,
                     _('Welcome back, {user}!').format(user=user.get_full_name_display()),
                 )
+            if user.must_change_password:
+                messages.info(self.request, _('You must change your temporary password before continuing.'))
+                return redirect('accounts:change_password')
             return redirect(self.success_url)
 
         messages.error(self.request, _('Invalid token. Please try again.'))
@@ -584,6 +593,9 @@ class ChangePasswordView(LoginRequiredMixin, FormView):
     
     def form_valid(self, form):
         user = form.save()
+        if user.must_change_password:
+            user.must_change_password = False
+            user.save(update_fields=['must_change_password'])
         update_session_auth_hash(self.request, user)
         messages.success(self.request, _('Password changed successfully.'))
         return super().form_valid(form)

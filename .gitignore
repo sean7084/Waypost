@@ -62,3 +62,6 @@ id_rsa*
 *.ppk
 known_hosts
 waypost_data.json
+# Built print agent binary (printers/agent/build_exe.py)
+runtime/print_agent/
+runtime/print_agent_build/
