@@ -349,6 +349,7 @@ class SampleFileTests(TestCase):
         page = self.client.get(reverse('inspections:batch_import'))
         self.assertContains(page, reverse('inspections:import_sample', args=['schedule']))
         self.assertContains(page, reverse('inspections:import_sample', args=['assets']))
+        self.assertNotContains(page, 'name="engineer"')
 
     def test_importing_the_sample_schedule_applies_every_slot_rule(self):
         content, filename = sample_files.schedule_sample()

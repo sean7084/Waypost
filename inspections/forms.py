@@ -116,12 +116,6 @@ class ScheduleImportForm(forms.Form):
         widget=forms.FileInput(attrs={'class': 'form-control', 'accept': '.xlsx,.xls,.csv'}),
         validators=[_validate_upload_extension],
     )
-    engineer = forms.ModelChoiceField(
-        queryset=User.objects.filter(is_active=True),
-        label=_('Default Engineer'),
-        required=False,
-        widget=forms.Select(attrs={'class': 'form-select'}),
-    )
     description = forms.CharField(
         required=False,
         widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
@@ -152,9 +146,6 @@ class ScheduleImportForm(forms.Form):
         self.user = user
         if user is not None:
             self.fields['company'].queryset = user.get_accessible_companies()
-            self.fields['engineer'].queryset = User.objects.filter(
-                is_active=True
-            ).order_by('first_name', 'last_name', 'username')
 
     def clean(self):
         cleaned = super().clean()

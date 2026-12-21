@@ -235,7 +235,8 @@ class UserRegistrationForm(UserCreationForm):
         fields = (
             'username', 'email', 'first_name', 'last_name', 
             'password1', 'password2', 'roles', 'phone_number', 
-            'language_preference', 'timezone', 'use_random_password', 'must_change_password', 'chinese_name', 'service_cities'
+            'language_preference', 'timezone', 'use_random_password', 'must_change_password', 'chinese_name', 'service_cities',
+            'wechat_id', 'invite_code', 'fe_rating', 'fe_notes',
         )
 
     def is_edit_mode(self):
@@ -248,6 +249,10 @@ class UserRegistrationForm(UserCreationForm):
         self.fields.pop('use_random_password', None)
 
         apply_bootstrap_widget_classes(self)
+
+        # Invite codes are auto-generated and unique; show them, but never let
+        # the form overwrite or forge one.
+        self.fields['invite_code'].disabled = True
 
         # Add CSS classes to default fields
         self.fields['username'].widget.attrs.update({
@@ -527,6 +532,7 @@ class SuperuserUserForm(UserCreationForm):
         self.fields.pop('password2', None)
         self.fields.pop('use_random_password', None)
         apply_bootstrap_widget_classes(self)
+        self.fields['invite_code'].disabled = True
 
         # Keep any pre-existing (possibly non-common) timezone selectable in edit mode.
         current_tz = getattr(self.instance, 'timezone', '') or ''
