@@ -274,6 +274,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 
 | Version | Date | Focus |
 |---------|------|-------|
+| v0.11.0 | December 2026 | Delivery label printing (printers app, ZPL/EPL/TSPL, local auto-start tray agent + committed exe, test-page button); mini-program login rework (email/phone/invite, silent openid, 2FA, AppID 40029 fix); EPL2 GT800 ERR01 fix; inspection assign/batch-import/asset-link fixes; passwordless single-use invite, FE-only web-login block, enforced temp passwords |
 | v0.10.0 | December 2026 | Video attachments end to end (picker, upload, playable bubble; clips retained for a later moderation layer); phone-binding fixes (attested mobile carried onto the merge survivor; refresh answers 401 for a deleted user); preflight census gate accepts applied 0030/0031 |
 | v0.9.0 | December 2026 | Hongwen console: Reset Data with confirm page, Last Login column, usable user picker + session search; automatic binding of an attested phone to the matching existing account (merge + audit log + previous_external_ids); token_version bumps now invalidate refreshed tokens |
 | v0.8.0 | December 2026 | Hongwen provider resilience after the Qwen arrears outage: an error chunk arriving inside an HTTP-200 stream now raises instead of counting as produced content, so the backup model actually fires; provider credentials moved into the database behind a superuser-gated /hongwen/models/ page (ADR-0029); company matching, the identification loop and yes/no confirmation fixed; mini-program AI notice rendered as standing small print |
@@ -289,7 +290,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 | v0.4.0 | November 2026 | Hongwen (泓问) customer helpdesk merged into Waypost — native WeChat mini program, RAG chat with SSE, guided triage, staff admin; ams→waypost domain cutover |
 | v0.3.0 | November 2026 | Quotation Excel import with per-line review and rollback, RFQ LLM spend metering/cap, gated OSS media backend, deploy checkpoint + runner-drift hardening, debug-only security guards |
 
-### Current Status (v0.10.0)
+### Current Status (v0.11.0)
 
 #### Fully Operational Features
 
@@ -306,7 +307,8 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 - Mobile-responsive Bootstrap 5 design
 - Asset list customization (column visibility, filtering)
 - **Store Inspection Module** - New `inspections` app: batches, stores, devices, Wi-Fi weak points, sign-off logs, AM/PM slot scheduling, field-engineer assignment, review and bundle export. Replaces the legacy `audit` module, which is retired and deleted
-- **WeChat Mini Program** - Offline-first client for store inspections against a dedicated REST API with WeChat JWT auth, plus field-audit tooling, Chinese-name login and blind count
+- **WeChat Mini Program** - Offline-first client for store inspections against a dedicated REST API with WeChat JWT auth, plus field-audit tooling, email/phone/invite login (silent openid auto-login, 2FA) and blind count
+- **Delivery Label Printing** - `printers` app: printer config (ZPL/EPL/TSPL), delivery Print Labels modal, per-printer test page, and a windowless auto-start local tray agent (committed exe) that writes raw TCP to warehouse printers
 - **Hongwen (泓问) Customer Helpdesk** - The standalone FastAPI helpdesk merged into Waypost as the `hongwen` app: native WeChat mini program (`hongwen-miniprogram/`), RAG knowledge-base chat with synchronous SSE streaming, guided troubleshooting triage, voice transcription/TTS, image upload, and staff admin pages under `/hongwen/`. Split identity (`accounts.User` + appid-scoped `WeChatIdentity` + `HongwenProfile`), customer API under `/api/v1/hongwen/`, pgvector embeddings, idempotent legacy data import (`import_helpdesk`)
 - **Waypost Rebrand** - Renamed from HengJi AMS across the UI, docs and templates; conda replaced by `.venv`; new navbar/login logo and favicon
 - **Token-driven Design System** - Design tokens instead of hard-coded hex colors (enforced by a conformance test), priority+ navigation overflow, and a segmented language switcher
@@ -400,6 +402,14 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 - `products.ProductPrice` - Unified price list for hardware models and service items
 - `assets.AssetActivityLog` / `assets.AssetFieldChange` - Field-level asset change tracking (replaces the retired `audit` app)
 - `inspections.*` - Store inspections: batches, stores, devices, Wi-Fi weak points, sign-off logs, comments, per-user list column preferences
+
+### v0.11.0 Migration Notes
+
+- `printers/migrations/0001_initial.py` - new `printers.PrinterConfig` table (label printer registry).
+- `assets/migrations/0018_asset_is_pending_review_asset_source.py` - adds `Asset.source` and `Asset.is_pending_review`.
+- `accounts/migrations/0033_backfill_fe_invite_codes.py` - backfills NULL invite codes for field engineers.
+- `accounts/migrations/0034_field_engineers_no_password.py` - makes FE-only accounts' passwords unusable (they sign in via the mini program, not the web). **Operator note:** existing FE-only users lose web login by design.
+- No manual steps; all are additive/data migrations. The print agent exe is committed at `runtime/print_agent/waypost-print-agent.exe` and served by `/printers/agent/download/`.
 
 ### v0.4.0 Migration Notes
 
