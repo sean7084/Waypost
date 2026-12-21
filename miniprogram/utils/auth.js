@@ -1,4 +1,5 @@
 // Authentication: WeChat seamless login + first-launch binding to a staff account.
+// Login options on the login page: email + password, WeChat getPhoneNumber, invite code.
 const request = require('./request');
 
 const USER_KEY = 'mp_user';
@@ -23,8 +24,23 @@ function wxLoginCode() {
   });
 }
 
-// Returns the user when the openid is already bound, or null when the client
-// should show the bind screen.
+// Shared shape of every credential endpoint: either tokens + user, or a
+// two-factor challenge that is completed through submitTwoFactor().
+function absorbAuthResult(data) {
+  if (data && data.two_factor_required && !data.access) {
+    return {
+      twoFactorRequired: true,
+      username: data.username || '',
+      englishName: data.english_name || '',
+    };
+  }
+  request.setTokens(data.access, data.refresh);
+  setUser(data.user);
+  return { user: data.user };
+}
+
+// Returns the user when the openid is already bound, a 2FA marker when the
+// bound account has 2FA enabled, or null when the client should show the login screen.
 async function seamlessLogin() {
   const code = await wxLoginCode();
   const data = await request.request('/auth/wechat/login/', {
@@ -32,21 +48,20 @@ async function seamlessLogin() {
     data: { code },
     auth: false,
   });
-  if (data && data.bound) {
-    request.setTokens(data.access, data.refresh);
-    setUser(data.user);
-    return data.user;
+  if (!data || !data.bound) return null;
+  if (data.two_factor_required) {
+    return {
+      twoFactorRequired: true,
+      username: data.username || '',
+      englishName: data.english_name || '',
+    };
   }
-  return null;
+  request.setTokens(data.access, data.refresh);
+  setUser(data.user);
+  return data.user;
 }
 
-// Resolve a Chinese name to matching engineer(s) for the login confirmation step.
-// Returns {found, matches:[{username, english_name, chinese_name}]}.
-async function lookupByName(chineseName) {
-  return lookup({ chinese_name: chineseName });
-}
-
-// Unified field-engineer lookup: chinese_name | phone | wechat_id | invite_code.
+// Resolve a field engineer identifier (invite code) for the confirmation step.
 async function lookup(payload) {
   return request.request('/auth/wechat/lookup/', {
     method: 'POST',
@@ -55,13 +70,47 @@ async function lookup(payload) {
   });
 }
 
-// First launch: authenticate with staff username/password + wx.login code, bind
-// the openid, and store the issued tokens.
+// Email + password (+ TOTP when enabled) login.
+async function loginByEmail(email, password) {
+  const code = await wxLoginCode();
+  const data = await request.request('/auth/wechat/email-login/', {
+    method: 'POST',
+    data: { code, email, password },
+    auth: false,
+  });
+  return absorbAuthResult(data);
+}
+
+// Passwordless login by WeChat-attested phone number (getPhoneNumber code).
+async function loginByPhone(phoneCode) {
+  const code = await wxLoginCode();
+  const data = await request.request('/auth/wechat/phone-login/', {
+    method: 'POST',
+    data: { code, phone_code: phoneCode },
+    auth: false,
+  });
+  return absorbAuthResult(data);
+}
+
+// First launch: authenticate with the resolved staff username + password, bind
+// the openid, and return {user} or a two-factor challenge.
 async function bind(username, password) {
   const code = await wxLoginCode();
   const data = await request.request('/auth/wechat/bind/', {
     method: 'POST',
     data: { code, username, password },
+    auth: false,
+  });
+  return absorbAuthResult(data);
+}
+
+// Complete a two-factor challenge with a fresh wx.login code and a TOTP or
+// backup token. Returns the signed-in user.
+async function submitTwoFactor(token) {
+  const code = await wxLoginCode();
+  const data = await request.request('/auth/wechat/2fa/', {
+    method: 'POST',
+    data: { code, token },
     auth: false,
   });
   request.setTokens(data.access, data.refresh);
@@ -91,6 +140,6 @@ async function completeProfile(payload) {
 }
 
 module.exports = {
-  getUser, setUser, clearSession, seamlessLogin, lookupByName, lookup, bind,
-  ensureSession, needsProfile, completeProfile,
+  getUser, setUser, clearSession, seamlessLogin, lookup, loginByEmail, loginByPhone,
+  bind, submitTwoFactor, ensureSession, needsProfile, completeProfile,
 };

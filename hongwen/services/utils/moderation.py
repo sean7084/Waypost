@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import requests
 from django.conf import settings
 
-from hongwen.services.utils import wechat_token
+from utils import wechat_token
 
 logger = logging.getLogger(__name__)
 

@@ -1044,7 +1044,7 @@ Host facts: ops KB `instance/waypost.md`, `instance/deployment.md`.
 1. DNS: an A record `waypost.istore-tech.cn` → `47.120.31.129` (same as ams).
 2. WeChat MP console: add `https://waypost.istore-tech.cn` to all three server-domain
    whitelists (request / uploadFile / downloadFile) for **both** mini programs
-   (inspection `wx6aafa4e05e26c068`, hongwen `wxd152caad9f9c76ef`). Keep ams listed.
+   (inspection `wx98860eff192ae0a3`, hongwen `wxd152caad9f9c76ef`). Keep ams listed.
 3. `.env` on the host: the `WECHAT_HONGWEN_*` pair, the provider keys (§2.14), and the
    two host lists above. The app refuses to boot without the WeChat pair when
    `DJANGO_DEBUG=False` — that fail-fast is the check.

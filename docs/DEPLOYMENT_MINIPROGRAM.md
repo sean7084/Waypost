@@ -249,7 +249,7 @@ node scripts/ci.js upload --version 1.2.0 --desc "signoff fixes"
 The runner reads `WECHAT_MINI_APPID` and `WECHAT_CI_PRIVATE_KEY` from `.env`
 (real environment variables take precedence). `WECHAT_CI_PRIVATE_KEY` may be
 **either** a path to the key file (the local convention, e.g.
-`private.wx6aafa4e05e26c068.key` at the repo root) **or** the raw key contents
+`private.wx98860eff192ae0a3.key` at the repo root) **or** the raw key contents
 (what the GitHub Actions secret stores) — the script detects which and, for
 inline contents, writes a temporary `0600` key file. The key file is git-ignored
 (`private.*.key`); never commit it.

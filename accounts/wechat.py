@@ -62,10 +62,19 @@ def code2session(js_code, timeout=10, appid=None, secret=None):
     if 'openid' not in data:
         errcode = data.get('errcode')
         errmsg = data.get('errmsg', '')
-        logger.warning('WeChat jscode2session error: %s %s', errcode, errmsg)
-        raise WeChatAuthError(
-            f'WeChat login failed ({errcode}): {errmsg}', errcode=errcode, errmsg=errmsg
-        )
+        logger.warning('WeChat jscode2session error: %s %s (appid=%s)', errcode, errmsg, appid)
+        if errcode == 40029:
+            message = (
+                f'WeChat rejected the login code (40029 invalid code; appid {appid}). '
+                'The mini-program AppID/AppSecret do not match the client.'
+            )
+        elif errcode == 40163:
+            message = 'WeChat login code was already used (40163); please try again.'
+        elif errcode == 40013:
+            message = f'WeChat AppID is invalid (40013): {appid}.'
+        else:
+            message = f'WeChat login failed ({errcode}): {errmsg}'
+        raise WeChatAuthError(message, errcode=errcode, errmsg=errmsg)
 
     return {
         'openid': data['openid'],

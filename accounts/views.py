@@ -49,6 +49,7 @@ from .models import AdminRole, ReceivedEmailMessage, User, UserMailboxSettings, 
 from .models import SystemSMTPSettings
 from .mailbox_sync import maybe_auto_sync_mailbox, sync_mailbox_messages
 from .rfq_ai import process_rfq_message
+from .services.two_factor import verify_totp
 from .forms import (
     CustomLoginForm, UserRegistrationForm, SuperuserUserForm, UserProfileForm, 
     SystemSMTPSettingsForm, UserSettingsForm, UserMailboxSettingsForm, TwoFactorSetupForm, TwoFactorVerifyForm,
@@ -262,45 +263,32 @@ class TwoFactorVerifyView(FormView):
         user_id = self.request.session.get('pre_2fa_user_id')
         user = get_object_or_404(User, id=user_id)
         token = form.cleaned_data['token']
-        
-        # Try TOTP token first
-        totp_devices = TOTPDevice.objects.filter(user=user, confirmed=True)
-        for device in totp_devices:
-            if device.verify_token(token):
-                # Login successful
-                auth_login(self.request, user)
-                del self.request.session['pre_2fa_user_id']
-                
-                # Log the session
-                UserSession.objects.create(
-                    user=user,
-                    session_key=self.request.session.session_key,
-                    ip_address=self.get_client_ip(),
-                    user_agent=self.request.META.get('HTTP_USER_AGENT', '')
+
+        kind = verify_totp(user, token)
+        if kind:
+            auth_login(self.request, user)
+            del self.request.session['pre_2fa_user_id']
+
+            # Log the session
+            UserSession.objects.create(
+                user=user,
+                session_key=self.request.session.session_key,
+                ip_address=self.get_client_ip(),
+                user_agent=self.request.META.get('HTTP_USER_AGENT', '')
+            )
+
+            if kind == 'backup':
+                messages.warning(
+                    self.request,
+                    _('You used a backup token. Please generate new backup tokens.'),
                 )
-                
-                messages.success(self.request, _('Welcome back, {user}!').format(user=user.get_full_name_display()))
-                return redirect(self.success_url)
-        
-        # Try backup tokens
-        static_devices = StaticDevice.objects.filter(user=user)
-        for device in static_devices:
-            if device.verify_token(token):
-                # Login successful with backup token
-                auth_login(self.request, user)
-                del self.request.session['pre_2fa_user_id']
-                
-                # Log the session
-                UserSession.objects.create(
-                    user=user,
-                    session_key=self.request.session.session_key,
-                    ip_address=self.get_client_ip(),
-                    user_agent=self.request.META.get('HTTP_USER_AGENT', '')
+            else:
+                messages.success(
+                    self.request,
+                    _('Welcome back, {user}!').format(user=user.get_full_name_display()),
                 )
-                
-                messages.warning(self.request, _('You used a backup token. Please generate new backup tokens.'))
-                return redirect(self.success_url)
-        
+            return redirect(self.success_url)
+
         messages.error(self.request, _('Invalid token. Please try again.'))
         return self.form_invalid(form)
     

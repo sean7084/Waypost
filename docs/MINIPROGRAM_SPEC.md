@@ -69,23 +69,30 @@ login lookup key) and `User.service_cities` (M2M to `ServiceCity` — `name_en` 
 
 ## 5. Authentication
 
-The bind screen identifies the engineer by **Chinese name** (not username):
+The login screen offers exactly three entry points — **email**, **phone number** and
+**invite code** — plus silent automatic login when the WeChat openid is already bound.
 
-- Name lookup: `POST /api/v1/auth/wechat/lookup/` `{chinese_name}` →
-  `{found, matches:[{username, english_name, chinese_name}]}` (unauthenticated).
-  The client shows the resolved English name for confirmation; multiple same-name
-  matches are offered as a picker. Requires `User.chinese_name` to be populated
-  (Django admin or the user forms), else the engineer cannot log in.
-- First launch (bind): `POST /api/v1/auth/wechat/bind/` `{code, username, password}`
-  authenticates the staff `User` resolved above, calls WeChat `jscode2session`,
-  links the openid (`accounts.WechatIdentity`), and returns SimpleJWT
-  `{access, refresh, user}`.
-- Later launches: `POST /api/v1/auth/wechat/login/` `{code}` → `{bound, access, refresh, user}`.
-  `bound:false` routes the client to the bind screen.
+- Silent login: `POST /api/v1/auth/wechat/login/` `{code}` →
+  `{bound, access, refresh, user}`. `bound:false` routes the client to the login screen;
+  `two_factor_required:true` routes it to the 2FA step.
+- Email: `POST /api/v1/auth/wechat/email-login/` `{code, email, password, token?}` —
+  password login, with a TOTP/backup token when the account has 2FA enabled.
+- Phone: WeChat `getPhoneNumber` (`open-type="getPhoneNumber"`) yields an attested
+  phone number → `POST /api/v1/auth/wechat/phone-login/` `{code, phone_code}` —
+  passwordless, requires the number to match exactly one active staff `User`.
+- Invite code: `POST /api/v1/auth/wechat/lookup/` `{invite_code}` →
+  `{found, matches:[{username, english_name, chinese_name, phone_number, email, has_invite_code}]}`,
+  then `POST /api/v1/auth/wechat/bind/` `{code, username, password}` binds the openid and
+  returns `{access, refresh, user}`.
+- Two-factor: any path that answers `{two_factor_required: true}` is completed with
+  `POST /api/v1/auth/wechat/2fa/` `{code, token}` (TOTP or backup code) using a fresh
+  `wx.login` code.
 - Refresh: `POST /api/v1/auth/token/refresh/` `{refresh}` → `{access}`.
 - All other endpoints require `Authorization: Bearer <access>`.
-- The WeChat AppSecret is server-side only (`WECHAT_MINI_APPSECRET`); `session_key`
-  is never persisted.
+- The WeChat AppSecret is server-side only (`WECHAT_MINI_APPID` / `WECHAT_MINI_APPSECRET`);
+  `session_key` is never persisted.
+- The client AppID in `miniprogram/project.config.json` must match
+  `WECHAT_MINI_APPID` — a mismatch makes every `jscode2session` call fail with errcode 40029.
 
 ## 6. REST API map (`/api/v1`)
 
