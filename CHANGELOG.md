@@ -1,95 +1,59 @@
 # Waypost - Changelog
 
-## Unreleased
+## Release Notes v0.11.0
 
-### Print agent: tray app + auto-start; EPL2 command fix
+**Version:** 0.11.0
+**Release Date:** December 21, 2026
+**Focus:** delivery label printing via a local tray agent, mini-program login rework (email / phone / invite), and inspection / asset / auth fixes - MINOR because the release adds migrations (`printers/0001`, `assets/0018`, `accounts/0033`, `accounts/0034`).
 
-- **Recipient label layout** now matches the legacy sample: line 1 customer/brand,
-  line 2 the store JDA code (or the line's user when present), line 3 the location
-  name; falls back to receiver fields when the quotation has no customer/location.
-- **getPhoneNumber errors** now surface the real `errMsg` (user cancel vs.
-  "no permission" = mini program lacks enterprise verification) instead of a generic
-  "未授权手机号" message.
+---
 
-- **EPL2 fix (GT800 ERR01 / PAUSED)**: the EPL renderer dropped required command
-  parameters — `A` was missing the 7th reverse-image argument (`N`) and `B` the 8th
-  human-readable argument (`B`); the GT800 rejected the stream. Both fixed.
-- **Small-media test label**: `build_test_label_job` uses the compact 3-line asset layout
-  on media under 20 mm tall (40x15), with short lines sized to fit the label.
-- **Tray agent**: `waypost_print_agent.py` now runs windowless as a system-tray app
-  (pystray + the Waypost favicon), registers the HKCU Run auto-start key on first run
-  (toggle in the tray menu), exits silently if an instance is already listening, and
-  logs to `%LOCALAPPDATA%/WaypostPrintAgent/agent.log` when no console exists.
-  `build_exe.py` builds `--noconsole` with the icon embedded; `start_agent.bat` uses
-  `pythonw`. Ships with the next tagged release.
+### Highlights
 
-### Second-round fixes (printers, assign, auth, temp password)
+1. **Delivery label printing.** New `printers` app: `PrinterConfig` CRUD under System Management, ZPL/EPL/TSPL renderers (Code128, silver-polyester presets), a Print Labels modal on deliveries (recipient 1 copy, asset 2 per device), a per-printer 测试页 button, and a windowless auto-start tray agent (Waypost icon) that writes raw TCP to the printer; the prebuilt exe is committed and served by `/printers/agent/download/`.
+2. **Mini-program login rework.** Options are now email / phone / invite code; bound openid auto-logs-in; email+password and invite flows honour 2FA; phone uses `getPhoneNumber` (passwordless). Fixes the AppID-mismatch 40029 and the EPL2 command-parameter bug behind GT800 ERR01/PAUSED.
+3. **Inspection / asset fixes.** Assign dropdown no longer reloads on select and shows a single create hint; batch import drops the default engineer; inspection uploads create searchable Assets (`source`/`is_pending_review`); FE invite codes are visible.
+4. **Auth hardening.** Invite login is passwordless and single-use; FE-only accounts cannot log in to the web and keep no stored password; temporary passwords are enforced (forced change at login, cleared on change).
 
-- **Printer pages translated**: the missing `Create Printer` / `Edit Printer` /
-  `* successfully.` / placeholder msgids (and 20 printers-app strings) are now in
-  `locale/zh_CN/LC_MESSAGES/django.po`; `/zh-cn/printers/new/` renders fully Chinese.
-- **Test-page button**: each printer row has a 测试页 button → `GET /printers/<pk>/test-label/`
-  renders a test label (printer name/model/language/media/IP + Code128 `WAYPOST-TEST`) and
-  posts it to the local agent.
-- **Print agent exe**: `printers/agent/build_exe.py` packages the agent with PyInstaller
-  into `runtime/print_agent/waypost-print-agent.exe` (git-ignored);
-  `GET /printers/agent/download/` serves it (download buttons on the printers page and in
-  the delivery Print Labels modal).
-- **Assign dropdown**: removed `onItemAdd → requestSubmit` (selecting reloaded the page and
-  the dropdown vanished); `no_results` is now empty so only the single create hint shows;
-  the hint reads "人员不存在，点击分配新建".
-- **Invite-code login is passwordless and single-use**: `POST /api/v1/auth/wechat/invite-bind/`
-  binds the openid and consumes `invite_code` only when tokens are issued. FE-only accounts
-  cannot log in to the web (`User.can_login_web()`, forms make their password unusable,
-  migration `accounts/0034` clears existing FE-only passwords).
-- **Profile completion via getPhoneNumber**: the profile step drops the manual phone and
-  WeChat-id inputs; the attested phone is stored via `phone_code` on
-  `/api/v1/auth/wechat/profile/`.
-- **Temporary passwords are enforced**: a login with `must_change_password` set is
-  redirected to Change Password (also after 2FA verification), and changing the password
-  clears the flag.
+### Delivered Scope (printers, login, inspection/auth iteration)
 
-### Mini-program login rework (Waypost inspection client)
+#### Delivery label printing
+- New `printers` app: `PrinterConfig` CRUD, ZPL/EPL/TSPL label renderers, `GET /printers/api/delivery/<pk>/label-jobs/`.
+- Delivery detail Print Labels modal; browser talks to the loopback-only local agent (port 9100 + private-host allowlist).
+- Recipient label layout: customer/brand, JDA code (or user), location name.
+- EPL2 `A`/`B` commands now include the required reverse-image / human-readable params (GT800 ERR01 fix); compact test layout on <20mm media.
+- Tray agent: pystray + Waypost icon, auto-start Run key, single-instance, file logging; `build_exe.py --noconsole/--icon`; exe committed; download endpoint + buttons.
+- Printer pages fully translated; per-printer test-page button.
 
-- **AppID fix (40029 root cause).** The client (`wx98860eff192ae0a3`) and server
-  (`WECHAT_MINI_APPID=wx6aafa4e05e26c068`) disagreed; every `jscode2session` call failed
-  with 40029 after the password check had already passed. Docs updated; `.env` and the
-  WeChat upload key must be moved to the new owner (secret not in the repo).
-  `code2session` now names the appid and classifies 40029/40163/40013 in its error.
-- **Login options are now email / phone / invite code.** The Chinese-name and WeChat-id
-  tabs are gone. Email + password (+ TOTP/backup token when 2FA is enabled) uses the new
-  `POST /api/v1/auth/wechat/email-login/`; phone uses `open-type="getPhoneNumber"` and the
-  passwordless `POST /api/v1/auth/wechat/phone-login/`; a 2FA challenge is completed by
-  `POST /api/v1/auth/wechat/2fa/`. The openid is captured silently on launch and a bound
-  account logs in automatically (gate on `two_factor_required` when 2FA is on).
-- `utils/wechat_token.py` is now per-appid (hoisted out of `hongwen`); `verify_totp` is
-  shared by the web view and the API.
+#### Mini-program login rework
+- AppID alignment (client `wx98860eff192ae0a3`); `code2session` names the appid and classifies 40029/40163/40013.
+- Login options email / phone / invite; silent openid auto-login; `email-login/`, `phone-login/`, `invite-bind/`, `2fa/` endpoints; per-appid `utils/wechat_token.py`; shared `verify_totp`.
+- Profile completion via `getPhoneNumber` (attested phone); errors surface the real `errMsg`.
 
-### Web fixes
+#### Inspection / asset / web fixes
+- Assign dropdown: removed auto-submit on select; single create hint; fixed `%uXXXX` mojibake and empty-query submit.
+- Batch import: default-engineer field removed.
+- Inspection uploads get-or-create `assets.Asset` by serial (`source=inspection_upload`, `is_pending_review`); assets list `source`/`pending_review` filters + confirm action.
+- Nav renamed to System Management; FE invite codes visible (list/detail/read-only form).
 
-- **Inspection assign**: `no_results` was calling global `window.escape()` (missing the
-  TomSelect `escape` parameter) → `%uXXXX` mojibake; and TomSelect clearing its textbox on
-  blur posted empty `query`/`engineer_id` ("请输入现场工程师标识。"). Both fixed in
-  `inspection_detail.html`.
-- **Batch import**: the default-engineer field is gone; imports carry per-device engineers.
-- **Inspection uploads create Assets**: device upserts now get-or-create an
-  `assets.Asset` by serial (reusing the master-import helper), tagged
-  `source=inspection_upload` / `is_pending_review`, so the assets list finds them by
-  serial. The assets list gained `source` and `pending_review` filters.
-- **Nav**: "User Management" renamed to "System Management" (系统管理).
-- **FE invite codes**: `UserRegistrationForm` now includes `wechat_id/invite_code/...`
-  (the non-superuser FE section was invisible), `invite_code` is read-only, the users list
-  and detail show it, and migration `accounts/0033` backfills NULL codes for FE users.
+#### Auth hardening
+- Invite login passwordless + single-use (`invite-bind` consumes the code only on token issue).
+- FE-only accounts blocked from web login (`can_login_web`), password made unusable (forms + migration 0034).
+- `must_change_password` enforced at login and after 2FA; cleared on change.
 
-### Delivery label printing
+### Migration Files Added
 
-- New `printers` app: `PrinterConfig` CRUD (System Management → Printers), ZPL/EPL/TSPL
-  label renderers (Code128, media presets for silver polyester), and
-  `GET /printers/api/delivery/<pk>/label-jobs/` (recipient label default 1 copy, asset
-  label default 2 copies per device).
-- Delivery detail gained a Print Labels modal; the browser talks to a local print agent
-  (`printers/agent/waypost_print_agent.py`, loopback-only, port 9100 + private-host
-  allowlist) which writes raw TCP to the printer.
+1. `printers/migrations/0001_initial.py`
+2. `assets/migrations/0018_asset_is_pending_review_asset_source.py`
+3. `accounts/migrations/0033_backfill_fe_invite_codes.py`
+4. `accounts/migrations/0034_field_engineers_no_password.py`
+
+### Validation
+
+- `manage.py check`, `makemigrations --check --dry-run`, `ruff check .` clean.
+- Full suite 1184/1190 pass; the 6 failures are pre-existing local-env hongwen cases (`PUBLIC_API_BASE_URL`, provider model config), not regressions.
+- `printers` 52 tests; tray exe `/ping` 1.1, single-instance, autostart key; download serves the committed exe.
+- Real-printer confirmation by operator: GT800 EPL fixed; TSC prints one sheet.
 
 ## Release Notes v0.10.0
 
