@@ -45,6 +45,7 @@ from inspections.models import (
     InspectionWifiWeakPoint,
     StoreInspection,
 )
+from inspections.services.asset_link import ensure_asset_for_device
 from inspections.services.thumbnails import ensure_thumbnail
 from utils.media_urls import absolute_media_url
 
@@ -273,6 +274,10 @@ class StoreInspectionViewSet(viewsets.ModelViewSet):
             })
 
         device.save()
+
+        # Onsite-new devices get a registered Asset so the assets list can find
+        # them by serial number. Idempotent and a no-op once linked.
+        ensure_asset_for_device(device)
 
         # Attach any submitted photos (idempotent per client_photo_uid).
         for part_name, kind in DEVICE_PHOTO_PARTS.items():

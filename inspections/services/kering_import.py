@@ -226,7 +226,8 @@ def _read_rows(source):
 
 # -- asset helpers -----------------------------------------------------------
 def _ensure_asset(company, inspection, category_raw, brand_model, sn, asset_id,
-                  warranty_start, stats, recorder):
+                  warranty_start, stats, recorder, *,
+                  source=None, pending_review=False):
     """Get-or-create the Asset (and its category/brand/model) for a device row."""
     category_name = (normalize_device_category(category_raw) or category_raw or 'Other')[:255]
     cat_code = _category_code(category_name)
@@ -269,6 +270,8 @@ def _ensure_asset(company, inspection, category_raw, brand_model, sn, asset_id,
         'category': category, 'brand': brand, 'model': model,
         'location': inspection.location,
         'warranty_start_date': warranty_start, 'status': Asset.AssetStatus.AVAILABLE,
+        'source': source or Asset.AssetSource.MASTER_IMPORT,
+        'is_pending_review': pending_review,
     }
     asset_id_to_use = clean_asset_id
     if asset_id_to_use and Asset.objects.filter(company=company, asset_number=asset_id_to_use).exists():

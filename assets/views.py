@@ -313,6 +313,14 @@ class AssetListView(LoginRequiredMixin, ListView):
                 Q(current_location__icontains=location)
             )
 
+        source = self.request.GET.get('source')
+        if source:
+            queryset = queryset.filter(source=source)
+
+        pending_review = self.request.GET.get('pending_review')
+        if pending_review in ('1', 'true', 'True'):
+            queryset = queryset.filter(is_pending_review=True)
+
         return queryset
 
     @staticmethod
@@ -385,6 +393,7 @@ class AssetListView(LoginRequiredMixin, ListView):
         context['locations'] = Location.objects.filter(status='active')
         context['search_form'] = AssetSearchForm(self.request.GET)
         context['status_choices'] = Asset.AssetStatus.choices
+        context['source_choices'] = Asset.AssetSource.choices
         context['is_drilldown'] = getattr(self, '_is_drilldown', self._is_drilldown_mode())
         context['current_query'] = self.request.GET.urlencode()
         context['bulk_edit_form'] = AssetBulkEditForm(user=self.request.user)
@@ -2191,6 +2200,18 @@ class ModelDeleteView(LoginRequiredMixin, DeleteView):
 # ============================================================================
 
 @login_required
+@login_required
+@require_POST
+def asset_confirm_review(request, pk):
+    """Clear the pending-review flag on an inspection-uploaded asset."""
+    asset = get_object_or_404(_get_accessible_hardware_assets(request.user), pk=pk)
+    if asset.is_pending_review:
+        asset.is_pending_review = False
+        asset.save(update_fields=['is_pending_review', 'updated_at'])
+        messages.success(request, _('Asset confirmed.'))
+    return redirect('assets:asset_list')
+
+
 def brands_models_view(request):
     """Combined view for managing brands and models."""
     search = request.GET.get('search', '').strip()

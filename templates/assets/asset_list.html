@@ -127,6 +127,28 @@
         </div>
     </div>
 
+    <form method="get" class="d-flex flex-wrap align-items-end gap-3 mb-3">
+        {% if request.GET.search %}<input type="hidden" name="search" value="{{ request.GET.search }}">{% endif %}
+        {% if request.GET.category %}<input type="hidden" name="category" value="{{ request.GET.category }}">{% endif %}
+        {% if request.GET.status %}<input type="hidden" name="status" value="{{ request.GET.status }}">{% endif %}
+        {% if request.GET.location %}<input type="hidden" name="location" value="{{ request.GET.location }}">{% endif %}
+        {% if request.GET.drill_ids %}<input type="hidden" name="drill_ids" value="{{ request.GET.drill_ids }}">{% endif %}
+        <div>
+            <label class="form-label small mb-1" for="assetSourceFilter">{% trans "Source" %}</label>
+            <select name="source" id="assetSourceFilter" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">{% trans "All Sources" %}</option>
+                {% for value, label in source_choices %}
+                <option value="{{ value }}"{% if request.GET.source == value %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="pending_review" value="1" id="pendingReviewFilter"
+                   {% if request.GET.pending_review %}checked{% endif %} onchange="this.form.submit()">
+            <label class="form-check-label" for="pendingReviewFilter">{% trans "Pending review only" %}</label>
+        </div>
+    </form>
+
     <!-- Statistics Cards -->
     <div class="row mb-4">
         <div class="col-md-3">
@@ -480,6 +502,14 @@
                             <td class="col-name">
                                 <div class="fw-bold">{{ asset.asset_number }}</div>
                                 <small class="text-muted">{{ asset.get_brand_model_display }}</small>
+                                {% if asset.source == 'inspection_upload' %}
+                                <div class="mt-1">
+                                    <span class="badge bg-info text-dark">{% trans "Inspection Upload" %}</span>
+                                    {% if asset.is_pending_review %}
+                                    <span class="badge bg-warning text-dark">{% trans "Pending Review" %}</span>
+                                    {% endif %}
+                                </div>
+                                {% endif %}
                             </td>
                             <td class="col-tag">
                                 {% if asset.serial_number %}
@@ -507,6 +537,14 @@
                             </td>
                             <td class="col-actions text-end">
                                 <div class="d-inline-flex gap-1">
+                                    {% if asset.is_pending_review %}
+                                    <form method="post" action="{% url 'assets:asset_confirm_review' asset.pk %}" class="d-inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-outline-success btn-sm" title="{% trans 'Confirm asset' %}">
+                                            <i class="fas fa-check"></i>
+                                        </button>
+                                    </form>
+                                    {% endif %}
                                     <a href="{% url 'assets:asset_detail' asset.pk %}" 
                                        class="btn btn-outline-primary btn-sm"
                                        title="{% trans 'View Details' %}">

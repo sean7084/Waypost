@@ -22,6 +22,7 @@ urlpatterns = [
     # Asset Assignment & Return
     path('<uuid:pk>/assign/', views.asset_assign_view, name='asset_assign'),
     path('<uuid:pk>/return/', views.asset_return_view, name='asset_return'),
+    path('<uuid:pk>/confirm-review/', views.asset_confirm_review, name='asset_confirm_review'),
     
     # Data Import/Export
     path('import/', views.asset_import_view, name='asset_import'),
