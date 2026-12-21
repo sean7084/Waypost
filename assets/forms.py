@@ -329,6 +329,16 @@ class AssetSearchForm(forms.Form):
             'autofocus': True
         })
     )
+    source = forms.ChoiceField(
+        required=False,
+        choices=[('', _('All Sources'))] + list(Asset.AssetSource.choices),
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    pending_review = forms.BooleanField(
+        required=False,
+        label=_('Pending review only'),
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+    )
 
 
 class AssetBulkEditForm(forms.Form):

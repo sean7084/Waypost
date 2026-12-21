@@ -9,9 +9,11 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from rest_framework.test import APIClient
 
 from accounts.models import AdminRole, WeChatIdentity
+from assets.models import Asset
 from companies.models import Company, Location
 from inspections.models import InspectionDevice, InspectionIssue, InspectionPhoto, StoreInspection
 from tests.storage import IsolatedMediaTestCase, png_bytes
@@ -117,6 +119,49 @@ class InspectionApiTests(TestCase):
         device = InspectionDevice.objects.get(client_device_uid='dev-1')
         self.assertEqual(device.ip_address, '10.0.0.9')
         self.assertIsNotNone(device.collected_at)
+
+    def test_device_upload_creates_asset_findable_by_serial(self):
+        self.client.force_authenticate(self.engineer)
+        url = f'/api/v1/inspections/{self.inspection.id}/devices/'
+        payload = {
+            'client_device_uid': 'dev-asset-1', 'category': 'Desktop',
+            'brand_model': 'Dell-OptiPlex', 'sn': 'PC2JP53V', 'status': 'in_store',
+        }
+        res = self.client.post(url, payload, format='json')
+        self.assertEqual(res.status_code, 201, res.content)
+
+        device = InspectionDevice.objects.get(client_device_uid='dev-asset-1')
+        self.assertIsNotNone(device.asset_id)
+        asset = device.asset
+        self.assertEqual(asset.serial_number, 'PC2JP53V')
+        self.assertEqual(asset.source, Asset.AssetSource.INSPECTION_UPLOAD)
+        self.assertTrue(asset.is_pending_review)
+
+        # Re-syncing the same device must not create a second asset.
+        self.client.post(url, {**payload, 'ip_address': '10.0.0.5'}, format='json')
+        self.assertEqual(
+            Asset.objects.filter(company=self.inspection.company, serial_number='PC2JP53V').count(), 1,
+        )
+
+        # The assets list finds it by serial number.
+        admin = User.objects.create_superuser(username='asset_admin', email='a@x.com', password='pw')
+        self.client.force_login(admin)
+        resp = self.client.get(
+            reverse('assets:asset_list'),
+            {'search': 'PC2JP53V', 'drill_ids': str(asset.pk)},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'PC2JP53V')
+
+    def test_device_upload_without_serial_creates_no_asset(self):
+        self.client.force_authenticate(self.engineer)
+        url = f'/api/v1/inspections/{self.inspection.id}/devices/'
+        res = self.client.post(
+            url, {'client_device_uid': 'dev-nosn', 'category': 'Monitor'}, format='json',
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        device = InspectionDevice.objects.get(client_device_uid='dev-nosn')
+        self.assertIsNone(device.asset_id)
 
     def test_device_detail_route_upsert_by_path_uid(self):
         """POST|PATCH /inspections/{id}/devices/{uid}/ upserts by the path uid."""

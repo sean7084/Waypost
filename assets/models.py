@@ -262,6 +262,12 @@ class Asset(models.Model):
         FAIR = 'fair', _('Fair')
         POOR = 'poor', _('Poor')
         DAMAGED = 'damaged', _('Damaged')
+
+    class AssetSource(models.TextChoices):
+        MANUAL = 'manual', _('Manual')
+        MASTER_IMPORT = 'master_import', _('Master Import')
+        INSPECTION_UPLOAD = 'inspection_upload', _('Inspection Upload')
+        DELIVERY = 'delivery', _('Delivery')
     
     # Basic information
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -387,6 +393,16 @@ class Asset(models.Model):
         choices=AssetCondition.choices,
         default=AssetCondition.GOOD,
         verbose_name=_('Condition')
+    )
+    source = models.CharField(
+        max_length=20,
+        choices=AssetSource.choices,
+        default=AssetSource.MANUAL,
+        verbose_name=_('Source')
+    )
+    is_pending_review = models.BooleanField(
+        default=False,
+        verbose_name=_('Pending Review')
     )
     
     # Financial information
