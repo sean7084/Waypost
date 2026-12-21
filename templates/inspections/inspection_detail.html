@@ -441,8 +441,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('fe-assign-form');
     if (!sel || !form) { return; }
 
+    let lastTyped = '';
     function setFields(value) {
         const known = FE_OPTIONS.some(function (o) { return String(o.id) === String(value); });
+        if (known) { lastTyped = ''; }
         document.getElementById('fe-engineer-id').value = known ? value : '';
         document.getElementById('fe-query').value = known ? '' : String(value == null ? '' : value);
     }
@@ -454,13 +456,16 @@ document.addEventListener('DOMContentLoaded', function () {
         placeholder: '{% trans "Chinese name / phone / WeChat id / invite code" %}',
         render: {
             option_create: function (data, escape) { return '<div class="create">' + escape(CREATE_LABEL) + '</div>'; },
-            no_results: function () { return '<div class="no-results">' + escape(CREATE_LABEL) + '</div>'; }
+            no_results: function (data, escape) { return '<div class="no-results">' + escape(CREATE_LABEL) + '</div>'; }
         },
         onChange: function (value) { setFields(value); },
         onItemAdd: function () { form.requestSubmit(); }
     });
+    // TomSelect clears its textbox on blur, so mirror the typed value: clicking
+    // Assign blurs the input before the submit handler can read ts.input.value.
+    ts.input.addEventListener('input', function () { lastTyped = ts.input.value.trim(); });
     form.addEventListener('submit', function () {
-        const typed = (ts.input && ts.input.value || '').trim();
+        const typed = ((ts.input && ts.input.value) || lastTyped || '').trim();
         if (!document.getElementById('fe-engineer-id').value && !document.getElementById('fe-query').value && typed) {
             document.getElementById('fe-query').value = typed;
         }

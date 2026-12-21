@@ -432,7 +432,7 @@ class InspectionBatchImportView(InspectionManageMixin, View):
         name = form.cleaned_data['name']
         schedule_file = form.cleaned_data['schedule_file']
         assets_file = form.cleaned_data.get('assets_file')
-        engineer = form.cleaned_data.get('engineer')
+        engineer = None
         description = form.cleaned_data.get('description', '')
         auto_arrange = form.cleaned_data.get('auto_arrange', False)
         arrange_start = form.cleaned_data.get('arrange_start')

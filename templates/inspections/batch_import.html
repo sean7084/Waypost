@@ -74,12 +74,6 @@
                                 {{ form.company }}
                                 {% if form.company.errors %}<div class="text-danger small">{{ form.company.errors|striptags }}</div>{% endif %}
                             </div>
-                            <div class="col-md-6">
-                                <label for="{{ form.engineer.id_for_label }}" class="form-label">{{ form.engineer.label }}</label>
-                                {{ form.engineer }}
-                                <div class="form-text">{% trans "Optional default onsite engineer." %}</div>
-                                {% if form.engineer.errors %}<div class="text-danger small">{{ form.engineer.errors|striptags }}</div>{% endif %}
-                            </div>
                         </div>
 
                         <div class="mt-4">

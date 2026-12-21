@@ -25,7 +25,7 @@ class NavInformationArchitectureTests(TestCase):
         self.client.force_login(self.superuser)
         response = self.dashboard()
         self.assertEqual(response.status_code, 200)
-        for label in ('用户管理', 'Waypost用户', '泓问用户', '管理地点', '公司联系人', '添加用户'):
+        for label in ('系统管理', 'Waypost用户', '泓问用户', '管理地点', '公司联系人', '添加用户', '打印机'):
             self.assertContains(response, label)
 
     def test_contacts_and_reports_entries_are_gone(self):

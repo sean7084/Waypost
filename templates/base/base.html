@@ -188,11 +188,11 @@
                         </li>
                         {% endif %}
 
-                        <!-- User Management: clients, both user directories, locations, contacts -->
+                        <!-- System Management: clients, both user directories, locations, contacts -->
                         {% if user.is_superuser or user.can_manage_users or user.can_manage_companies or user.can_manage_hongwen %}
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                                <i class="fas fa-people-group"></i> {% trans "User Management" %}
+                                <i class="fas fa-people-group"></i> {% trans "System Management" %}
                             </a>
                             <ul class="dropdown-menu">
                                 {% if user.can_manage_companies %}
