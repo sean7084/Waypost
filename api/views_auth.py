@@ -178,17 +178,25 @@ class WeChatProfileCompleteView(APIView):
     def post(self, request):
         user = request.user
         chinese_name = (request.data.get('chinese_name') or '').strip()
-        phone = (request.data.get('phone_number') or request.data.get('phone') or '').strip()
+        phone_code = (request.data.get('phone_code') or '').strip()
         wechat_id = (request.data.get('wechat_id') or '').strip()
-        if not (chinese_name or phone or wechat_id):
+        if not (chinese_name or phone_code or wechat_id):
             return Response({'error': 'Nothing to update.'}, status=400)
+
+        attested_phone = ''
+        if phone_code:
+            try:
+                attested_phone = _fetch_phone_number(phone_code)
+            except WeChatPhoneError as exc:
+                return Response({'error': str(exc)}, status=400)
 
         updated = []
         if chinese_name and not user.chinese_name:
             user.chinese_name = chinese_name
             updated.append('chinese_name')
-        if phone and not user.phone_number:
-            user.phone_number = phone
+        if attested_phone and user.phone_number != attested_phone:
+            # Attested by WeChat, so it wins over any value already on file.
+            user.phone_number = attested_phone
             updated.append('phone_number')
         if wechat_id and not user.wechat_id:
             user.wechat_id = wechat_id
@@ -229,6 +237,40 @@ class WeChatBindView(APIView):
         payload, status_code = _complete_login(
             session['openid'], session.get('unionid', ''), user, token=token,
         )
+        return Response(payload, status=status_code)
+
+
+class WeChatInviteBindView(APIView):
+    """Passwordless first-login binding via a single-use invite code."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        code = request.data.get('code')
+        invite_code = (request.data.get('invite_code') or '').strip()
+        if not (code and invite_code):
+            return Response({'error': 'code and invite_code are required.'}, status=400)
+
+        matches = list(User.objects.filter(invite_code__iexact=invite_code, is_active=True))
+        if not matches:
+            return Response({'error': 'This invite code is no longer valid.'}, status=404)
+        if len(matches) > 1:
+            return Response({'error': 'This invite code matches several accounts.'}, status=409)
+        user = matches[0]
+
+        try:
+            session = code2session(code)
+        except WeChatAuthError as exc:
+            return Response({'error': str(exc)}, status=400)
+
+        payload, status_code = _complete_login(
+            session['openid'], session.get('unionid', ''), user,
+        )
+        if status_code == 200 and payload.get('access'):
+            # Single-use: consume only once tokens were actually issued.
+            user.invite_code = None
+            user.save(update_fields=['invite_code', 'updated_at'])
         return Response(payload, status=status_code)
 
 

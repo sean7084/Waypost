@@ -1,10 +1,10 @@
 @echo off
-rem Start the Waypost local print agent (listens on 127.0.0.1:18100 only).
+rem Start the Waypost local print agent in the system tray (127.0.0.1:18100 only).
+rem Uses the windowed interpreter (pythonw) so no console window is left open.
 cd /d "%~dp0"
-where py >nul 2>nul
+where pyw >nul 2>nul
 if %errorlevel%==0 (
-    py -3 waypost_print_agent.py %*
+    start "" pyw -3 waypost_print_agent.py %*
 ) else (
-    python waypost_print_agent.py %*
+    start "" pythonw waypost_print_agent.py %*
 )
-pause

@@ -18,6 +18,8 @@ from companies.models import Company, Location
 from inspections.models import InspectionDevice, InspectionIssue, InspectionPhoto, StoreInspection
 from tests.storage import IsolatedMediaTestCase, png_bytes
 
+from .views_auth import WeChatPhoneError
+
 User = get_user_model()
 
 _FAKE_SESSION = {'openid': 'openid-123', 'unionid': 'union-1', 'session_key': 'secret-not-stored'}
@@ -262,9 +264,89 @@ class WeChatTwoFactorEndpointTests(TestCase):
 
 
 @override_settings(WECHAT_MINI_APPID='test-appid', WECHAT_MINI_APPSECRET='test-secret')
-class WeChatLookupTests(TestCase):
+class WeChatInviteBindTests(TestCase):
     def setUp(self):
         self.client = APIClient()
+        self.user = User.objects.create_user(username='fe_inv', password=None, chinese_name='李四')
+        self.user.invite_code = 'INVITE-ONE'
+        self.user.save(update_fields=['invite_code'])
+
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_invite_bind_is_passwordless_and_consumes_the_code(self, _m):
+        res = self.client.post('/api/v1/auth/wechat/invite-bind/', {
+            'code': 'wx-code', 'invite_code': 'invite-one',
+        }, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertIn('access', res.data)
+        self.assertTrue(WeChatIdentity.objects.filter(
+            appid='test-appid', openid='openid-123', user=self.user).exists())
+        self.user.refresh_from_db()
+        self.assertIsNone(self.user.invite_code)
+
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_consumed_code_cannot_be_reused(self, _m):
+        self.user.invite_code = None
+        self.user.save(update_fields=['invite_code'])
+        res = self.client.post('/api/v1/auth/wechat/invite-bind/', {
+            'code': 'wx-code', 'invite_code': 'INVITE-ONE',
+        }, format='json')
+        self.assertEqual(res.status_code, 404)
+
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_conflict_with_other_openid_does_not_consume_code(self, _m):
+        other = User.objects.create_user(username='other', password='pw')
+        WeChatIdentity.objects.create(user=other, appid='test-appid', openid='openid-123')
+        res = self.client.post('/api/v1/auth/wechat/invite-bind/', {
+            'code': 'wx-code', 'invite_code': 'INVITE-ONE',
+        }, format='json')
+        self.assertEqual(res.status_code, 409)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.invite_code, 'INVITE-ONE')
+
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_2fa_challenge_does_not_consume_code(self, _m):
+        self.user.two_factor_enabled = True
+        self.user.save(update_fields=['two_factor_enabled'])
+        res = self.client.post('/api/v1/auth/wechat/invite-bind/', {
+            'code': 'wx-code', 'invite_code': 'INVITE-ONE',
+        }, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertTrue(res.data['two_factor_required'])
+        self.assertNotIn('access', res.data)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.invite_code, 'INVITE-ONE')
+
+
+@override_settings(WECHAT_MINI_APPID='test-appid', WECHAT_MINI_APPSECRET='test-secret')
+class WeChatProfileCompleteTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(username='fe_profile', password=None)
+        self.client.force_authenticate(self.user)
+
+    @mock.patch('api.views_auth._fetch_phone_number', return_value='13800138000')
+    def test_profile_complete_stores_name_and_attested_phone(self, _p):
+        res = self.client.post('/api/v1/auth/wechat/profile/', {
+            'chinese_name': '王五', 'phone_code': 'phone-code',
+        }, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.chinese_name, '王五')
+        self.assertEqual(self.user.phone_number, '13800138000')
+
+    @mock.patch('api.views_auth._fetch_phone_number', side_effect=WeChatPhoneError('bad phone code'))
+    def test_profile_complete_rejects_bad_phone_code(self, _p):
+        res = self.client.post('/api/v1/auth/wechat/profile/', {
+            'chinese_name': '王五', 'phone_code': 'bad',
+        }, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.phone_number, '')
+
+
+@override_settings(WECHAT_MINI_APPID='test-appid', WECHAT_MINI_APPSECRET='test-secret')
+class WeChatLookupTests(TestCase):
+    def setUp(self):
         self.user = User.objects.create_user(
             username='sean', password='pw', email='sean@example.com', phone_number='13800138000',
         )

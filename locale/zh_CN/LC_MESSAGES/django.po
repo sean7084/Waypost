@@ -9400,3 +9400,72 @@ msgstr "确认入库"
 
 msgid "Asset confirmed."
 msgstr "资产已确认入库。"
+
+msgid "Agent not reachable"
+msgstr "无法连接本地打印代理"
+
+msgid "Create Printer"
+msgstr "创建打印机"
+
+msgid "Download Print Agent"
+msgstr "下载打印代理"
+
+msgid "Edit Printer"
+msgstr "编辑打印机"
+
+msgid "Invalid item selection."
+msgstr "设备选择无效。"
+
+msgid "Invalid printer id: %(value)s"
+msgstr "打印机 ID 无效：%(value)s"
+
+msgid "Label Printing"
+msgstr "标签打印"
+
+msgid "Media"
+msgstr "介质"
+
+msgid "Printer \"%(name)s\" is inactive."
+msgstr "打印机“%(name)s”已停用。"
+
+msgid "Printer \"%(name)s\" is not configured for %(purpose)s labels."
+msgstr "打印机“%(name)s”未配置用于 %(purpose)s 标签。"
+
+msgid "Printer %(id)s was not found."
+msgstr "未找到打印机 %(id)s。"
+
+msgid "Printer created successfully."
+msgstr "打印机创建成功。"
+
+msgid "Printer deleted successfully."
+msgstr "打印机已删除。"
+
+msgid "Printer updated successfully."
+msgstr "打印机更新成功。"
+
+msgid "Purpose"
+msgstr "用途"
+
+msgid "Test Page"
+msgstr "测试页"
+
+msgid "The print agent executable has not been built yet. Run printers/agent/build_exe.py."
+msgstr "打印代理可执行文件尚未构建，请运行 printers/agent/build_exe.py。"
+
+msgid "You are about to delete this printer permanently. This action cannot be undone."
+msgstr "您即将永久删除此打印机，此操作无法撤销。"
+
+msgid "You do not have access."
+msgstr "您没有访问权限。"
+
+msgid "e.g. Warehouse Recipient Printer"
+msgstr "例如：仓库收货人标签打印机"
+
+msgid "Person not found - click Assign to create"
+msgstr "人员不存在，点击分配新建"
+
+msgid "Field engineers sign in through the mini program, not the web console."
+msgstr "现场工程师请使用小程序登录，不能登录后台。"
+
+msgid "You must change your temporary password before continuing."
+msgstr "请先修改临时密码后再继续。"

@@ -62,3 +62,9 @@ id_rsa*
 *.ppk
 known_hosts
 waypost_data.json
+# Built print agent (printers/agent/build_exe.py). The exe itself is committed so
+# the server can serve it after a plain pull (no local build / git-lfs needed);
+# intermediate build artifacts stay ignored.
+runtime/print_agent/*
+!runtime/print_agent/waypost-print-agent.exe
+runtime/print_agent_build/

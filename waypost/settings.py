@@ -781,3 +781,8 @@ LOGGING = {
         },
     },
 }
+
+
+# Local print agent Windows executable served by printers:agent_download.
+# Built by printers/agent/build_exe.py; the binary is git-ignored.
+PRINT_AGENT_EXE_PATH = BASE_DIR / "runtime" / "print_agent" / "waypost-print-agent.exe"

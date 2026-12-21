@@ -514,6 +514,15 @@ class User(AbstractUser):
         return (self.is_superadmin() or
                 self.is_it_administrator() or
                 self.has_perm('accounts.add_user'))
+
+    def can_login_web(self):
+        """Field-engineer-only accounts sign in via the mini program, not the web app."""
+        if self.is_superuser or not self.pk:
+            return True
+        role_codes = set(self.roles.values_list('code', flat=True))
+        if not role_codes:
+            return True
+        return bool(role_codes - {self.AdminRole.INSPECTION_ENGINEER})
     
     def can_manage_company_users(self):
         """Check if user can manage company users."""

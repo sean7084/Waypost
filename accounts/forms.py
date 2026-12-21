@@ -25,6 +25,14 @@ def generate_random_password(length=12):
     return ''.join(secrets.choice(characters) for _ in range(length))
 
 
+def _enforce_field_engineer_password(user):
+    """Field-engineer-only accounts keep no stored password and cannot log in to the web."""
+    if user.pk and not user.can_login_web() and user.has_usable_password():
+        user.set_unusable_password()
+        user.must_change_password = False
+        user.save(update_fields=['password', 'must_change_password'])
+
+
 def build_admin_roles_field(required=False):
     return forms.ModelMultipleChoiceField(
         queryset=AdminRole.objects.none(),
@@ -305,6 +313,7 @@ class UserRegistrationForm(UserCreationForm):
             user.save()
             user.roles.set(self.cleaned_data['roles'])
             user.service_cities.set(self.cleaned_data.get('service_cities', []))
+            _enforce_field_engineer_password(user)
         else:
             user.set_admin_roles(role.code for role in self.cleaned_data['roles'])
         return user
@@ -630,6 +639,7 @@ class SuperuserUserForm(UserCreationForm):
                 user.managed_locations.set(self.cleaned_data['managed_locations'])
             if 'service_cities' in self.cleaned_data:
                 user.service_cities.set(self.cleaned_data['service_cities'])
+            _enforce_field_engineer_password(user)
         else:
             user.set_admin_roles(role.code for role in self.cleaned_data.get('roles', []))
         

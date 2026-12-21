@@ -1,10 +1,11 @@
 """Views for the printers app: printer config CRUD and label-job APIs."""
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
-from django.http import JsonResponse
-from django.shortcuts import get_object_or_404
+from django.http import FileResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_GET
@@ -17,6 +18,7 @@ from .models import PrinterConfig
 from .services.labels import (
     DEFAULT_ASSET_COPIES,
     DEFAULT_RECIPIENT_COPIES,
+    build_test_label_job,
     clamp_copies,
     get_label_job_data,
 )
@@ -120,6 +122,35 @@ def printers_api_view(request):
         return JsonResponse({'error': str(_('You do not have access to Order Management.'))}, status=403)
     printers = PrinterConfig.objects.filter(is_active=True).order_by('purpose', 'name')
     return JsonResponse({'printers': [_printer_api_payload(printer) for printer in printers]})
+
+
+@login_required
+@require_GET
+def printer_test_label_view(request, pk):
+    """One test-label job for a single printer; the printers page sends it to the agent."""
+    if not request.user.is_superadmin():
+        return JsonResponse({'error': str(_('You do not have access.'))}, status=403)
+    printer = get_object_or_404(PrinterConfig, pk=pk)
+    return JsonResponse({'jobs': [build_test_label_job(printer)]})
+
+
+@login_required
+@require_GET
+def agent_download_view(request):
+    """Serve the local print agent Windows executable, if it has been built."""
+    exe_path = settings.PRINT_AGENT_EXE_PATH
+    if not exe_path.exists():
+        messages.error(
+            request,
+            _('The print agent executable has not been built yet. Run printers/agent/build_exe.py.'),
+        )
+        return redirect('printers:printer_list')
+    return FileResponse(
+        exe_path.open('rb'),
+        as_attachment=True,
+        filename='waypost-print-agent.exe',
+        content_type='application/vnd.microsoft.portable-executable',
+    )
 
 
 def _resolve_printer(raw_value, purpose):

@@ -143,7 +143,12 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Close' %}"></button>
             </div>
             <div class="modal-body">
-                <div id="labelAgentStatus" class="alert alert-secondary mb-3" role="status">{% trans "Checking local print agent..." %}</div>
+                <div class="d-flex align-items-center mb-3">
+                    <div id="labelAgentStatus" class="alert alert-secondary mb-0 flex-grow-1 me-2" role="status">{% trans "Checking local print agent..." %}</div>
+                    <a href="{% url 'printers:agent_download' %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Download Print Agent' %}">
+                        <i class="fas fa-download me-1"></i>{% trans "Download Print Agent" %}
+                    </a>
+                </div>
 
                 <div class="row g-3 mb-3">
                     <div class="col-md-6">
