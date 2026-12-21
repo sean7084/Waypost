@@ -1,0 +1,91 @@
+{% extends "base/base.html" %}
+{% load i18n %}
+
+{% block title %}{{ title }} - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-0">
+                <i class="fas fa-exclamation-triangle text-warning me-2"></i>{{ title }}
+            </h1>
+            <p class="text-muted mb-0">{% trans "Confirm printer deletion" %}</p>
+        </div>
+        <a href="{% url 'printers:printer_list' %}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-1"></i>{% trans "Back to Printers" %}
+        </a>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card border-warning">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-exclamation-triangle me-2"></i>{% trans "Delete Printer" %}
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-warning" role="alert">
+                        <strong>{% trans "Warning!" %}</strong>
+                        {% trans "You are about to delete this printer permanently. This action cannot be undone." %}
+                    </div>
+
+                    <h6 class="mb-3">{% trans "Printer Details:" %}</h6>
+
+                    <div class="row mb-3">
+                        <div class="col-sm-4"><strong>{% trans "Name:" %}</strong></div>
+                        <div class="col-sm-8">{{ object.name }}</div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-sm-4"><strong>{% trans "Purpose:" %}</strong></div>
+                        <div class="col-sm-8">{{ object.get_purpose_display }}</div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-sm-4"><strong>{% trans "Model:" %}</strong></div>
+                        <div class="col-sm-8">{{ object.get_model_display }}</div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-sm-4"><strong>{% trans "Address:" %}</strong></div>
+                        <div class="col-sm-8">{{ object.ip_address }}:{{ object.port }}</div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-sm-4"><strong>{% trans "Media:" %}</strong></div>
+                        <div class="col-sm-8">{{ object.get_media_display }}</div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-sm-4"><strong>{% trans "Material:" %}</strong></div>
+                        <div class="col-sm-8">{{ object.get_media_material_display }}</div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-sm-4"><strong>{% trans "Status:" %}</strong></div>
+                        <div class="col-sm-8">
+                            {% if object.is_active %}
+                            <span class="badge bg-success">{% trans "Active" %}</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{% trans "Inactive" %}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info" role="alert">
+                        <i class="fas fa-info-circle me-2"></i>
+                        {% trans "Deliveries that reference this printer will no longer be able to print labels to it." %}
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <form method="post" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger me-2">
+                            <i class="fas fa-trash me-1"></i>{% trans "Yes, Delete Printer" %}
+                        </button>
+                    </form>
+                    <a href="{% url 'printers:printer_list' %}" class="btn btn-secondary">
+                        <i class="fas fa-times me-1"></i>{% trans "Cancel" %}
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

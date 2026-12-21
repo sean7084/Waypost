@@ -269,6 +269,25 @@ All gated by `can_manage_orders()`.
 `unique_asset_per_delivery_order` prevents the same serialised asset appearing twice on one
 delivery.
 
+### 8a. `printers` — label printer config + label jobs (6 routes)
+
+Mounted at `/printers/`. CRUD gated by `is_superadmin()` (the Django `is_superuser` flag);
+the two JSON APIs are login-only (printer list: `can_manage_orders()` because the delivery
+print modal consumes it; label-jobs: same access as the delivery detail).
+
+| URL | View | Purpose / side effect |
+|---|---|---|
+| `printers/` | `PrinterListView` | Configured label printers |
+| `printers/new/` | `PrinterCreateView` | Add a network label printer |
+| `printers/<pk>/edit/` | `PrinterUpdateView` | Edit a printer |
+| `printers/<pk>/delete/` | `PrinterDeleteView` | Delete a printer |
+| `printers/api/printers/` | `printers_api_view` | JSON: active printers for the delivery print modal |
+| `printers/api/delivery/<pk>/label-jobs/` | `label_jobs_api_view` | JSON: ZPL/EPL/TSPL payloads + target host/port for the local print agent |
+
+The browser posts those jobs to the local agent (`printers/agent/waypost_print_agent.py`,
+bound to `127.0.0.1:18100`), which writes raw TCP to the printer on port 9100. Django never
+opens a socket to the printer.
+
 ---
 
 ## 9. `invoices` — batches, invoice info, email dispatch (14 routes)

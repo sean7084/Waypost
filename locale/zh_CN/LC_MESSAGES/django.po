@@ -9205,3 +9205,198 @@ msgstr "昵称、头像与手机号"
 
 msgid "Uploaded files (unless selected)"
 msgstr "上传的文件（除非勾选删除）"
+
+msgid "System Management"
+msgstr "系统管理"
+
+msgid "All Sources"
+msgstr "所有来源"
+
+msgid "Pending Review"
+msgstr "待确认"
+
+msgid "Pending review only"
+msgstr "仅待确认"
+
+msgid "Inspection Upload"
+msgstr "巡检上传"
+
+msgid "Master Import"
+msgstr "主数据导入"
+
+msgid "Print Labels"
+msgstr "打印标签"
+
+msgid "Add Printer"
+msgstr "添加打印机"
+
+msgid "Printers"
+msgstr "打印机"
+
+msgid "Warehouse label printers used for delivery labels."
+msgstr "用于出库单标签的仓库标签打印机。"
+
+msgid "No printers configured"
+msgstr "尚未配置打印机"
+
+msgid "Add a label printer to start printing delivery labels."
+msgstr "添加一台标签打印机以开始打印出库标签。"
+
+msgid "Printers pagination"
+msgstr "打印机分页"
+
+msgid "Language / DPI"
+msgstr "语言 / 分辨率"
+
+msgid "Material"
+msgstr "材质"
+
+msgid "Configure a network label printer on the warehouse LAN."
+msgstr "配置仓库局域网内的网络标签打印机。"
+
+msgid "Back to Printers"
+msgstr "返回打印机列表"
+
+msgid "The printer model determines the command language (ZPL, EPL, TSPL) and resolution."
+msgstr "打印机型号决定指令语言（ZPL、EPL、TSPL）和分辨率。"
+
+msgid "Raw print port; the local print agent only allows port 9100."
+msgstr "原始打印端口；本地打印代理仅允许 9100 端口。"
+
+msgid "Silver polyester uses higher print darkness and a slower speed than paper."
+msgstr "亚银纸使用比普通纸更高的打印浓度和更慢的速度。"
+
+msgid "Confirm printer deletion"
+msgstr "确认删除打印机"
+
+msgid "Delete Printer"
+msgstr "删除打印机"
+
+msgid "Printer Details:"
+msgstr "打印机详情："
+
+msgid "Purpose:"
+msgstr "用途："
+
+msgid "Media:"
+msgstr "介质："
+
+msgid "Material:"
+msgstr "材质："
+
+msgid "Deliveries that reference this printer will no longer be able to print labels to it."
+msgstr "引用此打印机的出库单将无法再向其打印标签。"
+
+msgid "Yes, Delete Printer"
+msgstr "确认删除"
+
+msgid "Agent ready"
+msgstr "本地代理已就绪"
+
+msgid "Local print agent is not reachable on 127.0.0.1:18100. Start waypost_print_agent.py (or start_agent.bat) on this PC, then try again."
+msgstr "无法连接本机 127.0.0.1:18100 的打印代理。请在本机运行 waypost_print_agent.py（或 start_agent.bat）后重试。"
+
+msgid "Select at least one printer."
+msgstr "请至少选择一台打印机。"
+
+msgid "No label jobs were generated. Check the selected printers and devices."
+msgstr "未生成任何标签任务，请检查所选打印机和设备。"
+
+msgid "Sending labels to the print agent..."
+msgstr "正在发送标签到打印代理…"
+
+msgid "Could not build the label jobs."
+msgstr "无法生成标签任务。"
+
+msgid "The local print agent rejected the request."
+msgstr "本地打印代理拒绝了请求。"
+
+msgid "Recipient label"
+msgstr "收货人标签"
+
+msgid "Asset label"
+msgstr "资产标签"
+
+msgid "copies"
+msgstr "张"
+
+msgid "Printed"
+msgstr "已打印"
+
+msgid "Skipped device lines"
+msgstr "跳过的设备行"
+
+msgid "Checking local print agent..."
+msgstr "正在检测本地打印代理…"
+
+msgid "Recipient label printer"
+msgstr "收货人标签打印机"
+
+msgid "Select printer"
+msgstr "选择打印机"
+
+msgid "Recipient label copies"
+msgstr "收货人标签份数"
+
+msgid "Asset label printer"
+msgstr "资产标签打印机"
+
+msgid "Asset label copies per device"
+msgstr "每台设备资产标签份数"
+
+msgid "Devices to label"
+msgstr "要打印标签的设备"
+
+msgid "This delivery has no device lines."
+msgstr "该出库单没有设备明细。"
+
+msgid "Send to printer"
+msgstr "发送到打印机"
+
+msgid "Recipient Label"
+msgstr "收货人标签"
+
+msgid "Asset Label"
+msgstr "资产标签"
+
+msgid "Zebra ZD421 (203 dpi, ZPL)"
+msgstr "Zebra ZD421（203dpi，ZPL）"
+
+msgid "Zebra GT800 (203 dpi, EPL)"
+msgstr "Zebra GT800（203dpi，EPL）"
+
+msgid "TSC T-300A (300 dpi, TSPL)"
+msgstr "TSC T-300A（300dpi，TSPL）"
+
+msgid "70 x 30 mm"
+msgstr "70mm × 30mm"
+
+msgid "40 x 15 mm"
+msgstr "40mm × 15mm"
+
+msgid "Silver polyester"
+msgstr "亚银纸"
+
+msgid "Paper"
+msgstr "普通纸"
+
+msgid "Printer Configuration"
+msgstr "打印机配置"
+
+msgid "Printer Configurations"
+msgstr "打印机配置"
+
+msgid "Media Size"
+msgstr "介质尺寸"
+
+msgid "Media Material"
+msgstr "介质材质"
+
+msgid "Port"
+msgstr "端口"
+
+msgid "Confirm asset"
+msgstr "确认入库"
+
+msgid "Asset confirmed."
+msgstr "资产已确认入库。"
