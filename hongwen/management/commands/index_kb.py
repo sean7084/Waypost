@@ -17,13 +17,19 @@ import time
 
 from django.core.cache import cache
 from django.core.management.base import BaseCommand, CommandError
-from django.db import close_old_connections
+from django.db import close_old_connections, connection
 
 from hongwen.models import KBDocument
 from hongwen.services.kb import ingest
 
 INDEX_LOCK_KEY = 'waypost:kb-index:lock'
 LOCK_LEASE_GRACE_SECONDS = 60
+
+
+def _close_idle_connections():
+    """Drop stale connections, but never one the caller holds inside a transaction."""
+    if not connection.in_atomic_block:
+        close_old_connections()
 
 
 class Command(BaseCommand):
@@ -92,7 +98,7 @@ class Command(BaseCommand):
             self.stderr.write('Another KB indexer holds the lock; nothing done.')
             return
         try:
-            close_old_connections()
+            _close_idle_connections()
             if options['adopt_orphans']:
                 adopted = ingest.adopt_orphan_sources()
                 if adopted:
@@ -104,7 +110,7 @@ class Command(BaseCommand):
             indexed, failed = self._index_pending(options, token)
             self.stdout.write(f'indexed {indexed} document(s), {failed} failed')
         finally:
-            close_old_connections()
+            _close_idle_connections()
             # Only release our own lease. A pass that outlived its timeout let a
             # second indexer take the lock, and an unguarded delete would then
             # release *theirs* and admit a third.
