@@ -265,8 +265,16 @@
                                     <td class="text-muted small">{{ forloop.counter }}</td>
                                     <td class="small">{{ device.category|default:"-" }}</td>
                                     <td class="small">{{ device.brand_model|default:"-" }}</td>
-                                    <td class="small"><code>{{ device.sn|default:"-" }}</code></td>
-                                    <td class="small"><code>{{ device.asset_id_text|default:"-" }}</code></td>
+                                    <td class="small">
+                                        {% if device.sn and device.asset_id and device.asset_id in linkable_asset_ids %}
+                                        <a href="{% url 'assets:asset_detail' device.asset_id %}"><code>{{ device.sn }}</code></a>
+                                        {% else %}<code>{{ device.sn|default:"-" }}</code>{% endif %}
+                                    </td>
+                                    <td class="small">
+                                        {% if device.asset_id_text and device.asset_id and device.asset_id in linkable_asset_ids %}
+                                        <a href="{% url 'assets:asset_detail' device.asset_id %}"><code>{{ device.asset_id_text }}</code></a>
+                                        {% else %}<code>{{ device.asset_id_text|default:"-" }}</code>{% endif %}
+                                    </td>
                                     <td class="small">{{ device.usage|default:"-" }}</td>
                                     <td class="small" data-col="version">{{ device.windows_version|default:device.ios_version|default:"-" }}</td>
                                     <td class="small" data-col="ip">{{ device.ip_address|default:"-" }}</td>
