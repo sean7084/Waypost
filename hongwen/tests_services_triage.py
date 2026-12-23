@@ -13,8 +13,10 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
 from companies.models import Company
-from hongwen.models import TriageAsset, TriagePlaybook, TriageSession, TriageStep, HongwenProfile
-from hongwen.services.triage import engine, seed
+from hongwen.models import (
+    TriageAsset, TriagePlaybook, TriageSession, TriageStep, HongwenProfile, UploadFile,
+)
+from hongwen.services.triage import engine, media, seed
 from hongwen.services.triage.assets import asset_exists, asset_relative_path
 from hongwen.services_testing import triage_chat_completion, triage_vector
 
@@ -185,3 +187,104 @@ class MatchAndAnswerTests(_TriageMixin, TestCase):
     def test_classify_intake_small_talk_empty_slug(self):
         result = engine.classify_intake(query='今天天气怎么样', customer_id=self.customer.id)
         self.assertEqual(result['playbook_slug'], '')
+
+
+class MediaAnswerTests(_TriageMixin, TestCase):
+    def _at_solution_step(self):
+        session_id, _ = self._start(text='Windows 电脑上不了网')
+        self._answer(session_id, 'windows')
+        self._answer(session_id, 'warn')
+        return session_id
+
+    @staticmethod
+    def _mixed_payload():
+        return {'type': 'mixed', 'content': {'image_file_ids': ['img1'], 'audio_file_id': 'aud1'}}
+
+    def _make_image_upload(self, file_id='img1'):
+        UploadFile.objects.create(
+            user=self.user, file_type='image', file='t/x.jpg',
+            original_filename='x.jpg', file_id=file_id, mime_type='image/jpeg',
+        )
+
+    def test_media_confident_answer_advances(self):
+        session_id = self._at_solution_step()
+        with mock.patch.object(engine, 'media_answer', return_value='unsolved'):
+            turn = engine.advance_with_media(
+                user=self.user, session_id=session_id, payload=self._mixed_payload())
+        session = TriageSession.objects.get(session_id=session_id)
+        self.assertIsNotNone(turn)
+        self.assertEqual(turn.meta['triage']['kind'], 'escalate')
+        self.assertEqual(session.status, 'resolved')
+        self.assertEqual(session.answers_json['6'], 'unsolved')
+
+    def test_media_uncertain_holds_round(self):
+        session_id = self._at_solution_step()
+        with mock.patch.object(engine, 'media_answer', return_value=None):
+            turn = engine.advance_with_media(
+                user=self.user, session_id=session_id, payload=self._mixed_payload())
+        session = TriageSession.objects.get(session_id=session_id)
+        self.assertEqual(session.status, 'in_progress')
+        self.assertEqual(session.current_step_index, 6)
+        self.assertEqual([r['value'] for r in turn.quick_replies], ['solved', 'unsolved'])
+        self.assertEqual(turn.meta['triage']['status'], 'in_progress')
+        self.assertIn('收到你的照片/语音', turn.reply_text)
+
+    def test_media_answer_vision_classifies_branch(self):
+        step = TriageStep.objects.get(playbook__slug='no-internet', step_index=4)
+        self._make_image_upload()
+        payload = {'type': 'image', 'content': {'file_id': 'img1'}}
+        response = {'choices': [{'message': {'content': '{"answer": "warn"}'}}]}
+        with mock.patch.object(media, 'materialize_upload_to_tempfile', return_value=tempfile.mktemp()), \
+             mock.patch.object(media, 'encode_image_as_data_url', return_value=('image/jpeg', 'data:x')), \
+             mock.patch.object(media, 'chat_completion_with_fallback', return_value=response):
+            self.assertEqual(media.media_answer(user=self.user, step=step, payload=payload), 'warn')
+        default_response = {'choices': [{'message': {'content': '{"answer": "default"}'}}]}
+        with mock.patch.object(media, 'materialize_upload_to_tempfile', return_value=tempfile.mktemp()), \
+             mock.patch.object(media, 'encode_image_as_data_url', return_value=('image/jpeg', 'data:x')), \
+             mock.patch.object(media, 'chat_completion_with_fallback', return_value=default_response):
+            self.assertIsNone(media.media_answer(user=self.user, step=step, payload=payload))
+
+    def test_media_default_classification_holds(self):
+        session_id = self._at_solution_step()
+        self._make_image_upload()
+        default_response = {'choices': [{'message': {'content': '{"answer": "default"}'}}]}
+        with mock.patch.object(media, 'materialize_upload_to_tempfile', return_value=tempfile.mktemp()), \
+             mock.patch.object(media, 'encode_image_as_data_url', return_value=('image/jpeg', 'data:x')), \
+             mock.patch.object(media, 'chat_completion_with_fallback', return_value=default_response):
+            turn = engine.advance_with_media(
+                user=self.user, session_id=session_id, payload=self._mixed_payload())
+        session = TriageSession.objects.get(session_id=session_id)
+        self.assertEqual(session.status, 'in_progress')
+        self.assertEqual(session.current_step_index, 6)
+        self.assertIn('收到你的照片/语音', turn.reply_text)
+
+    def test_media_without_session_falls_through(self):
+        turn = engine.advance_with_media(
+            user=self.user, session_id='brand_new_session', payload=self._mixed_payload())
+        self.assertIsNone(turn)
+
+    def test_run_triage_turn_routes_media(self):
+        from hongwen.services import chat
+        session_id = self._at_solution_step()
+        sentinel = object()
+        with mock.patch.object(chat, 'advance_with_media', return_value=sentinel) as adv:
+            result = chat.run_triage_turn(
+                user=self.user, session_id=session_id,
+                payload=self._mixed_payload(), user_input_text='')
+        self.assertIs(result, sentinel)
+        adv.assert_called_once()
+        with mock.patch.object(chat, 'advance_with_media') as adv, \
+             mock.patch.object(chat, 'start_or_advance', return_value=None) as soa:
+            chat.run_triage_turn(
+                user=self.user, session_id=session_id,
+                payload={'type': 'text', 'content': {'text': 'hello'}}, user_input_text='hello')
+        adv.assert_not_called()
+        soa.assert_called_once()
+
+    def test_has_media_detection(self):
+        self.assertTrue(media.has_media({'type': 'image', 'content': {'file_id': 'a'}}))
+        self.assertTrue(media.has_media({'type': 'audio', 'content': {'audio_file_id': 'a'}}))
+        self.assertTrue(media.has_media(
+            {'type': 'mixed', 'content': {'image_file_ids': ['a'], 'audio_file_id': 'b'}}))
+        self.assertFalse(media.has_media({'type': 'text', 'content': {'text': 'hi'}}))
+        self.assertFalse(media.has_media({'type': 'mixed', 'content': {'text': 'only text'}}))
