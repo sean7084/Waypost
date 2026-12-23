@@ -250,7 +250,10 @@ def embed_text(*, model: str, texts: List[str]) -> List[List[float]]:
     response = _get_session().post(_resolve_embed_url(), headers=_headers(), json=payload, timeout=_DEFAULT_TIMEOUT)
     _raise_for_status(response, action='Embedding', model=model)
     data = response.json()
-    return [item['embedding'] for item in data['data']]
+    # Orders by the OpenAI-compatible `index` when present (absent on the native
+    # API); stable sort keeps a no-op for single-text callers.
+    items = sorted(data['data'], key=lambda item: item.get('index', 0))
+    return [item['embedding'] for item in items]
 
 
 def transcribe_audio(*, model: str, file_path: str, language: str | None = None) -> str:

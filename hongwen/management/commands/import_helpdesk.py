@@ -496,6 +496,9 @@ class Command(BaseCommand):
                     'source_type': row['source_type'],
                     'content_hash': row['content_hash'],
                     'customer': self._customer_for(row['customer_id']),
+                    # Legacy rows arrive with embeddings already computed; the
+                    # worker must never re-embed them.
+                    'status': 'completed',
                 },
                 timestamps={'created_at': row['created_at']},
             )

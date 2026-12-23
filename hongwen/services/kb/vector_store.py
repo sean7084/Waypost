@@ -28,6 +28,9 @@ from hongwen.services.llm.model_selector import select_primary_embed_ref
 from hongwen.services.llm.provider_router import embed_text
 
 EMBEDDING_DIMENSION = 1536
+# DashScope text-embedding-v4 caps one request at 10 inputs; volcengine accepts
+# more, so 10 is the safe common denominator.
+EMBED_BATCH_SIZE = 10
 
 
 def _to_vector_literal(vec: List[float]) -> str:
@@ -57,10 +60,23 @@ def cosine_similarity(a: List[float], b: List[float]) -> float:
     return dot / (math.sqrt(norm_a) * math.sqrt(norm_b))
 
 
-def embed_query(query: str) -> List[float]:
+def embed_texts(texts: List[str]) -> List[List[float]]:
+    """Embed many texts in provider-sized batches, preserving input order."""
+    if not texts:
+        return []
     model = select_primary_embed_ref().qualified_name
-    embeddings = embed_text(model=model, texts=[query])
-    return _coerce_embedding_dimension(embeddings[0])
+    out: List[List[float]] = []
+    for start in range(0, len(texts), EMBED_BATCH_SIZE):
+        batch = texts[start:start + EMBED_BATCH_SIZE]
+        embeddings = embed_text(model=model, texts=batch)
+        if len(embeddings) != len(batch):
+            raise RuntimeError(f'Embedding response size mismatch: sent {len(batch)}, got {len(embeddings)}')
+        out.extend(_coerce_embedding_dimension(vec) for vec in embeddings)
+    return out
+
+
+def embed_query(query: str) -> List[float]:
+    return embed_texts([query])[0]
 
 
 def _customer_scope(customer_id: Optional[int]) -> Q:

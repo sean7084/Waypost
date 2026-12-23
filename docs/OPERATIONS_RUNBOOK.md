@@ -327,6 +327,29 @@ Brand-scoped users get asset-register isolation, but the inspections module show
 `inspections/scoping.py`). Per-brand inspection isolation is a separate change, out of
 scope here.
 
+## 10. KB indexing worker (`kb_worker`)
+
+`docker compose ps` lists four services: `app`, `kb_worker`, `db`, `redis`. The
+worker runs `python manage.py index_kb --loop --interval 5` and is the only
+process that parses, OCRs and embeds KB documents (ADR-0030). It has no port and
+its image healthcheck is disabled on purpose.
+
+- **Logs:** `docker compose logs -f kb_worker` (per document: `indexed #<pk> <path>`,
+  `failed #<pk>: <error>`; the loader logs pages / unique images / duplicate
+  placements / OCR seconds).
+- **Status:** `docker compose exec -T app python manage.py index_kb --once`
+  (one pass), `--document <pk>` (force re-index one row), `--adopt-orphans`
+  (enqueue source files under `kb_sources/` with no DB row; byte-identical
+  duplicates and files newer than 60s are skipped).
+- **Manual re-index from the UI:** the Re-index button on failed or completed rows.
+- **Stuck rows:** an `indexing` row whose worker died is reset to `pending` after
+  `--reclaim-after` (default 3600s). Force it now with
+  `docker compose exec -T app python manage.py index_kb --once --reclaim-after 60`.
+- **One document takes as long as its unique images require** — there is no total
+  budget by design. Do not expect a fast pass over image-heavy manuals.
+- **Rollback note:** `ci-deploy.sh` stops `kb_worker` before reverting; documents
+  that were `pending` then stay 0-chunk under the old synchronous code.
+
 ## Related
 
 - [`DEPLOYMENT.md`](DEPLOYMENT.md) — install, configuration, the detailed failure sections

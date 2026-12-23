@@ -14,7 +14,7 @@ from django.test import TestCase, override_settings
 from companies.models import Company
 from hongwen.models import KBChunk, KBDocument
 from hongwen.services.kb import ingest, vector_store
-from hongwen.services_testing import stub_vector
+from hongwen.services_testing import stub_embed_texts, stub_vector
 
 
 def _fake_embed_text(*, model, texts, **_):
@@ -130,7 +130,7 @@ class IngestTests(TestCase):
 
     def test_ingest_one_stores_relative_path_and_chunks(self):
         self._write_source('manual.txt', '路由器亮红灯先检查电源适配器。重启设备。')
-        with mock.patch.object(ingest, 'embed_query', side_effect=stub_vector):
+        with mock.patch.object(ingest, 'embed_texts', side_effect=stub_embed_texts):
             doc = ingest.ingest_one(os.path.join(self.kb_root, 'manual.txt'), customer_id=self.customer.id)
         self.assertEqual(getattr(doc, 'path'), 'manual.txt')
         self.assertEqual(doc.source_type, 'txt')
@@ -142,7 +142,7 @@ class IngestTests(TestCase):
 
     def test_reingest_same_file_does_not_duplicate(self):
         self._write_source('manual.txt', '内容一。内容二。')
-        with mock.patch.object(ingest, 'embed_query', side_effect=stub_vector):
+        with mock.patch.object(ingest, 'embed_texts', side_effect=stub_embed_texts):
             doc1 = ingest.ingest_one(os.path.join(self.kb_root, 'manual.txt'))
             doc2 = ingest.ingest_one(os.path.join(self.kb_root, 'manual.txt'))
         self.assertEqual(doc1.id, doc2.id)
@@ -150,14 +150,14 @@ class IngestTests(TestCase):
 
     def test_qa_pairs_become_qa_chunks(self):
         self._write_source('faq.txt', 'Q: 无法上网怎么办？\nA: 重启路由器。\nQ: 红灯亮？\nA: 检查电源。')
-        with mock.patch.object(ingest, 'embed_query', side_effect=stub_vector):
+        with mock.patch.object(ingest, 'embed_texts', side_effect=stub_embed_texts):
             doc = ingest.ingest_one(os.path.join(self.kb_root, 'faq.txt'))
         qa_chunks = KBChunk.objects.filter(document=doc, chunk_type='qa_pair')
         self.assertEqual(qa_chunks.count(), 2)
 
     def test_replace_document_moves_path_and_removes_old_file(self):
         self._write_source('old.txt', '旧内容')
-        with mock.patch.object(ingest, 'embed_query', side_effect=stub_vector):
+        with mock.patch.object(ingest, 'embed_texts', side_effect=stub_embed_texts):
             doc = ingest.ingest_one(os.path.join(self.kb_root, 'old.txt'))
             self._write_source('new.txt', '新内容完全不同')
             doc = ingest.replace_document(document=doc, path=os.path.join(self.kb_root, 'new.txt'), customer_id=None)
@@ -167,7 +167,7 @@ class IngestTests(TestCase):
 
     def test_delete_document_removes_file_and_rows(self):
         self._write_source('gone.txt', '将被删除')
-        with mock.patch.object(ingest, 'embed_query', side_effect=stub_vector):
+        with mock.patch.object(ingest, 'embed_texts', side_effect=stub_embed_texts):
             doc = ingest.ingest_one(os.path.join(self.kb_root, 'gone.txt'))
         ingest.delete_document(document=doc)
         self.assertFalse(os.path.exists(os.path.join(self.kb_root, 'gone.txt')))
@@ -176,7 +176,7 @@ class IngestTests(TestCase):
 
     def test_delete_survives_missing_file(self):
         self._write_source('gone.txt', '内容')
-        with mock.patch.object(ingest, 'embed_query', side_effect=stub_vector):
+        with mock.patch.object(ingest, 'embed_texts', side_effect=stub_embed_texts):
             doc = ingest.ingest_one(os.path.join(self.kb_root, 'gone.txt'))
         os.remove(os.path.join(self.kb_root, 'gone.txt'))
         ingest.delete_document(document=doc)  # must not raise
@@ -185,7 +185,7 @@ class IngestTests(TestCase):
     def test_list_and_preview_and_display_name(self):
         prefixed = '0' * 32 + '_manual.txt'
         self._write_source(prefixed, '第一段内容。第二段内容。')
-        with mock.patch.object(ingest, 'embed_query', side_effect=stub_vector):
+        with mock.patch.object(ingest, 'embed_texts', side_effect=stub_embed_texts):
             doc = ingest.ingest_one(os.path.join(self.kb_root, prefixed), customer_id=self.customer.id)
         listed = ingest.list_customer_documents(customer_id=self.customer.id)
         self.assertEqual(len(listed), 1)
@@ -201,7 +201,7 @@ class IngestTests(TestCase):
 
     def test_customer_boundary_on_get_document(self):
         self._write_source('acme.txt', '内容')
-        with mock.patch.object(ingest, 'embed_query', side_effect=stub_vector):
+        with mock.patch.object(ingest, 'embed_texts', side_effect=stub_embed_texts):
             doc = ingest.ingest_one(os.path.join(self.kb_root, 'acme.txt'), customer_id=self.customer.id)
         other = Company.objects.create(name='Globex', code='GLOBEX', tags=[Company.HONGWEN_CUSTOMER])
         self.assertIsNone(ingest.get_customer_document(customer_id=other.id, document_id=doc.id))
@@ -210,7 +210,74 @@ class IngestTests(TestCase):
     def test_ingest_directory_skips_underscore_files(self):
         self._write_source('_scratch.txt', '不应入库')
         self._write_source('real.txt', '应入库')
-        with mock.patch.object(ingest, 'embed_query', side_effect=stub_vector):
+        with mock.patch.object(ingest, 'embed_texts', side_effect=stub_embed_texts):
             count = ingest.ingest_directory(self.kb_root)
         self.assertEqual(count, 1)
         self.assertEqual(KBDocument.objects.count(), 1)
+
+    def test_qa_pair_embeds_question_but_stores_qa_text(self):
+        self._write_source('faq.txt', 'Q: 无法上网怎么办？\nA: 重启路由器。')
+        captured = []
+
+        def fake(texts):
+            captured.extend(texts)
+            return [stub_vector(t) for t in texts]
+
+        with mock.patch.object(ingest, 'embed_texts', side_effect=fake):
+            doc = ingest.ingest_one(os.path.join(self.kb_root, 'faq.txt'))
+        chunk = KBChunk.objects.get(document=doc, chunk_type='qa_pair')
+        self.assertIn('无法上网怎么办', chunk.content)
+        self.assertIn('重启路由器', chunk.content)
+        self.assertTrue(any('无法上网怎么办' in t for t in captured))
+        self.assertFalse(any('重启路由器' in t for t in captured))
+
+
+class EmbedTextsTests(TestCase):
+    def test_empty_input_makes_no_call(self):
+        with mock.patch.object(vector_store, 'embed_text') as fake:
+            self.assertEqual(vector_store.embed_texts([]), [])
+        fake.assert_not_called()
+
+    def test_batches_of_ten_preserve_order(self):
+        texts = [f'text {i}' for i in range(25)]
+        calls = []
+
+        def fake(*, model, texts, **_):
+            calls.append(list(texts))
+            return [stub_vector(t) for t in texts]
+
+        with mock.patch.object(vector_store, 'embed_text', side_effect=fake):
+            vectors = vector_store.embed_texts(texts)
+        self.assertEqual([len(call) for call in calls], [10, 10, 5])
+        self.assertEqual(len(vectors), 25)
+        for text, vec in zip(texts, vectors):
+            self.assertEqual(vec, stub_vector(text))
+
+    def test_short_vectors_are_padded_to_1536(self):
+        with mock.patch.object(vector_store, 'embed_text', return_value=[[0.5, 0.5]]):
+            vectors = vector_store.embed_texts(['only'])
+        self.assertEqual(len(vectors[0]), 1536)
+        self.assertEqual(vectors[0][:2], [0.5, 0.5])
+
+    def test_size_mismatch_raises(self):
+        with mock.patch.object(vector_store, 'embed_text', return_value=[[0.0]]):
+            with self.assertRaises(RuntimeError):
+                vector_store.embed_texts(['a', 'b'])
+
+    def test_embed_query_delegates_to_batch_helper(self):
+        with mock.patch.object(vector_store, 'embed_text', side_effect=_fake_embed_text) as fake:
+            vec = vector_store.embed_query('router')
+        self.assertEqual(len(vec), 1536)
+        self.assertEqual(fake.call_args.kwargs['texts'], ['router'])
+
+
+class ChunkSpecTests(TestCase):
+    def test_blank_segments_are_skipped_and_order_is_preserved(self):
+        segments = [
+            {'page_or_section': 'page_1', 'text': '第一段内容', 'images': []},
+            {'page_or_section': 'page_2', 'text': '   ', 'images': []},
+            {'page_or_section': 'page_3', 'text': '第三段内容', 'images': []},
+        ]
+        specs = ingest._build_chunk_specs(path='doc.pdf', segments=segments)
+        self.assertEqual([spec['page_or_section'] for spec in specs], ['page_1', 'page_3'])
+        self.assertTrue(all(spec['chunk_type'] == 'text' for spec in specs))

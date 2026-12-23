@@ -44,7 +44,7 @@
             <div class="card h-100">
                 <div class="card-body">
                     <h2 class="h5 mb-1">{% trans "Upload Documents" %}</h2>
-                    <p class="text-muted small">{% trans "Files are ingested into the retrieval index immediately." %}</p>
+                    <p class="text-muted small">{% trans "Files are queued for indexing. Large PDFs can take several minutes." %}</p>
                     <div id="kb-status" class="d-none" role="status" aria-live="polite"></div>
                     <form id="kb-upload-form" enctype="multipart/form-data">
                         {% csrf_token %}
@@ -115,6 +115,7 @@
                         <tr>
                             <th>{% trans "Document" %}</th>
                             <th>{% trans "Type" %}</th>
+                            <th>{% trans "Status" %}</th>
                             <th>{% trans "Indexed" %}</th>
                             <th>{% trans "Chunks" %}</th>
                             <th class="text-end">{% trans "Actions" %}</th>
@@ -165,7 +166,15 @@
         deleteAction: "{% trans 'Delete' %}",
         success: "{% trans 'Success' %}",
         error: "{% trans 'Error' %}",
-        unknownDate: "{% trans 'Unknown' %}"
+        unknownDate: "{% trans 'Unknown' %}",
+        queued: "{% trans 'Queued' %}",
+        indexing: "{% trans 'Indexing' %}",
+        ready: "{% trans 'Ready' %}",
+        failed: "{% trans 'Failed' %}",
+        reindex: "{% trans 'Re-index' %}",
+        reindexing: "{% trans 'Re-indexing...' %}",
+        reindexFailed: "{% trans 'Could not re-index the document.' %}",
+        stillIndexing: "{% trans 'This document is still being indexed.' %}"
     };
 
     var customerSelect = document.getElementById('kb-customer');
@@ -177,7 +186,73 @@
     var documentCount = document.getElementById('kb-document-count');
     var previewPanel = document.getElementById('kb-preview-panel');
     var replaceInput = document.getElementById('kb-replace-input');
+    var uploadBtn = document.getElementById('kb-upload-btn');
+    var uploadBtnDefaultHtml = uploadBtn.innerHTML;
     var replaceTargetId = null;
+    var previewDocumentId = null;
+    var previewReady = false;
+
+    var POLL_INTERVAL_MS = 5000;
+    var pollTimer = null;
+    var pollInFlight = false;
+    var loadInFlight = false;
+    var pollFailures = 0;
+    var currentDocuments = [];
+
+    async function parseJson(response, fallbackMessage) {
+        var contentType = response.headers.get('content-type') || '';
+        if (contentType.indexOf('application/json') !== -1) {
+            try { return await response.json(); } catch (e) { return { detail: fallbackMessage }; }
+        }
+        var text = await response.text();
+        var cleaned = (text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+        return { detail: cleaned.slice(0, 200) || fallbackMessage };
+    }
+
+    function setUploading(active) {
+        uploadBtn.disabled = active;
+        uploadBtn.innerHTML = active
+            ? '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>'
+                + escapeHtml(MSG.uploading)
+            : uploadBtnDefaultHtml;
+    }
+
+    function hasActiveDocuments() {
+        return currentDocuments.some(function (doc) {
+            return doc.status === 'pending' || doc.status === 'indexing';
+        });
+    }
+
+    function schedulePoll() {
+        if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+        if (!hasActiveDocuments()) { pollFailures = 0; return; }
+        if (document.visibilityState !== 'visible') { return; }
+        pollTimer = setTimeout(pollTick, POLL_INTERVAL_MS);
+    }
+
+    async function pollTick() {
+        pollTimer = null;
+        if (pollInFlight || loadInFlight) { schedulePoll(); return; }
+        pollInFlight = true;
+        try {
+            await loadDocuments();
+            pollFailures = 0;
+        } catch (error) {
+            pollFailures += 1;
+            if (pollFailures >= 3) {
+                showStatus('danger', error.message || MSG.loadFailed);
+                return;
+            }
+        } finally {
+            pollInFlight = false;
+        }
+        schedulePoll();
+    }
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') { schedulePoll(); }
+        else if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+    });
 
     function readJsonScript(id, fallback) {
         var node = document.getElementById(id);
@@ -231,27 +306,56 @@
         return isNaN(parsed.getTime()) ? MSG.unknownDate : parsed.toLocaleString();
     }
 
+    function statusBadge(doc) {
+        var status = doc.status || 'completed';
+        if (status === 'pending') {
+            return '<span class="badge bg-secondary-subtle text-secondary-emphasis">' + escapeHtml(MSG.queued) + '</span>';
+        }
+        if (status === 'indexing') {
+            return '<span class="badge bg-info-subtle text-info-emphasis"><i class="fas fa-spinner fa-spin me-1"></i>' + escapeHtml(MSG.indexing) + '</span>';
+        }
+        if (status === 'failed') {
+            return '<span class="badge bg-danger-subtle text-danger-emphasis">' + escapeHtml(MSG.failed) + '</span>';
+        }
+        return '<span class="badge bg-success-subtle text-success-emphasis">' + escapeHtml(MSG.ready) + '</span>';
+    }
+
     function renderDocuments(documents) {
+        currentDocuments = documents;
         documentsBody.innerHTML = '';
         documentCount.textContent = documents.length + ' ' + MSG.documentsUnit;
         documentsEmpty.classList.toggle('d-none', documents.length > 0);
         documents.forEach(function (doc) {
             var row = document.createElement('tr');
             var downloadUrl = KB_BASE + doc.id + '/download/' + scopeQuery();
+            var status = doc.status || 'completed';
+            var indexedCell = status === 'completed'
+                ? escapeHtml(formatDate(doc.index_completed_at || doc.created_at))
+                : '&mdash;';
+            var errorLine = status === 'failed' && doc.index_error
+                ? '<div class="small text-danger">' + escapeHtml(doc.index_error) + '</div>'
+                : '';
+            var reindexButton = (status === 'failed' || status === 'completed')
+                ? '<button type="button" class="btn btn-sm btn-outline-secondary" data-action="reindex" data-id="' + doc.id + '" title="' + escapeHtml(MSG.reindex) + '">' + MSG.reindex + '</button>'
+                : '';
             row.innerHTML =
-                '<td><div class="fw-semibold">' + escapeHtml(doc.display_name) + '</div></td>'
+                '<td><div class="fw-semibold">' + escapeHtml(doc.display_name) + '</div>'
+                + '<div class="small text-muted">' + escapeHtml(formatDate(doc.created_at)) + '</div>' + errorLine + '</td>'
                 + '<td><span class="badge bg-light text-dark border">' + escapeHtml(String(doc.source_type || '').toUpperCase()) + '</span></td>'
-                + '<td class="text-muted small">' + escapeHtml(formatDate(doc.created_at)) + '</td>'
+                + '<td>' + statusBadge(doc) + '</td>'
+                + '<td class="text-muted small">' + indexedCell + '</td>'
                 + '<td>' + escapeHtml(doc.chunk_count) + '</td>'
                 + '<td class="text-end"><div class="d-inline-flex gap-1">'
                 + '<button type="button" class="btn btn-sm btn-outline-primary" data-action="preview" data-id="' + doc.id + '" title="' + escapeHtml(MSG.preview) + '">' + MSG.preview + '</button>'
                 + '<a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener" href="' + downloadUrl + '" title="' + escapeHtml(MSG.open) + '">' + MSG.open + '</a>'
                 + '<a class="btn btn-sm btn-outline-primary" download href="' + downloadUrl + '" title="' + escapeHtml(MSG.download) + '">' + MSG.download + '</a>'
+                + reindexButton
                 + '<button type="button" class="btn btn-sm btn-outline-warning" data-action="replace" data-id="' + doc.id + '" title="' + escapeHtml(MSG.replace) + '">' + MSG.replace + '</button>'
                 + '<button type="button" class="btn btn-sm btn-outline-danger" data-action="delete" data-id="' + doc.id + '" title="' + escapeHtml(MSG.deleteAction) + '">' + MSG.deleteAction + '</button>'
                 + '</div></td>';
             documentsBody.appendChild(row);
         });
+        schedulePoll();
     }
 
     function renderPreview(preview) {
@@ -263,7 +367,12 @@
             return;
         }
         var chunksHtml = '';
-        if (preview.chunks && preview.chunks.length) {
+        if (preview.status && preview.status !== 'completed') {
+            var notice = preview.status === 'failed'
+                ? (preview.index_error || MSG.failed)
+                : MSG.stillIndexing;
+            chunksHtml = '<p class="text-muted">' + escapeHtml(notice) + '</p>';
+        } else if (preview.chunks && preview.chunks.length) {
             preview.chunks.forEach(function (chunk) {
                 var section = chunk.page_or_section ? ' &middot; ' + escapeHtml(chunk.page_or_section) : '';
                 chunksHtml +=
@@ -288,16 +397,34 @@
     }
 
     async function loadDocuments() {
-        var response = await fetch(KB_BASE + scopeQuery(), { headers: { 'Accept': 'application/json' } });
-        var payload = await response.json();
-        if (!response.ok) { throw new Error(payload.detail || MSG.loadFailed); }
-        renderDocuments(payload.documents || []);
+        if (loadInFlight) { return; }
+        loadInFlight = true;
+        try {
+            var response = await fetch(KB_BASE + scopeQuery(), { headers: { 'Accept': 'application/json' } });
+            var payload = await parseJson(response, MSG.loadFailed);
+            if (!response.ok) { throw new Error(payload.detail || MSG.loadFailed); }
+            renderDocuments(payload.documents || []);
+            if (previewDocumentId && !previewReady) {
+                var current = (payload.documents || []).filter(function (doc) {
+                    return String(doc.id) === previewDocumentId;
+                })[0];
+                if (!current) {
+                    previewDocumentId = null;
+                } else if (current.status === 'completed') {
+                    await previewDocument(previewDocumentId);
+                }
+            }
+        } finally {
+            loadInFlight = false;
+        }
     }
 
     async function previewDocument(documentId) {
+        previewDocumentId = String(documentId);
         var response = await fetch(KB_BASE + documentId + '/' + scopeQuery(), { headers: { 'Accept': 'application/json' } });
-        var payload = await response.json();
+        var payload = await parseJson(response, MSG.previewFailed);
         if (!response.ok) { throw new Error(payload.detail || MSG.previewFailed); }
+        previewReady = !payload.status || payload.status === 'completed';
         renderPreview(payload);
     }
 
@@ -307,10 +434,11 @@
             method: 'POST',
             headers: { 'X-CSRFToken': csrfToken() }
         });
-        var payload = await response.json();
+        var payload = await parseJson(response, MSG.deleteFailed);
         if (!response.ok) { throw new Error(payload.detail || MSG.deleteFailed); }
         showStatus('success', payload.message || '');
         renderDocuments(payload.documents || []);
+        if (previewDocumentId === String(documentId)) { previewDocumentId = null; }
         renderPreview(null);
     }
 
@@ -323,17 +451,34 @@
             headers: { 'X-CSRFToken': csrfToken() },
             body: formData
         });
-        var payload = await response.json();
+        var payload = await parseJson(response, MSG.replaceFailed);
         if (!response.ok) { throw new Error(payload.detail || MSG.replaceFailed); }
         showStatus('success', payload.message || '');
         renderDocuments(payload.documents || []);
-        await previewDocument(documentId);
+        if (previewDocumentId === String(documentId)) {
+            previewReady = false;
+            renderPreview(null);
+        }
+    }
+
+    async function reindexDocument(documentId) {
+        showStatus('warning', MSG.reindexing);
+        var response = await fetch(KB_BASE + documentId + '/reindex/' + scopeQuery(), {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken() }
+        });
+        var payload = await parseJson(response, MSG.reindexFailed);
+        if (!response.ok) { throw new Error(payload.detail || MSG.reindexFailed); }
+        showStatus('success', payload.message || '');
+        renderDocuments(payload.documents || []);
+        if (previewDocumentId === String(documentId)) { previewReady = false; }
     }
 
     uploadForm.addEventListener('submit', async function (event) {
         event.preventDefault();
         if (!fileInput.files || !fileInput.files.length) { return; }
         showStatus('warning', MSG.uploading);
+        setUploading(true);
         var formData = new FormData();
         if (customerSelect.value) { formData.append('customer_id', customerSelect.value); }
         formData.append('conflict_mode', document.getElementById('kb-conflict').value);
@@ -344,7 +489,7 @@
                 headers: { 'X-CSRFToken': csrfToken() },
                 body: formData
             });
-            var payload = await response.json();
+            var payload = await parseJson(response, MSG.uploadFailed);
             if (!response.ok) {
                 var detail = payload.detail || MSG.uploadFailed;
                 if (payload.errors) {
@@ -360,6 +505,8 @@
             fileInput.value = '';
         } catch (error) {
             showStatus('danger', error.message || MSG.uploadFailed);
+        } finally {
+            setUploading(false);
         }
     });
 
@@ -386,6 +533,7 @@
         try {
             if (action === 'preview') { await previewDocument(documentId); }
             else if (action === 'delete') { await deleteDocument(documentId); }
+            else if (action === 'reindex') { await reindexDocument(documentId); }
             else if (action === 'replace') { replaceTargetId = documentId; replaceInput.click(); }
         } catch (error) {
             showStatus('danger', error.message || MSG.loadFailed);
