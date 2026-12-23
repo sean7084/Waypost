@@ -42,14 +42,15 @@ module.exports = {
     );
     const picked = await mini.evaluate(async () => {
       const image = require('utils/image');
-      return image.pickVideo({ sourceType: ['album'] });
+      return image.pickMedia({ sourceType: ['album'] });
     });
     await mini.restoreWxMethod('chooseMedia');
-    lib.assert(picked && picked.filePath, 'pickVideo returned a video path');
+    lib.assert(picked && picked.filePath, 'pickMedia returned a video path');
+    lib.assert(picked.mediaType === 'video', `pickMedia classified the clip as video (got ${picked.mediaType})`);
 
     // Real uploadFile through the page handler -> pendingMediaFileId (no text draft).
     await lib.callPageMethod(mini, 'onSendMedia', {
-      detail: { filePath: picked.filePath, previewPath: picked.thumbPath || '', textDraft: '', mediaType: 'video' },
+      detail: { filePath: picked.filePath, previewPath: picked.previewPath || '', textDraft: '', mediaType: 'video' },
     });
     await lib.waitForData(chat, (d) => Boolean(d.pendingMediaFileId), { timeout: 90000, label: 'upload -> pendingMediaFileId' });
     const pendingId = await chat.data('pendingMediaFileId');
@@ -88,8 +89,8 @@ module.exports = {
       'history video keeps its filePath'
     );
     notes.push('history restore: type video row -> normalized type=video with filePath (no [object Object])');
-    notes.push('MANUAL(真机): 相册/拍摄视频两条真实入口与系统缩略图需真机扫码验证。');
+    notes.push('MANUAL(真机): 「拍照/拍摄视频」「从相册选择照片/视频」两条真实入口与系统缩略图需真机扫码验证。');
 
-    return { status: 'PASS', evidence, notes, manual: ['真机相册/拍摄视频入口 + 系统缩略图'] };
+    return { status: 'PASS', evidence, notes, manual: ['真机「拍照/拍摄视频」「从相册选择照片/视频」入口 + 系统缩略图'] };
   },
 };

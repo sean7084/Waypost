@@ -783,8 +783,7 @@ Page({
 
   async handleSendPendingMedia() {
     if (this.data.sending || this.data.pendingMediaType !== 'video' || !this.data.pendingMediaFileId) return;
-    const reply = await this.callMixedBackend({ ...this.pendingAttachmentFields() });
-    if (reply) this.clearPendingMedia();
+    await this.callMixedBackend({ ...this.pendingAttachmentFields() });
   },
 
   requireCustomer() {
@@ -837,6 +836,10 @@ Page({
       this.syncMessageUi();
     }
 
+    // Clear the pending attachment as soon as the turn lands, before any
+    // auto-speak work: awaiting TTS here kept the media strip on screen
+    // long after the reply on the voice path (the only autoSpeakReply caller).
+    if (finalPayload) this.clearPendingMedia();
     if (finalPayload && autoSpeakReply && this.assistantReplyText(assistantMessageId)) {
       await this.playAssistantSpeech({ messageId: assistantMessageId });
     }
@@ -849,8 +852,7 @@ Page({
     this.appendMessage({ id: nextId(), role: 'user', type: 'text', content: text });
 
     if (this.data.pendingMediaFileId) {
-      const reply = await this.callMixedBackend({ text, ...this.pendingAttachmentFields() });
-      if (reply) this.clearPendingMedia();
+      await this.callMixedBackend({ text, ...this.pendingAttachmentFields() });
       return;
     }
     await this.streamReply({ type: 'text', content: { text } });
@@ -918,8 +920,7 @@ Page({
     if (!this.data.pendingMediaFileId) return;
 
     if (textDraft) {
-      const reply = await this.callMixedBackend({ text: textDraft, ...this.pendingAttachmentFields() });
-      if (reply) this.clearPendingMedia();
+      await this.callMixedBackend({ text: textDraft, ...this.pendingAttachmentFields() });
     } else {
       toast(mediaType === 'video' ? '视频已附加，追加语音/文字或直接发送' : '图片已附加，请发送文字或语音一起提交');
     }
@@ -972,12 +973,11 @@ Page({
       if (transcript) {
         if (messageId) this.setAudioTranscript(messageId, transcript);
         if (this.data.pendingMediaFileId) {
-          const reply = await this.callMixedBackend({
+          await this.callMixedBackend({
             text: transcript,
             ...this.pendingAttachmentFields(),
             autoSpeakReply: true,
           });
-          if (reply) this.clearPendingMedia();
         } else {
           await this.streamReply({ type: 'text', content: { text: transcript }, autoSpeakReply: true });
         }
@@ -986,12 +986,11 @@ Page({
 
       const uploaded = await api.uploadFileOnly({ type: 'audio', filePath });
       if (this.data.pendingMediaFileId) {
-        const reply = await this.callMixedBackend({
+        await this.callMixedBackend({
           audioFileId: uploaded.file_id,
           ...this.pendingAttachmentFields(),
           autoSpeakReply: true,
         });
-        if (reply) this.clearPendingMedia();
       } else {
         await this.streamReply({
           type: 'audio',

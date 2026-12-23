@@ -289,9 +289,8 @@ class ApiContractTests(SimpleTestCase):
         self.assertIn("const UPLOAD_TYPES = ['image', 'audio', 'video'];", api_source)
         combined = "\n".join(_read(path) for path in _shipped_js_files())
         self.assertIn("video_file_ids", combined)
-        self.assertIn("mediaType: ['video']", combined)
-        # Image picking is unchanged.
-        self.assertIn("mediaType: ['image']", _read(IMAGE_JS))
+        # One picker serves both media types (a single camera/album entry each).
+        self.assertIn("mediaType: ['image', 'video']", _read(IMAGE_JS))
 
     def test_streaming_uses_enable_chunked_and_on_chunk_received(self):
         source = _read(SSE_JS)
@@ -409,12 +408,16 @@ class CompressionTests(SimpleTestCase):
         source = _read(IMAGE_JS)
         self.assertIn("sizeType", source)
         self.assertIn("compressImage", source)
-        self.assertIn("pickPhotos", source)
+        self.assertIn("pickMedia", source)
 
     def test_input_bar_uses_the_helper(self):
         source = _read(CLIENT_DIR / "components" / "input-bar" / "input-bar.js")
-        self.assertIn("image.pickPhotos", source)
+        self.assertIn("image.pickMedia", source)
         self.assertIn("wx.getRecorderManager", source)
+        # The action sheet is two entries: camera (photo + video) / album (photo + video).
+        self.assertIn("'拍照/拍摄视频'", source)
+        self.assertIn("'从相册选择照片/视频'", source)
+        self.assertNotIn("从相册选择图片", source)
 
 
 class CiScriptTests(SimpleTestCase):

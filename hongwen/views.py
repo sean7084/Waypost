@@ -50,8 +50,8 @@ from django.views.generic import (
 
 from companies.models import Company
 from hongwen.forms import (
-    KBUploadForm, HongwenProfileForm, HongwenProviderKeyForm, HongwenUserCreateForm,
-    HongwenUserResetForm,
+    KB_SOURCE_EXTENSIONS, KBUploadForm, HongwenProfileForm, HongwenProviderKeyForm,
+    HongwenUserCreateForm, HongwenUserResetForm,
 )
 from hongwen.models import ChatSession, Message, HongwenProfile, HongwenProviderSettings, UploadFile
 from hongwen.services import admin_chat, sse
@@ -418,8 +418,8 @@ class HongwenKBDocumentReplaceView(HongwenAdminMixin, View):
         if uploaded is None:
             return JsonResponse({'detail': str(_('Please choose a replacement document.'))}, status=400)
         ext = os.path.splitext(uploaded.name or '')[1].lower()
-        if ext not in ('.pdf', '.docx', '.doc', '.txt'):
-            return JsonResponse({'detail': str(_('Unsupported file type. Use PDF, DOCX, DOC or TXT.'))}, status=400)
+        if ext not in KB_SOURCE_EXTENSIONS:
+            return JsonResponse({'detail': str(_('Unsupported file type. Use PDF, DOCX, DOC, PPTX, PPT or TXT.'))}, status=400)
 
         stored_path = _store_kb_source_upload(uploaded)
         try:

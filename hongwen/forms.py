@@ -18,7 +18,7 @@ from hongwen.models import HongwenProfile
 User = get_user_model()
 
 # Must stay in sync with hongwen.services.kb.ingest._iter_files / the loader.
-KB_SOURCE_EXTENSIONS = ('.pdf', '.docx', '.doc', '.txt')
+KB_SOURCE_EXTENSIONS = ('.pdf', '.docx', '.doc', '.pptx', '.ppt', '.txt')
 
 KB_CONFLICT_MODES = (
     ('keep_both', _('Keep both documents')),
@@ -204,7 +204,7 @@ class KBUploadForm(forms.Form):
             'class': 'form-control',
             'accept': ','.join(KB_SOURCE_EXTENSIONS),
         }),
-        help_text=_('Supported formats: PDF, DOCX, DOC, TXT.'),
+        help_text=_('Supported formats: PDF, DOCX, DOC, PPTX, PPT, TXT.'),
     )
 
     def __init__(self, *args, **kwargs):
@@ -221,7 +221,7 @@ class KBUploadForm(forms.Form):
             ext = os.path.splitext(upload.name or '')[1].lower()
             if ext not in KB_SOURCE_EXTENSIONS:
                 raise forms.ValidationError(
-                    _('Unsupported file type: %(name)s. Use PDF, DOCX, DOC or TXT.')
+                    _('Unsupported file type: %(name)s. Use PDF, DOCX, DOC, PPTX, PPT or TXT.')
                     % {'name': upload.name},
                 )
         return uploads

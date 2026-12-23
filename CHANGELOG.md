@@ -1,5 +1,24 @@
 # Waypost - Changelog
 
+## Release Notes v0.12.1
+
+**Version:** 0.12.1
+**Release Date:** December 23, 2026
+**Focus:** KB accepts PPT - `.pptx` parsed natively (python-pptx: slide text, tables, pictures with OCR, grouped shapes) and legacy `.ppt` converted with LibreOffice Impress in the worker; no migrations (PATCH).
+
+---
+
+### Delivered Scope (PPT upload support)
+
+- `KB_SOURCE_EXTENSIONS` now includes `.pptx` and `.ppt`; `_iter_files`, `detect_source_type` and the replace view (which now imports the shared constant instead of duplicating it) follow.
+- `load_pptx`: one segment per slide (`slide_N`), text frames + tables + pictures (per-document dedup + OCR via `_DocumentImages`), group shapes recursed, per-shape isolation, speaker notes excluded.
+- `load_knowledge_base_document`: `.pptx` -> native parser; `.ppt` -> `convert_office_to_pdf` into a temp dir, then the PDF loader; a missing/failed LibreOffice conversion raises a clear error that the worker records as FAILED (`index_error`) - never a silent empty document.
+- New `convert_office_to_pdf(src, outdir)` in `utils/generated_documents.py` (sibling of the untouched `convert_xlsx_to_pdf`): isolated LibreOffice profile per call, never-raise None contract, outdir required outside `kb_sources`.
+- Image: `libreoffice-impress-nogui` (fallback `libreoffice-impress`) added for legacy `.ppt` conversion; `python-pptx==1.0.2` added.
+- Upload form help text / unsupported-type messages + zh-cn catalog updated (`PPTX, PPT`).
+
+---
+
 ## Release Notes v0.12.0
 
 **Version:** 0.12.0

@@ -115,10 +115,10 @@ node scripts/devtools.js upload --desc "视频直发" --dry-run   # 只校验端
    「手机号登录」用原生 `open-type="getPhoneNumber"`（先静默拿 openid 会话，再换
    手机号并附加到账号）。两者都无强制弹窗；**拒绝手机号授权不建会话**、留在首页。
    同时确认首屏显著显示「仅限内部员工可使用」。
-2. 聊天页不再请求头像/昵称授权（`wx.getUserProfile` 已移除）；AI 说明
-   「本服务内容由 AI 生成，仅供参考」是标题下方的常驻小字（不再是卡片横幅），逐条回复仍带「AI生成」标签。
-   该样式（token 字号/颜色、无横幅类、无关闭按钮）由 `pages/chat/chat-notice.test.js` 守护，
-   已在 CI 的 `Lint and test the Hongwen mini program` 任务里执行；真机上仍需目视确认字号。
+2. 聊天页不再请求头像/昵称授权（`wx.getUserProfile` 已移除）；聊天页顶部**没有**常驻 AI 横幅，
+   仅逐条回复带「AI生成」标签；首页示例问答上方保留 AI 提示条（`home-ai-notice`）。
+   以上状态由 `pages/chat/chat-notice.test.js` 守护，已在 CI 的
+   `Lint and test the Hongwen mini program` 任务里执行。
 3. 手机号授权改为会话抽屉内的「授权手机号（可选）」：聊天页顶部不再有横幅，
    原生弹窗的允许/拒绝两条路径都要验（拒绝后不影响使用，`has_phone` 不变）。
 4. 会话抽屉：新建、切换、重命名（可编辑弹窗）、删除当前会话后自动 bootstrap。
@@ -126,7 +126,8 @@ node scripts/devtools.js upload --desc "视频直发" --dry-run   # 只校验端
 6. 语音录制：电平条随音量起伏、取消/发送两条路径、转写文本回填、自动朗读回复。
 7. TTS 播放：`speak/stream` 直连与 `speak` 下载回退两条路径、再次点击停止。
 8. 重答（regenerate）：仅最新回复可用，失败时回滚原文。
-9. 图片上传：相册/拍照两条入口，压缩后 ≤15MB，附加后随文字/语音一起提交。
+9. 照片/视频上传：`+` 菜单只有两个入口「拍照/拍摄视频」「从相册选择照片/视频」；图片压缩后
+   ≤15MB，附加后随文字/语音一起提交（视频可无文字直接发送）；语音+附件发送后附件横条随回合结束即清除。
 10. access 过期（2h）后自动用 refresh 换新并重试；refresh 失效时清态回到登录页。
 11. 自定义导航栏在刘海屏/胶囊按钮下不遮挡标题，抽屉顶部对齐。
 
