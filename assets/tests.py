@@ -48,3 +48,27 @@ class AssetListSourceFilterTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.uploaded.refresh_from_db()
         self.assertFalse(self.uploaded.is_pending_review)
+
+    def test_list_renders_a_server_side_search_box(self):
+        response = self.client.get(reverse('assets:asset_list'))
+        self.assertContains(response, 'id="assetSearchInput"')
+        self.assertNotContains(response, 'type="hidden" name="search"')
+
+    def test_search_finds_serial_without_drill_ids(self):
+        response = self.client.get(reverse('assets:asset_list'), {'search': 'PC2JP53V'})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse('assets:asset_detail', args=[self.uploaded.pk]))
+        self.assertNotContains(response, 'SN-MANUAL')
+
+    def test_search_finds_asset_that_has_no_serial(self):
+        no_serial = Asset.objects.create(
+            asset_number='A-NOSN', serial_number='',
+            category=self.category, brand=self.brand, company=self.company,
+        )
+        detail_url = reverse('assets:asset_detail', args=[no_serial.pk])
+        # Without a search it is only a grouped quantity row, not an individual asset.
+        grouped = self.client.get(reverse('assets:asset_list'))
+        self.assertNotContains(grouped, detail_url)
+        searched = self.client.get(reverse('assets:asset_list'), {'search': 'A-NOSN'})
+        self.assertContains(searched, detail_url)
+        self.assertEqual(searched.context['grouped_assets'], [])
