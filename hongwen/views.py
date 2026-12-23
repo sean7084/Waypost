@@ -331,14 +331,18 @@ class HongwenKBUploadView(HongwenAdminMixin, View):
                         customer_id=customer_id, display_name=display_name,
                     )
                 if existing is not None:
-                    ingest.replace_document(document=existing, path=stored_path, customer_id=customer_id)
-                    message = _('Replaced %(name)s.') % {'name': display_name}
+                    queued = ingest.enqueue_document(
+                        stored_path, customer_id=customer_id, existing_document=existing,
+                    )
                     action = 'replaced'
                 else:
-                    ingest.ingest_one(stored_path, customer_id=customer_id)
-                    message = _('Uploaded %(name)s.') % {'name': display_name}
+                    queued = ingest.enqueue_document(stored_path, customer_id=customer_id)
                     action = 'uploaded'
-                results.append({'filename': display_name, 'status': 'success', 'action': action, 'message': str(message)})
+                message = _('Queued %(name)s for indexing.') % {'name': display_name}
+                results.append({
+                    'filename': display_name, 'status': 'success', 'action': action,
+                    'message': str(message), 'document_id': queued.id, 'index_status': queued.status,
+                })
                 success_count += 1
             except Exception as exc:
                 # A failed ingest must not leave an orphan source file behind.
@@ -349,11 +353,11 @@ class HongwenKBUploadView(HongwenAdminMixin, View):
 
         failure_count = len(results) - success_count
         if failure_count == 0:
-            summary = _('All %(count)s documents uploaded.') % {'count': success_count}
+            summary = _('All %(count)s documents queued for indexing.') % {'count': success_count}
         elif success_count == 0:
             summary = _('All %(count)s documents failed.') % {'count': failure_count}
         else:
-            summary = _('%(success)s uploaded, %(failure)s failed.') % {'success': success_count, 'failure': failure_count}
+            summary = _('%(success)s queued, %(failure)s failed.') % {'success': success_count, 'failure': failure_count}
         return JsonResponse({
             'message': str(summary),
             'success_count': success_count,
@@ -419,14 +423,34 @@ class HongwenKBDocumentReplaceView(HongwenAdminMixin, View):
 
         stored_path = _store_kb_source_upload(uploaded)
         try:
-            ingest.replace_document(document=document, path=stored_path, customer_id=customer_id)
+            ingest.enqueue_document(stored_path, customer_id=customer_id, existing_document=document)
         except Exception as exc:
             delete_file_if_exists(stored_path)
             logger.exception('KB replace failed for document %s', document_id)
             return JsonResponse({'detail': str(exc)}, status=400)
         display_name = kb_document_display_name(getattr(document, 'path'))
         return JsonResponse({
-            'message': str(_('Replaced %(name)s.') % {'name': display_name}),
+            'message': str(_('Queued %(name)s for indexing.') % {'name': display_name}),
+            'documents': ingest.list_customer_documents(customer_id=customer_id),
+        })
+
+
+class HongwenKBDocumentReindexView(HongwenAdminMixin, View):
+    """POST: re-queue one document (failed rows, and re-OCR after a fix)."""
+
+    def post(self, request, document_id):
+        customer_id = _selected_customer_id(request)
+        document = ingest.get_customer_document(customer_id=customer_id, document_id=document_id)
+        if document is None:
+            return JsonResponse({'detail': str(_('Document not found.'))}, status=404)
+        try:
+            ingest.retry_document(document=document)
+        except Exception as exc:
+            logger.exception('KB reindex failed for document %s', document_id)
+            return JsonResponse({'detail': str(exc)}, status=400)
+        display_name = kb_document_display_name(getattr(document, 'path'))
+        return JsonResponse({
+            'message': str(_('Re-indexing %(name)s.') % {'name': display_name}),
             'documents': ingest.list_customer_documents(customer_id=customer_id),
         })
 
@@ -440,7 +464,11 @@ class HongwenKBDocumentDeleteView(HongwenAdminMixin, View):
         if document is None:
             return JsonResponse({'detail': str(_('Document not found.'))}, status=404)
         display_name = kb_document_display_name(getattr(document, 'path'))
-        ingest.delete_document(document=document)
+        try:
+            ingest.delete_document(document=document)
+        except Exception as exc:
+            logger.exception('KB delete failed for document %s', document_id)
+            return JsonResponse({'detail': str(exc)}, status=500)
         return JsonResponse({
             'message': str(_('Deleted %(name)s.') % {'name': display_name}),
             'documents': ingest.list_customer_documents(customer_id=customer_id),

@@ -8262,8 +8262,8 @@ msgstr "错误："
 msgid "Extracted chunk text - what retrieval actually searches against."
 msgstr "提取出的分块文本——检索实际搜索的内容。"
 
-msgid "Files are ingested into the retrieval index immediately."
-msgstr "文件会立即写入检索索引。"
+msgid "Files are queued for indexing. Large PDFs can take several minutes."
+msgstr "文件会加入索引队列。较大的 PDF 可能需要几分钟。"
 
 msgid "Global"
 msgstr "全局"
@@ -9511,3 +9511,36 @@ msgstr "现场工程师请使用小程序登录，不能登录后台。"
 
 msgid "You must change your temporary password before continuing."
 msgstr "请先修改临时密码后再继续。"
+
+msgid "Queued"
+msgstr "排队中"
+
+msgid "Indexing"
+msgstr "索引中"
+
+msgid "Ready"
+msgstr "已就绪"
+
+msgid "Re-index"
+msgstr "重新索引"
+
+msgid "Re-indexing..."
+msgstr "正在重新索引……"
+
+msgid "Re-indexing %(name)s."
+msgstr "正在重新索引 %(name)s。"
+
+msgid "Could not re-index the document."
+msgstr "无法重新索引该文档。"
+
+msgid "This document is still being indexed."
+msgstr "该文档仍在索引中。"
+
+msgid "Queued %(name)s for indexing."
+msgstr "已将 %(name)s 加入索引队列。"
+
+msgid "All %(count)s documents queued for indexing."
+msgstr "全部 %(count)s 个文档已加入索引队列。"
+
+msgid "%(success)s queued, %(failure)s failed."
+msgstr "已入队 %(success)s 个，失败 %(failure)s 个。"

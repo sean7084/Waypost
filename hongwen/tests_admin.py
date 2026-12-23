@@ -24,7 +24,7 @@ from django.utils.translation import gettext
 from accounts.models import AccountMergeLog, AdminRole, WeChatIdentity
 from companies.models import Company
 from hongwen.models import (
-    ChatSession, KBChunk, KBDocument, Message, HongwenProfile,
+    ChatSession, IndexStatus, KBChunk, KBDocument, Message, HongwenProfile,
     TriagePlaybook, TriageSession, UploadFile, UserProfile,
 )
 from hongwen.services.llm.orchestrator import ReplyPreparation
@@ -409,14 +409,21 @@ class KBAdminTests(TestCase):
             data['customer_id'] = customer_id
         return self.client.post(reverse('hongwen:kb_upload'), data)
 
-    def _fake_ingest(self, path, customer_id=None, **kwargs):
+    def _fake_enqueue(self, path, customer_id=None, existing_document=None, force=False, **kwargs):
         from hongwen.services.kb.paths import to_stored_path
+        if existing_document is not None:
+            KBDocument.objects.filter(pk=existing_document.pk).update(
+                path=to_stored_path(path), customer_id=customer_id, status=IndexStatus.PENDING,
+            )
+            existing_document.refresh_from_db()
+            return existing_document
         return KBDocument.objects.create(
-            path=to_stored_path(path), source_type='txt', content_hash='fakehash', customer_id=customer_id,
+            path=to_stored_path(path), source_type='txt', content_hash='fakehash',
+            customer_id=customer_id, status=IndexStatus.PENDING,
         )
 
-    def test_upload_stores_source_and_ingests(self):
-        with mock.patch('hongwen.services.kb.ingest.ingest_one', side_effect=self._fake_ingest) as ingest_one:
+    def test_upload_stores_source_and_queues(self):
+        with mock.patch('hongwen.services.kb.ingest.enqueue_document', side_effect=self._fake_enqueue) as enqueue:
             response = self._upload(customer_id=self.customer.pk)
         self.assertEqual(response.status_code, 200)
         payload = response.json()
@@ -424,15 +431,18 @@ class KBAdminTests(TestCase):
         self.assertEqual(payload['failure_count'], 0)
         self.assertEqual(len(payload['documents']), 1)
         self.assertEqual(payload['documents'][0]['display_name'], 'guide.txt')
-        ingest_one.assert_called_once()
-        stored_path = ingest_one.call_args[0][0]
+        self.assertEqual(payload['documents'][0]['status'], 'pending')
+        self.assertEqual(payload['results'][0]['document_id'], payload['documents'][0]['id'])
+        self.assertEqual(payload['results'][0]['index_status'], 'pending')
+        enqueue.assert_called_once()
+        stored_path = enqueue.call_args[0][0]
         self.assertTrue(os.path.isfile(stored_path))
         self.assertEqual(os.path.dirname(stored_path), self.kb_dir)
         self.assertTrue(os.path.basename(stored_path).endswith('_guide.txt'))
         self.assertEqual(KBDocument.objects.get().customer_id, self.customer.pk)
 
     def test_upload_failure_cleans_orphan_source(self):
-        with mock.patch('hongwen.services.kb.ingest.ingest_one', side_effect=RuntimeError('embed down')):
+        with mock.patch('hongwen.services.kb.ingest.enqueue_document', side_effect=RuntimeError('embed down')):
             response = self._upload()
         self.assertEqual(response.status_code, 200)
         payload = response.json()
@@ -449,14 +459,13 @@ class KBAdminTests(TestCase):
     def test_overwrite_mode_replaces_same_name_document(self):
         doc = KBDocument.objects.create(path='old_guide.txt', source_type='txt', content_hash='h', customer_id=None)
         with mock.patch('hongwen.services.kb.ingest.find_customer_document_by_display_name', return_value=doc) as find, \
-             mock.patch('hongwen.services.kb.ingest.replace_document', return_value=doc) as replace, \
-             mock.patch('hongwen.services.kb.ingest.ingest_one') as ingest_one:
+             mock.patch('hongwen.services.kb.ingest.enqueue_document', side_effect=self._fake_enqueue) as enqueue:
             response = self._upload(conflict='overwrite')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['results'][0]['action'], 'replaced')
         find.assert_called_once()
-        replace.assert_called_once()
-        ingest_one.assert_not_called()
+        enqueue.assert_called_once()
+        self.assertIs(enqueue.call_args.kwargs['existing_document'], doc)
 
     def test_document_list_scoped_by_customer(self):
         KBDocument.objects.create(path='global.txt', source_type='txt', content_hash='h')
@@ -491,16 +500,44 @@ class KBAdminTests(TestCase):
         self.assertEqual(b''.join(response.streaming_content), b'paper roll instructions')
         self.assertIn('inline', response['Content-Disposition'])
 
-    def test_replace_uses_ingest_service(self):
+    def test_replace_queues_reindex(self):
         doc = KBDocument.objects.create(path='old.txt', source_type='txt', content_hash='h')
-        with mock.patch('hongwen.services.kb.ingest.replace_document', return_value=doc) as replace:
+        with mock.patch('hongwen.services.kb.ingest.enqueue_document', side_effect=self._fake_enqueue) as enqueue:
             response = self.client.post(
                 reverse('hongwen:kb_document_replace', args=[doc.pk]),
                 {'file': SimpleUploadedFile('new.txt', b'fresh content')},
             )
         self.assertEqual(response.status_code, 200)
-        replace.assert_called_once()
-        self.assertEqual(replace.call_args.kwargs['document'], doc)
+        enqueue.assert_called_once()
+        self.assertEqual(enqueue.call_args.kwargs['existing_document'].pk, doc.pk)
+        self.assertEqual(response.json()['documents'][0]['status'], 'pending')
+
+    def test_reindex_endpoint_requeues_and_clears_error(self):
+        os.makedirs(self.kb_dir, exist_ok=True)
+        with open(os.path.join(self.kb_dir, 'guide.txt'), 'wb') as fh:
+            fh.write(b'content')
+        doc = KBDocument.objects.create(
+            path='guide.txt', source_type='txt', content_hash='h',
+            status=IndexStatus.FAILED, index_error='boom',
+        )
+        response = self.client.post(reverse('hongwen:kb_document_reindex', args=[doc.pk]))
+        self.assertEqual(response.status_code, 200)
+        doc.refresh_from_db()
+        self.assertEqual(doc.status, IndexStatus.PENDING)
+        self.assertEqual(doc.index_error, '')
+        self.assertEqual(response.json()['documents'][0]['status'], 'pending')
+
+    def test_reindex_foreign_scope_404(self):
+        doc = KBDocument.objects.create(path='acme.txt', source_type='txt', content_hash='h', customer=self.customer)
+        response = self.client.post(reverse('hongwen:kb_document_reindex', args=[doc.pk]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_delete_service_error_returns_json_500(self):
+        doc = KBDocument.objects.create(path='gone.txt', source_type='txt', content_hash='h')
+        with mock.patch('hongwen.services.kb.ingest.delete_document', side_effect=RuntimeError('db down')):
+            response = self.client.post(reverse('hongwen:kb_document_delete', args=[doc.pk]))
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.json()['detail'], 'db down')
 
     def test_delete_removes_rows_and_source(self):
         os.makedirs(self.kb_dir, exist_ok=True)
@@ -522,9 +559,17 @@ class KBAdminTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.context['initial_documents']), 1)
         self.assertContains(response, 'kb-initial-documents')
+        self.assertContains(response, 'POLL_INTERVAL_MS')
 
     def test_non_admin_upload_denied(self):
         self.client.force_login(_plain('kbintruder'))
+        response = self._upload()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse('dashboard:dashboard'))
+        self.assertFalse(KBDocument.objects.exists())
+
+    def test_anonymous_upload_denied(self):
+        self.client.logout()
         response = self._upload()
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, reverse('dashboard:dashboard'))

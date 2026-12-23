@@ -286,6 +286,8 @@ class ImportHelpdeskTests(TestCase):
         # "path", not a FieldFile (same idiom as KBDocument.__str__).
         self.assertEqual(getattr(document, 'path'), 'doc.pdf')  # absolute legacy path normalized
         self.assertEqual(document.customer, customer)
+        # Imported chunks arrive pre-embedded; the queue worker must not re-embed them.
+        self.assertEqual(document.status, 'completed')
         chunk = KBChunk.objects.get()
         self.assertEqual(chunk.document, document)
         self.assertEqual(chunk.content, 'chunk text')

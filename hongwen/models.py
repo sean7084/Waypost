@@ -20,6 +20,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from accounts.crypto import decrypt_secret, encrypt_secret
@@ -220,6 +221,13 @@ class UploadFile(models.Model):
         return self.file_id
 
 
+class IndexStatus(models.TextChoices):
+    PENDING = 'pending', _('Pending')
+    INDEXING = 'indexing', _('Indexing')
+    COMPLETED = 'completed', _('Completed')
+    FAILED = 'failed', _('Failed')
+
+
 class KBDocument(models.Model):
     """A knowledge-base source document. ``path`` is relative to HONGWEN_KB_SOURCES_DIR."""
 
@@ -236,10 +244,24 @@ class KBDocument(models.Model):
         help_text=_('NULL means global/shared across customers.'),
     )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name=_('Created At'))
+    status = models.CharField(
+        max_length=16, choices=IndexStatus.choices, default=IndexStatus.PENDING,
+        verbose_name=_('Index Status'),
+    )
+    index_error = models.TextField(blank=True, default='', verbose_name=_('Index Error'))
+    # NOT NULL on purpose: PG sorts NULLs last and SQLite first, so a nullable
+    # queue key would order the two backends differently.
+    queued_at = models.DateTimeField(default=timezone.now, verbose_name=_('Queued At'))
+    # Doubles as the claim's fencing token: a re-claim writes a strictly later
+    # value, so a superseded worker's fenced UPDATE matches zero rows.
+    index_started_at = models.DateTimeField(null=True, blank=True, verbose_name=_('Index Started At'))
+    index_completed_at = models.DateTimeField(null=True, blank=True, verbose_name=_('Index Completed At'))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=_('Updated At'))
 
     class Meta:
         verbose_name = _('KB Document')
         verbose_name_plural = _('KB Documents')
+        indexes = [models.Index(fields=['status', 'queued_at'], name='hongwen_kbdoc_status_queued')]
 
     def __str__(self):
         # getattr keeps the media-access hygiene guard quiet: this is a CharField

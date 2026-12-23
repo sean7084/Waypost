@@ -417,6 +417,8 @@ sync_tree_into_checkout() {
 dump_logs() {
     log "--- last 120 log lines from the app container ---"
     docker compose logs --tail=120 app || true
+    log "--- last 60 log lines from the kb worker container ---"
+    docker compose logs --tail=60 kb_worker || true
     log "--- container state ---"
     docker compose ps || true
 }
@@ -442,6 +444,12 @@ rollback() {
     ROLLED_BACK=1
     log "ROLLING BACK: ${reason}"
 
+    # The previous release's compose file has no kb_worker service. Without this
+    # the container would survive as an orphan and keep running the NEW image's
+    # queue worker against the rolled-back tree; the old code indexes
+    # synchronously, so stopping it restores the old behaviour.
+    docker stop waypost_kb_worker >/dev/null 2>&1 || true
+
     if docker image inspect "${IMAGE}:rollback" >/dev/null 2>&1; then
         if [ -n "$PREV_REF" ]; then
             git checkout -f "$PREV_REF" || log "could not check out ${PREV_REF}; source tree may not match the running image"
@@ -461,6 +469,7 @@ rollback() {
     fi
 
     log "database checkpoint (NOT restored - see RELEASE_PROCEDURE §8/§9): ${CHECKPOINT:-none}"
+    log "documents left PENDING by the rolled-back release stay unindexed under the old synchronous code (they show 0 chunks) - re-run 'index_kb --once' after re-deploying"
     log "to restore it manually: docker compose exec -T db pg_restore --clean --if-exists --no-owner -U <user> -d <db> < <checkpoint>"
     log "  (with DB_CHECKPOINT_MODE=external the dump is from outside this compose stack - restore it with pg_restore against that host, see docs/BACKUP_RESTORE.md §3)"
     dump_logs

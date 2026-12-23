@@ -397,8 +397,9 @@ Enumerated from the URLconf with §14 on 2026-12-17. Sections 3-12 were last reg
 | `hongwen/kb/documents/<int:document_id>/` | `HongwenKBDocumentPreviewView` | Preview one document | Hongwen admin |
 | `hongwen/kb/documents/<int:document_id>/delete/` | `HongwenKBDocumentDeleteView` | Delete a document and its vectors | Hongwen admin |
 | `hongwen/kb/documents/<int:document_id>/download/` | `HongwenKBDocumentDownloadView` | Download the original file | Hongwen admin |
-| `hongwen/kb/documents/<int:document_id>/replace/` | `HongwenKBDocumentReplaceView` | Replace a document (re-embeds it) | Hongwen admin |
-| `hongwen/kb/upload/` | `HongwenKBUploadView` | Upload a document (queues embedding) | Hongwen admin |
+| `hongwen/kb/documents/<int:document_id>/replace/` | `HongwenKBDocumentReplaceView` | Replace a document (queues re-indexing) | Hongwen admin |
+| `hongwen/kb/documents/<int:document_id>/reindex/` | `HongwenKBDocumentReindexView` | Re-queue one document for indexing | Hongwen admin |
+| `hongwen/kb/upload/` | `HongwenKBUploadView` | Upload a document (queues indexing) | Hongwen admin |
 | `hongwen/models/` | `HongwenModelsView` | Provider capability, live usage and credential page | Hongwen admin |
 | `hongwen/models/keys/` | `HongwenProviderKeyUpdateView` | Store a provider API key; POST only, GET returns 405 | Superuser |
 | `hongwen/models/probe/` | `HongwenModelProbeView` | Run the provider probe; POST only | Superuser |

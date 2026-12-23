@@ -924,10 +924,11 @@ older deployment shape ("Gunicorn 4 workers under systemd", "nginx serves `/stat
 
 ### Decision
 
-**Three compose services** (`docker-compose.yml`, project `name: waypost` at `:32` so it
+**Four compose services** (three at the time of writing; `kb_worker` was added
+by ADR-0030) (`docker-compose.yml`, project `name: waypost` at `:32` so it
 cannot collide with Helpdesk's `app`):
 
-- **app** — Gunicorn `--workers 3 --threads 2 --timeout 300` (`docker/Dockerfile:169-176`);
+- **app** — Gunicorn `--workers 3 --threads 8 --timeout 300` (`docker/Dockerfile:176-183`);
   threads > 1 selects the gthread worker without an explicit `--worker-class`. Bound to
   `0.0.0.0:8000` in-container, published **loopback-only**. `HEALTHCHECK` hits `/healthz/`
   (`Dockerfile:160-161`). `depends_on` both services with `condition: service_healthy`,
@@ -1731,6 +1732,77 @@ When the DashScope account fell into arrears, every Hongwen reply carried the ra
 `hongwen/migrations/0006_hongwenprovidersettings.py`,
 `templates/hongwen/models.html`, `hongwen/tests_provider_settings.py`,
 `accounts/crypto.py`, ADRs 0015, 0018, 0028
+
+---
+
+## ADR-0030: Asynchronous KB Indexing — a Worker Container, a Status Queue, and a Fence Column
+
+**Status**: Accepted
+**Date**: 2026-12-23
+**Authors**: Sean Liu
+
+### Context
+
+`POST hongwen/kb/upload/` used to run the whole ingest inline: PyMuPDF parse, one
+tesseract subprocess per embedded image (untimed, and with tesseract's default
+English model over Chinese screenshots), then one embedding HTTP call per chunk
+inside an open transaction. A 17.2 MB, 129-page, 746-image POS manual kept three
+requests busy for ~55 minutes and pegged 4 cores at 397%; nginx
+`proxy_read_timeout 300s` (ADR-0017, ADR-0023) returned its HTML 504 page, and
+`templates/hongwen/file_upload.html` parsed it with `response.json()`, surfacing
+`Unexpected token '<'`.
+
+### Decision
+
+**Queue in the request, index in a dedicated worker.** The upload request hashes
+the file, detects its type and writes a `KBDocument` row with
+`status='pending'` — no parsing, no OCR, no embedding — and returns immediately.
+A new `kb_worker` compose service runs `manage.py index_kb --loop --interval 5`.
+
+- **Claiming** is a conditional `UPDATE ... WHERE status='pending'` whose
+  rowcount is the mutex (SQLite has no `SELECT ... FOR UPDATE`; the conditional
+  update behaves identically on PG and SQLite). `index_started_at` is the
+  **fencing token**: the only transaction is a fenced status flip plus the chunk
+  rewrite (`bulk_create`), so a delete or replace landing mid-flight discards
+  that work instead of resurrecting rows. A stalled `indexing` row is reclaimed
+  after `--reclaim-after` (default 3600s); the fence makes a double claim
+  wasteful, never corrupting.
+- **Overlap guard**: the same Redis `cache.add` lease as `sync_mailboxes`
+  (ADR-0002), released only while the token is still ours, with a per-document
+  heartbeat because a long OCR job outlives the lease interval.
+- **Embedding leaves the transaction**: `vector_store.embed_texts` batches 10
+  (DashScope's per-request cap) and runs before the atomic block.
+- **OCR policy**: `chi_sim+eng`, 60s per-image timeout, 2000px downscale cap,
+  32px minimum, and per-document content-hash dedup (one asset and one OCR call
+  per unique blob). No total per-document budget: the worker runs to completion,
+  which is why the systemd-timer precedent was NOT reused — its
+  `--max-runtime 240` would truncate a multi-minute job.
+- **No nginx change**: uploads no longer wait on indexing, so the shared nginx
+  (co-tenant Helpdesk) is untouched.
+
+In-app threads were not used (ADR-0017: three gunicorn workers would each start
+one) and ASGI remains rejected (ADR-0023).
+
+### Consequences
+
+- Uploads return immediately; nginx's 20 MB body cap is still the edge limit.
+- `docker compose ps` now shows four services; worker operations live in
+  `docs/OPERATIONS_RUNBOOK.md` §10.
+- `ci-deploy.sh` rollback stops `waypost_kb_worker` before reverting the tree —
+  the previous release's compose file has no such service, and an orphan would
+  run the new image against the old schema.
+- A failed re-index keeps the prior chunks; the KB page surfaces status, the
+  error line, and a re-index action.
+- Rollback does not restore the database: documents left `pending` stay
+  unindexed (0 chunks) under the old synchronous code until re-deployed.
+
+### References
+
+- `hongwen/services/kb/ingest.py`, `loader.py`, `vector_store.py`,
+  `hongwen/services/utils/ocr.py`, `hongwen/management/commands/index_kb.py`
+- `hongwen/models.py` (`IndexStatus`), `hongwen/migrations/0009_*`, `0010_*`
+- `docker-compose.yml` (`kb_worker`), `docker/bin/ci-deploy.sh`
+- ADR-0002, ADR-0017, ADR-0023
 
 ---
 
