@@ -41,6 +41,7 @@ CHAT_JS = CLIENT_DIR / "pages" / "chat" / "chat.js"
 CHAT_WXML = CLIENT_DIR / "pages" / "chat" / "chat.wxml"
 INDEX_WXML = CLIENT_DIR / "pages" / "index" / "index.wxml"
 CI_JS = CLIENT_DIR / "scripts" / "ci.js"
+DEVTOOLS_JS = CLIENT_DIR / "scripts" / "devtools.js"
 
 HONGWEN_APPID = "wxd152caad9f9c76ef"
 NAMESPACE_PREFIX = "/api/v1/hongwen"
@@ -437,6 +438,20 @@ class CiScriptTests(SimpleTestCase):
         self.assertEqual(scripts["preview"], "node scripts/ci.js preview")
         self.assertEqual(scripts["upload"], "node scripts/ci.js upload")
         self.assertEqual(scripts["test"], "vitest run")
+
+    def test_devtools_script_anchors_the_version_to_package_json(self):
+        source = _read(DEVTOOLS_JS)
+        self.assertIn("require('../package.json').version", source)
+        # No free-form --version: the 0.10.0 trial build went up through this
+        # channel with a hand-typed backend tag and could not be submitted.
+        self.assertNotIn("args.version", source)
+        self.assertIn("/v2/upload", source)
+        self.assertIn("/v2/islogin", source)
+
+    def test_npm_scripts_expose_devtools_fallback(self):
+        scripts = _json(PACKAGE_JSON)["scripts"]
+        self.assertEqual(scripts["devtools:upload"], "node scripts/devtools.js upload")
+        self.assertEqual(scripts["devtools:preview"], "node scripts/devtools.js preview")
 
     def test_util_suites_exist(self):
         for name in ("utf8", "sse", "request"):

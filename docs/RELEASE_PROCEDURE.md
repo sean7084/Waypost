@@ -48,6 +48,7 @@ Additional conventions:
 - **No pre-release suffixes** (`-rc.1`, `-beta`) are currently used. If you introduce them, they sort *before* the final release and must not be deployed to production.
 - Each release corresponds to **one merged PR series** and one "Delivered Scope" block in `CHANGELOG.md`. The historical pattern (v0.1.3 … v0.1.7) is a single themed iteration per release.
 - Version numbers are **never reused**. If a release is pulled, the next release still increments.
+- The 泓问 mini program (`hongwen-miniprogram/`) carries its **own `1.0.x` version line**, independent of the backend `v0.x.y` tags. Its version source of truth is `hongwen-miniprogram/package.json` — bump it before every upload. **Never reuse a backend tag as the MP upload version**: WeChat rejects a submission whose version is lower than the live one (a trial build once went up as `0.10.0` against a live `1.0.4`).
 
 ---
 

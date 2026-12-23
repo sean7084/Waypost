@@ -375,6 +375,22 @@
   color: var(--wp-color-text-muted);
 }
 
+.pending-media-send {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--wp-space-1) var(--wp-space-2);
+  border-radius: var(--wp-radius-sm);
+  background: var(--wp-color-primary);
+  color: var(--wp-color-primary-contrast);
+  font-size: var(--wp-font-size-xs);
+}
+
+.pending-media-send-disabled {
+  opacity: 0.5;
+}
+
 .pending-media-clear {
   width: 48rpx;
   height: 48rpx;
