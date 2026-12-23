@@ -58,6 +58,7 @@ module.exports = [
         __dirname: 'readonly',
         __filename: 'readonly',
         Buffer: 'readonly',
+        fetch: 'readonly',
       },
     },
     rules: SHARED_RULES,

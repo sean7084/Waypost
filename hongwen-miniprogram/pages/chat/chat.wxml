@@ -95,7 +95,12 @@
 
   <view wx:if="{{pendingMediaPreviewPath}}" class="pending-media">
     <image class="pending-media-thumb" src="{{pendingMediaPreviewPath}}" mode="aspectFill" />
-    <text class="pending-media-label">{{pendingMediaType === 'video' ? '视频已附加，随下一条文字或语音发送' : '图片已附加，随下一条文字或语音发送'}}</text>
+    <text class="pending-media-label">{{pendingMediaType === 'video' ? '视频已附加，追加语音/文字或直接发送' : '图片已附加，随下一条文字或语音发送'}}</text>
+    <view
+      wx:if="{{pendingMediaType === 'video'}}"
+      class="pending-media-send {{sending ? 'pending-media-send-disabled' : ''}}"
+      bindtap="handleSendPendingMedia"
+    ><text>直接发送</text></view>
     <view class="pending-media-clear" bindtap="handleClearPendingMedia"><text>×</text></view>
   </view>
 

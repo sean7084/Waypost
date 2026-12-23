@@ -1,6 +1,6 @@
 {
   "name": "hongwen-miniprogram",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "description": "泓问 (Hongwen) - native WeChat mini program client for the Waypost backend",
   "scripts": {
@@ -8,7 +8,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "node scripts/ci.js preview",
-    "upload": "node scripts/ci.js upload"
+    "upload": "node scripts/ci.js upload",
+    "devtools:preview": "node scripts/devtools.js preview",
+    "devtools:upload": "node scripts/devtools.js upload"
   },
   "devDependencies": {
     "@eslint/js": "^9.9.0",

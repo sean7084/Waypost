@@ -503,6 +503,12 @@ Page({
       };
     }
 
+    if (type === 'video') {
+      const filePath = this.normalizeHistoryAssetUrl(content.filePath || content.previewPath || content.url);
+      if (!filePath) return { id, role, type: 'text', content: '视频消息' };
+      return { id, role, type: 'video', content: { ...content, filePath } };
+    }
+
     const meta = message.meta && typeof message.meta === 'object' ? message.meta : null;
     const text =
       type === 'text'
@@ -775,6 +781,12 @@ Page({
     this.clearPendingMedia();
   },
 
+  async handleSendPendingMedia() {
+    if (this.data.sending || this.data.pendingMediaType !== 'video' || !this.data.pendingMediaFileId) return;
+    const reply = await this.callMixedBackend({ ...this.pendingAttachmentFields() });
+    if (reply) this.clearPendingMedia();
+  },
+
   requireCustomer() {
     if (!wx.getStorageSync('external_user_id')) {
       toast('请先登录泓问账号');
@@ -909,7 +921,7 @@ Page({
       const reply = await this.callMixedBackend({ text: textDraft, ...this.pendingAttachmentFields() });
       if (reply) this.clearPendingMedia();
     } else {
-      toast(mediaType === 'video' ? '视频已附加，请发送文字或语音一起提交' : '图片已附加，请发送文字或语音一起提交');
+      toast(mediaType === 'video' ? '视频已附加，追加语音/文字或直接发送' : '图片已附加，请发送文字或语音一起提交');
     }
   },
 

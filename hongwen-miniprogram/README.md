@@ -75,7 +75,11 @@ npm run upload     # 推送开发版本到公众平台（版本管理 → 开发
 node scripts/ci.js preview --dry-run   # 只校验 appid + 私钥配置
 ```
 
-`scripts/ci.js` 从仓库根 `.env` 读取：
+**版本规则**：泓问小程序有自己的 **1.0.x 版本线**，与后端 `v0.x.y` 发布 tag 无关。
+版本唯一来源是 `package.json` 的 `version`，**上传前先递增**；任何通道都不许手填
+后端 tag 当版本号（曾把体验版传成 `0.10.0`，低于线上 1.0.4，无法提审）。
+
+`scripts/ci.js`（miniprogram-ci，主通道）从仓库根 `.env` 读取：
 
 | 变量 | 说明 |
 | --- | --- |
@@ -84,15 +88,18 @@ node scripts/ci.js preview --dry-run   # 只校验 appid + 私钥配置
 
 私钥在公众平台「开发管理 → 开发设置 → 小程序代码上传」下载，**不要提交**。
 若报 errCode `-10008`（invalid ip），说明本 appid 开启了代码上传 IP 白名单而本机
-出口 IP 不在其中（工作站走 IPv6 出口时必然命中）。此时不必改后台，改用**开发者工具
-的 HTTP 服务端口**上传——它用工具已登录的微信号，不受 CI 白名单限制：
+出口 IP 不在其中。此时改用**开发者工具 HTTP 服务端口**的备用通道——它用工具已登录
+的微信号，不受 CI 白名单限制：
 
 ```bash
-# 服务端口是动态的：读 %LOCALAPPDATA%\微信开发者工具\User Data\<MD5>\Default\.ide
-curl "http://127.0.0.1:<port>/v2/islogin"
-curl "http://127.0.0.1:<port>/v2/preview?project=<URL编码的本目录绝对路径>" -o preview-qr.jpg
-curl "http://127.0.0.1:<port>/v2/upload?project=<URL编码的本目录绝对路径>&version=1.0.2&desc=<URL编码的说明>"
+npm run devtools:upload    # node scripts/devtools.js upload
+npm run devtools:preview   # 生成 preview-qr.jpg
+node scripts/devtools.js upload --desc "视频直发" --dry-run   # 只校验端口/登录/版本
 ```
+
+`scripts/devtools.js` 自动从 `%LOCALAPPDATA%\微信开发者工具\User Data\<MD5>\Default\.ide`
+发现服务端口，先 `GET /v2/islogin` 确认工具已登录，再调 `/v2/upload`。版本号同样只读
+`package.json`——**没有 `--version` 参数**，杜绝再次填错。
 
 提审顺序（每次都要遵守）：先上传代码 → 再在后台「用户隐私保护指引」里按新包重新
 保存（后台按已上传版本识别接口调用，未上传时保存会返回不带原因的 `ret:10000`）→
