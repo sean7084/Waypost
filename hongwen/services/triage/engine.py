@@ -24,6 +24,7 @@ from hongwen.services.kb.vector_store import _to_vector_literal, cosine_similari
 from hongwen.services.llm.model_selector import select_backup_text_ref, select_primary_text_ref
 from hongwen.services.llm.provider_router import chat_completion_with_fallback
 from hongwen.services.triage.assets import asset_exists, resolve_asset_url
+from hongwen.services.triage.media import media_answer
 
 # Deliberately lenient cosine pre-filter: the LLM gatekeeper decides precision.
 MATCH_THRESHOLD = 0.35
@@ -388,3 +389,22 @@ def start_or_advance(*, user, session_id: str, user_text: str, quick_value: Opti
         return None
 
     return _start_session(user=user, session_id=session_id, playbook=playbook, device=device)
+
+
+def advance_with_media(*, user, session_id: str, payload: Dict[str, Any]) -> Optional[TriageTurn]:
+    """Media upload during an in-progress round: infer the step answer from the
+    media; when uncertain, hold the round open (re-prompt) rather than burning a
+    'default' answer that escalates."""
+    session = _get_session(user=user, session_id=session_id)
+    if not session or session.status != 'in_progress':
+        return None
+    playbook = TriagePlaybook.objects.filter(id=session.playbook_id).first()
+    step = _get_step(playbook_id=playbook.id, step_index=session.current_step_index) if playbook else None
+    if not step:
+        return None
+    answer = media_answer(user=user, step=step, payload=payload)
+    if answer:
+        return _advance(session=session, user_text='', quick_value=answer)
+    turn = render_step(playbook=playbook, step=step, status='in_progress')
+    turn.reply_text = '收到你的照片/语音。请根据当前问题选择下方选项，或补充文字说明。\n' + turn.reply_text
+    return turn

@@ -42,7 +42,7 @@ from hongwen.services.llm.orchestrator import (
     prepare_reply_generation,
 )
 from hongwen.services.llm.provider_router import chat_completion
-from hongwen.services.triage import start_or_advance
+from hongwen.services.triage import advance_with_media, has_media, start_or_advance
 from hongwen.services.utils import moderation
 from hongwen.services.utils.file_store import build_attachment_caption, build_protected_upload_url
 
@@ -697,9 +697,11 @@ def extract_quick_value(payload: Dict[str, Any]) -> Optional[str]:
 def run_triage_turn(user, *, session_id: str, payload: Dict[str, Any], user_input_text: str):
     if not getattr(settings, 'HONGWEN_TRIAGE_ENABLED', True):
         return None
+    quick_value = extract_quick_value(payload)
+    if not quick_value and has_media(payload):
+        return advance_with_media(user=user, session_id=session_id, payload=payload)
     return start_or_advance(
-        user=user, session_id=session_id, user_text=user_input_text,
-        quick_value=extract_quick_value(payload),
+        user=user, session_id=session_id, user_text=user_input_text, quick_value=quick_value,
     )
 
 
