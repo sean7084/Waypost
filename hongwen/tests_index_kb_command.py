@@ -94,11 +94,18 @@ class IndexKbCommandTests(TestCase):
     def test_max_runtime_stops_between_documents(self):
         first = self._pending('a.txt', '第一')
         second = self._pending('b.txt', '第二')
-        # token(#1), deadline(#2), loop check(#3), loop check after doc1(#4)
-        ticks = iter([0.0, 0.0, 0.0, 99999.0])
+        # A value-based fake clock, not a call-count iterator: the Redis client
+        # also calls time.monotonic internally, which skews a fixed sequence.
+        clock = {'now': 0.0}
+
+        def fake_embed(texts):
+            vectors = stub_embed_texts(texts)
+            clock['now'] = 99999.0  # the deadline passes while document 1 is indexed
+            return vectors
+
         with mock.patch('hongwen.management.commands.index_kb.time.monotonic',
-                        side_effect=lambda: next(ticks)), \
-                mock.patch.object(ingest, 'embed_texts', side_effect=stub_embed_texts):
+                        side_effect=lambda: clock['now']), \
+                mock.patch.object(ingest, 'embed_texts', side_effect=fake_embed):
             out, _err = self._run(max_runtime=10)
         self.assertIn('indexed 1 document(s)', out)
         self.assertEqual(KBDocument.objects.get(pk=first.pk).status, IndexStatus.COMPLETED)
