@@ -10,6 +10,7 @@ while pinning HONGWEN_KB_SOURCES_DIR to a temp directory.
 import json
 import os
 import tempfile
+from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -17,14 +18,17 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.urls.exceptions import NoReverseMatch
+from django.utils import timezone, translation
+from django.utils.translation import gettext
 
-from accounts.models import AdminRole
+from accounts.models import AccountMergeLog, AdminRole, WeChatIdentity
 from companies.models import Company
 from hongwen.models import (
     ChatSession, KBChunk, KBDocument, Message, HongwenProfile,
     TriagePlaybook, TriageSession, UploadFile, UserProfile,
 )
 from hongwen.services.llm.orchestrator import ReplyPreparation
+from hongwen.services.utils.file_store import store_upload_bytes
 
 User = get_user_model()
 
@@ -304,6 +308,86 @@ class UserAdminTests(TestCase):
         self.assertEqual(response.url, reverse('dashboard:dashboard'))
         profile.refresh_from_db()
         self.assertEqual(profile.token_version, 0)
+
+
+class UserDetailPanelTests(TestCase):
+    def setUp(self):
+        self.admin = _superadmin()
+        self.client.force_login(self.admin)
+        self.tmp_root = tempfile.mkdtemp(prefix='hongwen-test-panel-')
+        ov = override_settings(HONGWEN_PRIVATE_MEDIA_ROOT=self.tmp_root)
+        ov.enable()
+        self.addCleanup(ov.disable)
+        self.user, self.profile = _customer_user(username='wx_panel')
+
+    def _detail_url(self, profile=None):
+        return reverse('hongwen:user_detail', args=[(profile or self.profile).pk])
+
+    def test_list_has_view_details_button(self):
+        response = self.client.get(reverse('hongwen:user_list'))
+        self.assertContains(response, self._detail_url())
+
+    def test_detail_requires_hongwen_admin(self):
+        for actor in (_plain('panel_plain'), _customer_user('wx_panel_denied')[0]):
+            self.client.force_login(actor)
+            response = self.client.get(self._detail_url())
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.url, reverse('dashboard:dashboard'))
+        self.client.force_login(_it_admin('panel_it'))
+        self.assertEqual(self.client.get(self._detail_url()).status_code, 200)
+        AdminRole.objects.get_or_create(code='hongwen_administrator', defaults={'name': 'Hongwen Administrator'})
+        hw = _plain('panel_hw')
+        hw.set_admin_roles(['hongwen_administrator'])
+        self.client.force_login(hw)
+        self.assertEqual(self.client.get(self._detail_url()).status_code, 200)
+
+    def test_panel_shows_identity_history_and_counts(self):
+        with override_settings(WECHAT_HONGWEN_APPID='wx_panel_appid'):
+            old = WeChatIdentity.objects.create(user=self.user, appid='wx_panel_appid', openid='o_old')
+            WeChatIdentity.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=30))
+            WeChatIdentity.objects.create(user=self.user, appid='wx_panel_appid', openid='o_current', unionid='u_panel')
+            WeChatIdentity.objects.create(user=self.user, appid='wx_other_appid', openid='o_foreign')
+            self.profile.previous_external_ids = ['wx_absorbed']
+            self.profile.save(update_fields=['previous_external_ids'])
+            ChatSession.objects.create(user=self.user, session_id='sess_panel')
+            Message.objects.create(user=self.user, session_id='sess_panel', role='user', type='text', content='{}')
+            UserProfile.objects.create(user=self.user)
+            store_upload_bytes(user=self.user, filename='v.mp3', data=b'A', file_type='audio', mime_type='audio/mpeg')
+            AccountMergeLog.objects.create(kept_user=self.user, merged_username='wx_absorbed', trigger='get_phone')
+            response = self.client.get(self._detail_url())
+        self.assertContains(response, 'o_current')
+        self.assertContains(response, 'u_panel')
+        self.assertContains(response, 'o_old')
+        self.assertContains(response, 'wx_absorbed')
+        self.assertNotContains(response, 'o_foreign')
+        self.assertContains(response, 'get_phone')
+        overview = dict(response.context['overview'])
+        self.assertEqual(overview[gettext('Chat Sessions')], 1)
+        self.assertEqual(overview[gettext('Messages')], 1)
+        self.assertEqual(overview[gettext('Upload Files')], 1)
+        self.assertEqual(response.context['merge_count'], 1)
+        self.assertIsNotNone(response.context['learning_profile'])
+
+    def test_empty_account_shows_zero_counts(self):
+        response = self.client.get(self._detail_url())
+        self.assertIsNone(response.context['wechat_identity'])
+        self.assertIsNone(response.context['learning_profile'])
+        self.assertEqual(response.context['merge_count'], 0)
+        self.assertEqual(dict(response.context['overview'])[gettext('Chat Sessions')], 0)
+
+    def test_edit_page_shows_panel_but_create_does_not(self):
+        response = self.client.get(reverse('hongwen:user_edit', args=[self.profile.pk]))
+        self.assertContains(response, 'OpenID')
+        self.assertContains(response, 'Waypost Account')
+        response = self.client.get(reverse('hongwen:user_create'))
+        self.assertNotContains(response, 'OpenID')
+
+    def test_zh_labels_render(self):
+        with translation.override('zh-cn'):
+            response = self.client.get(self._detail_url())
+        self.assertContains(response, '微信身份')
+        self.assertContains(response, '数据概览')
+        self.assertContains(response, '历史 ID')
 
 
 @override_settings(HONGWEN_TRIAGE_ENABLED=False)

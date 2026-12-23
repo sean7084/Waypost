@@ -120,6 +120,11 @@
                 </div>
             </div>
         </div>
+        <div class="col-lg-4">
+            {% if not is_create %}
+            {% include "hongwen/partials/_account_info_panel.html" %}
+            {% endif %}
+        </div>
     </div>
 </div>
 {% endblock %}

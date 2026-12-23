@@ -1,0 +1,62 @@
+{% extends "base/base.html" %}
+{% load i18n %}
+
+{% block title %}{{ profile.external_id }} - {% trans "User Details" %} - Waypost{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-0">
+                <i class="fas fa-user text-primary me-2"></i>
+                {{ profile.external_id }}
+            </h1>
+            <p class="text-muted mb-0">
+                {{ profile.nickname|default:"-" }}
+                {% if profile.customer %} · {{ profile.customer.name }}{% else %} · <span class="badge bg-secondary">{% trans "Global" %}</span>{% endif %}
+            </p>
+        </div>
+        <div>
+            <a href="{% url 'hongwen:user_edit' profile.pk %}" class="btn btn-primary">
+                <i class="fas fa-edit me-1"></i> {% trans "Edit" %}
+            </a>
+            <a href="{% url 'hongwen:user_list' %}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1"></i> {% trans "Back to Users" %}
+            </a>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-4">
+            <div class="card mb-4">
+                <div class="card-body text-center">
+                    {% if profile.avatar %}
+                    <img src="{{ profile.avatar }}" alt="{{ profile.nickname|default:profile.external_id }}"
+                         class="img-fluid rounded-circle mb-3" style="max-width: 150px;">
+                    {% else %}
+                    <div class="bg-light rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+                         style="width: 150px; height: 150px;">
+                        <i class="fas fa-user fa-4x text-muted"></i>
+                    </div>
+                    {% endif %}
+                    <h4 class="card-title">{{ profile.nickname|default:profile.external_id }}</h4>
+                    <p class="text-muted">{{ profile.user.username }}</p>
+                    <div class="mb-3">
+                        {% if profile.can_chat %}<span class="badge bg-primary-subtle text-primary-emphasis me-1">{% trans "Chat" %}</span>{% endif %}
+                        {% if profile.can_upload %}<span class="badge bg-success-subtle text-success-emphasis me-1">{% trans "Upload" %}</span>{% endif %}
+                        {% if profile.can_manage_customers %}<span class="badge bg-info-subtle text-info-emphasis me-1">{% trans "Manage Customers" %}</span>{% endif %}
+                        {% if profile.can_manage_users %}<span class="badge bg-warning-subtle text-warning-emphasis me-1">{% trans "Manage Users" %}</span>{% endif %}
+                        {% if not profile.can_chat and not profile.can_upload and not profile.can_manage_customers and not profile.can_manage_users %}
+                        <span class="text-muted">{% trans "None" %}</span>
+                        {% endif %}
+                    </div>
+                    <span class="badge bg-light text-dark border">{% trans "Token Version" %}: {{ profile.token_version }}</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-8">
+            {% include "hongwen/partials/_account_info_panel.html" %}
+        </div>
+    </div>
+</div>
+{% endblock %}
