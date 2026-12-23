@@ -45,7 +45,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import (
-    CreateView, DeleteView, FormView, ListView, RedirectView, TemplateView, UpdateView, View,
+    CreateView, DeleteView, DetailView, FormView, ListView, RedirectView, TemplateView, UpdateView, View,
 )
 
 from companies.models import Company
@@ -55,6 +55,7 @@ from hongwen.forms import (
 )
 from hongwen.models import ChatSession, Message, HongwenProfile, HongwenProviderSettings, UploadFile
 from hongwen.services import admin_chat, sse
+from hongwen.services.account_info import build_account_info
 from hongwen.services.reset import reset_customer_state, reset_impact
 from hongwen.services.chat import (
     ChatError, ChatInputBlocked, ChatSessionNotFound, RegenerateConflict, RegenerateUnavailable,
@@ -155,11 +156,28 @@ class HongwenUserUpdateView(HongwenAdminMixin, UpdateView):
         context['title'] = _('Edit Customer User')
         context['action'] = _('Save Changes')
         context['profile_user'] = self.object.user
+        context.update(build_account_info(self.object))
         return context
 
     def form_valid(self, form):
         messages.success(self.request, _('Hongwen profile updated.'))
         return super().form_valid(form)
+
+
+class HongwenUserDetailView(HongwenAdminMixin, DetailView):
+    model = HongwenProfile
+    template_name = 'hongwen/user_detail.html'
+    context_object_name = 'profile'
+
+    def get_queryset(self):
+        return HongwenProfile.objects.select_related('user', 'customer')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['profile_user'] = self.object.user
+        context['title'] = _('User Details')
+        context.update(build_account_info(self.object))
+        return context
 
 
 class HongwenUserBumpTokenView(HongwenAdminMixin, View):

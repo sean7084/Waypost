@@ -8987,6 +8987,30 @@ msgstr "上传文件"
 msgid "Upload Files"
 msgstr "上传文件"
 
+msgid "Waypost Account"
+msgstr "Waypost 账号"
+
+msgid "Data Overview"
+msgstr "数据概览"
+
+msgid "Binding Time"
+msgstr "绑定时间"
+
+msgid "Historical IDs"
+msgstr "历史 ID"
+
+msgid "Merge Records"
+msgstr "合并记录"
+
+msgid "Generated"
+msgstr "已生成"
+
+msgid "Not generated"
+msgstr "未生成"
+
+msgid "Last Updated"
+msgstr "最后更新"
+
 msgid ""
 "<strong>{{ label }}</strong> has no real fallback: its fallback resolves to "
 "the same model ({{ model }}), so a provider failure there has nowhere to go."
