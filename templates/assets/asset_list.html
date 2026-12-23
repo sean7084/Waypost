@@ -67,15 +67,6 @@
         padding: 0.25rem 0.5rem;
         font-size: 0.775rem;
     }
-    .column-filter {
-        width: 100%;
-        max-width: 120px;
-        font-size: 0.875rem;
-        border: 1px solid var(--wp-color-border);
-        border-radius: 4px;
-        padding: 0.25rem 0.5rem;
-        margin-top: 0.25rem;
-    }
     .column-visibility-panel {
         background: var(--wp-color-surface-sunken);
         border: 1px solid var(--wp-color-border);
@@ -97,14 +88,11 @@
     .toggle-panel:hover {
         background-color: var(--wp-color-surface-sunken);
     }
-    .filter-row {
-        background-color: var(--wp-color-surface-sunken);
-        border-bottom: 2px solid var(--wp-color-border);
+    .collapse-toggle .fa-chevron-down {
+        transition: transform 0.2s ease;
     }
-    .clear-filters-btn {
-        position: sticky;
-        top: 0;
-        z-index: 10;
+    .collapse-toggle[aria-expanded="true"] .fa-chevron-down {
+        transform: rotate(180deg);
     }
 </style>
 {% endblock %}
@@ -126,41 +114,6 @@
             </a>
         </div>
     </div>
-
-    <form method="get" class="d-flex flex-wrap align-items-end gap-3 mb-3">
-        {% if request.GET.category %}<input type="hidden" name="category" value="{{ request.GET.category }}">{% endif %}
-        {% if request.GET.status %}<input type="hidden" name="status" value="{{ request.GET.status }}">{% endif %}
-        {% if request.GET.location %}<input type="hidden" name="location" value="{{ request.GET.location }}">{% endif %}
-        {% if request.GET.drill_ids %}<input type="hidden" name="drill_ids" value="{{ request.GET.drill_ids }}">{% endif %}
-        <div>
-            <label class="form-label small mb-1" for="assetSearchInput">{% trans "Search" %}</label>
-            <input type="text" name="search" id="assetSearchInput" class="form-control form-control-sm"
-                   style="min-width: 280px;" value="{{ request.GET.search|default:'' }}"
-                   placeholder="{% trans 'Search by asset number or serial number' %}">
-        </div>
-        <div>
-            <label class="form-label small mb-1" for="assetSourceFilter">{% trans "Source" %}</label>
-            <select name="source" id="assetSourceFilter" class="form-select form-select-sm" onchange="this.form.submit()">
-                <option value="">{% trans "All Sources" %}</option>
-                {% for value, label in source_choices %}
-                <option value="{{ value }}"{% if request.GET.source == value %} selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="form-check mb-2">
-            <input class="form-check-input" type="checkbox" name="pending_review" value="1" id="pendingReviewFilter"
-                   {% if request.GET.pending_review %}checked{% endif %} onchange="this.form.submit()">
-            <label class="form-check-label" for="pendingReviewFilter">{% trans "Pending review only" %}</label>
-        </div>
-        <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-primary btn-sm">
-                <i class="fas fa-search"></i> {% trans "Search" %}
-            </button>
-            <a href="{% url 'assets:asset_list' %}" class="btn btn-outline-secondary btn-sm">
-                <i class="fas fa-times"></i> {% trans "Clear" %}
-            </a>
-        </div>
-    </form>
 
     <!-- Statistics Cards -->
     <div class="row mb-4">
@@ -204,9 +157,6 @@
             <div class="col-md-12">
                 <h6 class="mb-3">
                     <i class="fas fa-columns"></i> {% trans "Customize Columns" %}
-                    <button type="button" class="btn btn-outline-secondary btn-sm float-end clear-filters-btn" onclick="clearAllFilters()">
-                        <i class="fas fa-times"></i> {% trans "Clear All Filters" %}
-                    </button>
                 </h6>
                 <div class="row">
                     <div class="col-md-2">
@@ -279,9 +229,116 @@
                 <h5 class="card-title mb-0">
                     <i class="fas fa-table"></i> {% trans "Assets List" %}
                 </h5>
-                <button type="button" class="btn btn-outline-secondary btn-sm toggle-panel" onclick="toggleColumnPanel()">
-                    <i class="fas fa-cog"></i> {% trans "Customize View" %}
-                </button>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm collapse-toggle"
+                            data-bs-toggle="collapse" data-bs-target="#assetFilterPanel"
+                            aria-expanded="{{ filters_active|yesno:'true,false' }}" aria-controls="assetFilterPanel">
+                        <i class="fas fa-chevron-down me-1"></i>{% trans "Search & Filters" %}
+                        {% if filters_active %}
+                        <span class="badge bg-primary ms-1" title="{% trans 'Matching assets' %}">{{ matched_count }}</span>
+                        {% if grouped_count %}
+                        <span class="badge bg-secondary ms-1" title="{% trans 'Grouped (no serial)' %}">+{{ grouped_count }}</span>
+                        {% endif %}
+                        {% endif %}
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm toggle-panel" onclick="toggleColumnPanel()">
+                        <i class="fas fa-cog"></i> {% trans "Customize View" %}
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="collapse{% if filters_active %} show{% endif %}" id="assetFilterPanel">
+            <div class="card-body border-top">
+                <form method="get" class="row g-3 align-items-end">
+                    {% if request.GET.drill_ids %}<input type="hidden" name="drill_ids" value="{{ request.GET.drill_ids }}">{% endif %}
+                    {% if request.GET.order_by %}<input type="hidden" name="order_by" value="{{ request.GET.order_by }}">{% endif %}
+                    <div class="col-md-4">
+                        <label class="form-label small mb-1" for="assetSearchInput">{% trans "Search" %}</label>
+                        <input type="text" name="search" id="assetSearchInput" class="form-control form-control-sm"
+                               value="{{ request.GET.search|default:'' }}"
+                               placeholder="{% trans 'Search by asset number or serial number' %}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1" for="assetCategoryFilter">{% trans "Category" %}</label>
+                        <select name="category" id="assetCategoryFilter" class="form-select form-select-sm">
+                            <option value="">{% trans "All Categories" %}</option>
+                            {% for category in categories %}
+                            <option value="{{ category.pk }}"{% if request.GET.category == category.pk|stringformat:"s" %} selected{% endif %}>{{ category.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1" for="assetStatusFilter">{% trans "Status" %}</label>
+                        <select name="status" id="assetStatusFilter" class="form-select form-select-sm">
+                            <option value="">{% trans "All Statuses" %}</option>
+                            {% for value, label in status_choices %}
+                            <option value="{{ value }}"{% if request.GET.status == value %} selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1" for="assetBrandFilter">{% trans "Brand" %}</label>
+                        <select name="brand" id="assetBrandFilter" class="form-select form-select-sm">
+                            <option value="">{% trans "All Brands" %}</option>
+                            {% for brand in brands %}
+                            <option value="{{ brand.pk }}"{% if request.GET.brand == brand.pk|stringformat:"s" %} selected{% endif %}>{{ brand.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1" for="assetModelFilter">{% trans "Model" %}</label>
+                        <select name="model" id="assetModelFilter" class="form-select form-select-sm">
+                            <option value="">{% trans "All Models" %}</option>
+                            {% regroup models by brand as model_groups %}
+                            {% for group in model_groups %}
+                            <optgroup label="{{ group.grouper.name }}">
+                                {% for model in group.list %}
+                                <option value="{{ model.pk }}"{% if request.GET.model == model.pk|stringformat:"s" %} selected{% endif %}>{{ model.name }}</option>
+                                {% endfor %}
+                            </optgroup>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1" for="assetLocationFilter">{% trans "Location" %}</label>
+                        <input type="text" name="location" id="assetLocationFilter" class="form-control form-control-sm"
+                               list="assetLocationOptions" value="{{ request.GET.location|default:'' }}"
+                               placeholder="{% trans 'Filter by location name or code...' %}">
+                        <datalist id="assetLocationOptions">
+                            {% for location in location_suggestions %}<option value="{{ location.name }}">{% endfor %}
+                        </datalist>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1" for="assetAssigneeFilter">{% trans "Assigned To" %}</label>
+                        <input type="text" name="assignee" id="assetAssigneeFilter" class="form-control form-control-sm"
+                               value="{{ request.GET.assignee|default:'' }}"
+                               placeholder="{% trans 'Filter by assignee name...' %}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small mb-1" for="assetSourceFilter">{% trans "Source" %}</label>
+                        <select name="source" id="assetSourceFilter" class="form-select form-select-sm">
+                            <option value="">{% trans "All Sources" %}</option>
+                            {% for value, label in source_choices %}
+                            <option value="{{ value }}"{% if request.GET.source == value %} selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" name="pending_review" value="1" id="pendingReviewFilter"
+                                   {% if request.GET.pending_review %}checked{% endif %}>
+                            <label class="form-check-label" for="pendingReviewFilter">{% trans "Pending review only" %}</label>
+                        </div>
+                    </div>
+                    <div class="col-md-2 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <i class="fas fa-search"></i> {% trans "Search" %}
+                        </button>
+                        <a href="{% url 'assets:asset_list' %}" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-times"></i> {% trans "Clear" %}
+                        </a>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -299,10 +356,15 @@
         <input type="hidden" name="asset_ids" id="bulkAssetIds" value="">
         <input type="hidden" name="return_query" value="{{ current_query }}">
         <div class="d-flex justify-content-between align-items-center mb-2">
-            <h6 class="mb-0"><i class="fas fa-layer-group me-2"></i>{% trans "Batch Edit Selected Assets" %}</h6>
+            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none collapse-toggle"
+                    data-bs-toggle="collapse" data-bs-target="#bulkEditBody"
+                    aria-expanded="false" aria-controls="bulkEditBody">
+                <i class="fas fa-chevron-down me-1"></i><i class="fas fa-layer-group me-2"></i>{% trans "Batch Edit Assets" %}
+            </button>
             <span class="badge bg-primary" id="selectedCountBadge">0 {% trans "selected" %}</span>
         </div>
         <div class="small text-muted mb-2" id="batchUpdatePreviewLine">{% trans "Preview" %}: -</div>
+        <div class="collapse" id="bulkEditBody">
         <div class="row g-2">
             <div class="col-md-2">
                 <label class="form-label">{{ bulk_edit_form.apply_quantity.label }}</label>
@@ -366,6 +428,7 @@
                 </button>
             </div>
         </div>
+        </div>
     </form>
 
     <!-- Assets List -->
@@ -385,58 +448,13 @@
                             <th class="col-assigned">{% trans "Assigned To" %}</th>
                             <th class="col-actions text-end" width="120">{% trans "Actions" %}</th>
                         </tr>
-                        <tr class="filter-row">
-                            <td class="selection-col"></td>
-                            <td class="col-image"></td>
-                            <td class="col-name">
-                                <input type="text" class="column-filter" placeholder="{% trans 'Filter by name...' %}" onkeyup="filterTable('name', this.value)">
-                            </td>
-                            <td class="col-tag">
-                                <input type="text" class="column-filter" placeholder="{% trans 'Filter by serial/qty...' %}" onkeyup="filterTable('tag', this.value)">
-                            </td>
-                            <td class="col-category">
-                                <select class="column-filter" onchange="filterTable('category', this.value)">
-                                    <option value="">{% trans "All Categories" %}</option>
-                                    {% for category in categories %}
-                                    <option value="{{ category.name }}">{{ category.name }}</option>
-                                    {% endfor %}
-                                </select>
-                            </td>
-                            <td class="col-status">
-                                <select class="column-filter" onchange="filterTable('status', this.value)">
-                                    <option value="">{% trans "All Statuses" %}</option>
-                                    <option value="available">{% trans "Available" %}</option>
-                                    <option value="assigned">{% trans "Assigned" %}</option>
-                                    <option value="maintenance">{% trans "Maintenance" %}</option>
-                                    <option value="retired">{% trans "Retired" %}</option>
-                                </select>
-                            </td>
-                            <td class="col-location">
-                                <select class="column-filter" onchange="filterTable('location', this.value)">
-                                    <option value="">{% trans "All Locations" %}</option>
-                                    {% for location in locations %}
-                                    <option value="{{ location.name }}">{{ location.name }}</option>
-                                    {% endfor %}
-                                </select>
-                            </td>
-                            <td class="col-assigned">
-                                <input type="text" class="column-filter" placeholder="{% trans 'Filter by user...' %}" onkeyup="filterTable('assigned', this.value)">
-                            </td>
-                            <td class="col-actions text-end"></td>
-                        </tr>
                     </thead>
                     <tbody id="assetsTableBody">
                         {% if not is_drilldown %}
                         {% for group in grouped_assets %}
                         {% with rep=group.representative %}
                         <tr class="asset-row table-warning clickable-row"
-                            data-row-url="{% url 'assets:asset_list' %}?drill_ids={{ group.asset_ids|join:',' }}"
-                            data-name="{{ rep.asset_number|lower }} {{ rep.get_brand_model_display|lower }}"
-                            data-tag="qty {{ group.quantity }}"
-                            data-category="{{ rep.category.name|default:''|lower }}"
-                            data-status="{{ rep.status|lower }}"
-                            data-location="{{ rep.get_location_display_abbr|lower }}"
-                            data-assigned="{{ rep.assigned_to.get_display_name|default:''|lower }}">
+                            data-row-url="{% url 'assets:asset_list' %}?drill_ids={{ group.asset_ids|join:',' }}">
                             <td class="selection-col text-center">
                                 <input
                                     type="checkbox"
@@ -493,13 +511,7 @@
 
                         {% for asset in assets %}
                         <tr class="asset-row clickable-row"
-                            data-row-url="{% url 'assets:asset_detail' asset.pk %}"
-                            data-name="{{ asset.asset_number|lower }} {{ asset.get_brand_model_display|lower }}"
-                            data-tag="{{ asset.serial_number|default:''|lower }}"
-                            data-category="{{ asset.category.name|default:''|lower }}" 
-                            data-status="{{ asset.status|lower }}" 
-                            data-location="{{ asset.get_location_display_abbr|lower }}"
-                            data-assigned="{{ asset.assigned_to.get_display_name|default:''|lower }}">
+                            data-row-url="{% url 'assets:asset_detail' asset.pk %}">
                             <td class="selection-col text-center">
                                 <input type="checkbox" class="asset-select" value="{{ asset.pk }}" data-asset-number="{{ asset.asset_number }}" aria-label="{% trans 'Select asset' %}">
                             </td>
@@ -595,12 +607,12 @@
         <ul class="pagination justify-content-center">
             {% if page_obj.has_previous %}
                 <li class="page-item">
-                    <a class="page-link" href="?page=1{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.category %}&category={{ request.GET.category }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.location %}&location={{ request.GET.location }}{% endif %}{% if request.GET.drill_ids %}&drill_ids={{ request.GET.drill_ids|urlencode }}{% endif %}">
+                    <a class="page-link" href="?page=1{% if filter_query %}&{{ filter_query }}{% endif %}">
                         {% trans "First" %}
                     </a>
                 </li>
                 <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.category %}&category={{ request.GET.category }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.location %}&location={{ request.GET.location }}{% endif %}{% if request.GET.drill_ids %}&drill_ids={{ request.GET.drill_ids|urlencode }}{% endif %}">
+                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if filter_query %}&{{ filter_query }}{% endif %}">
                         {% trans "Previous" %}
                     </a>
                 </li>
@@ -614,12 +626,12 @@
 
             {% if page_obj.has_next %}
                 <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.category %}&category={{ request.GET.category }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.location %}&location={{ request.GET.location }}{% endif %}{% if request.GET.drill_ids %}&drill_ids={{ request.GET.drill_ids|urlencode }}{% endif %}">
+                    <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if filter_query %}&{{ filter_query }}{% endif %}">
                         {% trans "Next" %}
                     </a>
                 </li>
                 <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.category %}&category={{ request.GET.category }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.location %}&location={{ request.GET.location }}{% endif %}{% if request.GET.drill_ids %}&drill_ids={{ request.GET.drill_ids|urlencode }}{% endif %}">
+                    <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if filter_query %}&{{ filter_query }}{% endif %}">
                         {% trans "Last" %}
                     </a>
                 </li>
@@ -643,9 +655,6 @@ let columnVisibility = {
     assigned: true,
     actions: true
 };
-
-// Active filters
-let activeFilters = {};
 
 // Load saved preferences
 function loadColumnPreferences() {
@@ -717,81 +726,6 @@ function resetColumns() {
 function toggleColumnPanel() {
     const panel = document.getElementById('columnPanel');
     panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
-}
-
-// Filter table by column
-function filterTable(column, value) {
-    activeFilters[column] = value.toLowerCase();
-    applyFilters();
-}
-
-// Apply all active filters
-function applyFilters() {
-    const rows = document.querySelectorAll('.asset-row');
-    let visibleCount = 0;
-    
-    rows.forEach(row => {
-        let show = true;
-        
-        // Check each active filter
-        Object.keys(activeFilters).forEach(column => {
-            const filterValue = activeFilters[column];
-            if (filterValue && filterValue.trim() !== '') {
-                const cellData = row.getAttribute('data-' + column) || '';
-                if (!cellData.includes(filterValue)) {
-                    show = false;
-                }
-            }
-        });
-        
-        row.style.display = show ? '' : 'none';
-        if (show) visibleCount++;
-    });
-    
-    // Show/hide empty message
-    const emptyRow = document.getElementById('emptyRow');
-    if (emptyRow) {
-        emptyRow.style.display = (visibleCount === 0 && rows.length > 0) ? '' : 'none';
-    }
-    
-    // Update results count
-    updateResultsCount(visibleCount);
-}
-
-// Clear all filters
-function clearAllFilters() {
-    activeFilters = {};
-    
-    // Clear all filter inputs
-    document.querySelectorAll('.column-filter').forEach(input => {
-        if (input.tagName === 'SELECT') {
-            input.selectedIndex = 0;
-        } else {
-            input.value = '';
-        }
-    });
-    
-    // Show all rows
-    document.querySelectorAll('.asset-row').forEach(row => {
-        row.style.display = '';
-    });
-    
-    // Hide empty message
-    const emptyRow = document.getElementById('emptyRow');
-    if (emptyRow) {
-        emptyRow.style.display = 'none';
-    }
-    
-    const totalRows = document.querySelectorAll('.asset-row').length;
-    updateResultsCount(totalRows);
-    
-    showNotification('{% trans "All filters cleared!" %}', 'info');
-}
-
-// Update results count
-function updateResultsCount(count) {
-    // You can implement a results counter here if needed
-    console.log('Showing ' + count + ' assets');
 }
 
 // Show notification
@@ -1026,12 +960,6 @@ document.addEventListener('keydown', function(e) {
     if (e.ctrlKey && e.key === 'h') {
         e.preventDefault();
         toggleColumnPanel();
-    }
-    
-    // Ctrl + R to reset filters
-    if (e.ctrlKey && e.key === 'r') {
-        e.preventDefault();
-        clearAllFilters();
     }
 });
 </script>
