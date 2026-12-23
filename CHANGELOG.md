@@ -1,5 +1,32 @@
 # Waypost - Changelog
 
+## Release Notes v0.12.2
+
+**Version:** 0.12.2
+**Release Date:** December 23, 2026
+**Focus:** triage media answers - photo/voice uploads mid-round are classified against the current step instead of defaulting to escalate; no migrations (PATCH).
+
+---
+
+### Delivered Scope (triage media handling)
+
+- Uploading a photo/voice mid-round used to send an empty answer into the triage engine; `extract_answer` fell back to `'default'`, whose branch reaches the terminal `escalate` step, so the round was marked `resolved` and the media was never analysed.
+- New `hongwen/services/triage/media.py` `media_answer()`: transcribes audio (ASR) and classifies the media against the current step's question and options with the vision model, returning a branch only when confident (non-default).
+- New `engine.advance_with_media()`: a confident media answer advances the flow; otherwise the round stays `in_progress` and re-prompts the current step.
+- `chat.run_triage_turn` routes image/audio/mixed turns without a `quick_value` to `advance_with_media`; turns without an in-progress session still fall through to multimodal RAG (customer and PC paths).
+- `MediaAnswerTests` (7 cases) in `hongwen/tests_services_triage.py`.
+
+### Migration Files Added
+
+None.
+
+### Validation
+
+- PR #212: `hongwen.tests_services_triage` 26 tests OK; `hongwen.tests_admin api.tests_hongwen` 187 tests OK.
+- CI on the release PR: Django checks + tests, ruff, Docker build.
+
+---
+
 ## Release Notes v0.12.1
 
 **Version:** 0.12.1
