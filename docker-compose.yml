@@ -119,6 +119,59 @@ services:
     # 120s; the default 10s grace period would SIGKILL requests in flight.
     stop_grace_period: 60s
 
+  # Knowledge-base indexing worker. An upload request only queues a PENDING
+  # KBDocument row; this resident process runs `index_kb --loop` and does the
+  # parsing, tesseract OCR and embedding. Same image and data mounts, no port.
+  # It shares the image tag with app, so the cached build above is reused.
+  kb_worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        APT_MIRROR: ${APT_MIRROR:-mirrors.aliyun.com}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}
+        PIP_TRUSTED_HOST: ${PIP_TRUSTED_HOST:-mirrors.aliyun.com}
+    image: waypost-app:${TAG:-latest}
+    container_name: waypost_kb_worker
+    command: ["python", "manage.py", "index_kb", "--loop", "--interval", "5"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_ENGINE: django.db.backends.postgresql
+      DATABASE_NAME: ${POSTGRES_DB:-waypost_db}
+      DATABASE_USER: ${POSTGRES_USER:-waypost_django}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      DATABASE_HOST: ${DATABASE_HOST:-db}
+      DATABASE_PORT: "${DATABASE_PORT:-5432}"
+      DJANGO_REDIS_CACHE_URL: redis://redis:6379/1
+      WAYPOST_VERSION: ${TAG:-dev}
+      WAYPOST_GIT_SHA: ${GIT_SHA:-}
+      HONGWEN_PRIVATE_MEDIA_ROOT: /app/private_media
+      HONGWEN_KB_SOURCES_DIR: /app/kb_sources
+      HONGWEN_TRIAGE_ENABLED: ${HONGWEN_TRIAGE_ENABLED:-true}
+      # The app container owns migrate/collectstatic; the worker must skip them.
+      WAYPOST_SKIP_PREPARE: "1"
+    volumes:
+      # Writes extracted kb_assets/ into private media...
+      - ${WAYPOST_DATA_DIR:-/home/deploy/waypost-data}/private:/app/private_media
+      # ...and reads source documents (deleting the old file on replace).
+      - ${WAYPOST_DATA_DIR:-/home/deploy/waypost-data}/kb_sources:/app/kb_sources
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      # app healthy means migrate/collectstatic finished, so this process never
+      # queries a schema that predates its own code.
+      app:
+        condition: service_healthy
+    restart: always
+    stop_grace_period: 30s
+    # The image HEALTHCHECK probes 127.0.0.1:8000/healthz/, which this container
+    # does not serve - without this override it is permanently "unhealthy".
+    healthcheck:
+      disable: true
+
   # The local database. After the RDS cutover this service is *stopped*
   # (`docker compose stop db`), not deleted - see the volumes: block at the bottom of
   # this file and docs/RDS_MIGRATION.md. The pgvector/pgvector:pg16 image it pulls is

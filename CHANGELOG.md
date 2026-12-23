@@ -1,5 +1,44 @@
 # Waypost - Changelog
 
+## Release Notes v0.12.0
+
+**Version:** 0.12.0
+**Release Date:** December 23, 2026
+**Focus:** asynchronous KB indexing - uploads return immediately, a dedicated worker container parses/OCRs/embeds queued documents, OCR switches to `chi_sim+eng` with per-document image dedup, embeddings are batched and run outside the transaction, and the KB page handles non-JSON gateway errors plus polls document status. MINOR because the release adds migrations (`hongwen/0009`, `hongwen/0010`).
+
+---
+
+### Highlights
+
+1. **Async KB ingest.** `POST hongwen/kb/upload/` now only hashes, detects the type and queues a `PENDING` `KBDocument` row, so an upload returns at once and can no longer sit past nginx's 300s timeout. A new `kb_worker` compose service runs `manage.py index_kb --loop`, claiming rows with a conditional UPDATE (fenced on `index_started_at`) under a Redis lease lock. Failures are isolated per document and a failed re-index keeps the previous chunks.
+2. **OCR cost and quality.** Tesseract now runs with `lang='chi_sim+eng'`, a 60s per-image timeout, a 2000px downscale cap and a 32px minimum; images are deduplicated by content hash per document (one stored asset and one OCR call per unique blob instead of one per placement - a 129-page/746-image manual collapses to its unique images). The OCR failure path logs a one-line warning instead of staying silent.
+3. **Bounded embedding fan-out.** `vector_store.embed_texts` batches 10 texts per provider call (DashScope's per-request cap) and every embedding call now happens OUTSIDE the DB transaction; chunks are written with one `bulk_create` inside a short fenced transaction.
+4. **KB status UI.** The document table gains a Status column (Queued / Indexing / Ready / Failed), a Re-index action, a failed-error line, a 5s poll that stops when nothing is queued and pauses in hidden tabs, and a shared non-JSON response guard so an nginx HTML error page renders as readable text instead of `Unexpected token '<'`.
+5. **Existing documents rebuilt.** Migration `hongwen/0010` re-queues every existing `KBDocument`; the worker rebuilds them with the Chinese OCR model (two production HP manuals previously had zero chunks).
+
+### Delivered Scope (KB ingest hardening)
+
+#### Backend
+- `KBDocument.status` (`pending/indexing/completed/failed`), `index_error`, `queued_at`, `index_started_at` (also the claim fence), `index_completed_at`, `updated_at`; index on `(status, queued_at)`. Schema in `hongwen/0009`, data backfill in `hongwen/0010` (split so PostgreSQL never sees DML+DDL in one transaction).
+- `hongwen/services/kb/ingest.py`: `enqueue_document`, `retry_document`, `adopt_orphan_sources`, `claim_document`, `claim_next_document`, `index_document`, `mark_document_failed`; `_build_chunk_specs` / `_write_document_chunks` split out of `_reindex_document_chunks`. `ingest_one` / `replace_document` keep their synchronous contract by composing the queue steps.
+- `hongwen/management/commands/index_kb.py`: `--once` / `--loop` / `--interval` / `--max-runtime` / `--reclaim-after` / `--document PK` / `--adopt-orphans`, Redis `cache.add` lease with own-token release and a per-document heartbeat.
+- `import_helpdesk` marks imported documents `completed` so the worker never re-embeds legacy chunks.
+- `POST hongwen/kb/documents/<id>/reindex/` (`kb_document_reindex`); the delete view now returns JSON 500 instead of an HTML error page.
+- `vector_store.embed_texts` (batch 10, order-preserving, size-checked); DashScope embed responses are ordered by `index`.
+- OCR: `chi_sim+eng`, 60s timeout, 2000px cap, 32px skip, grayscale, one-line warning on failure.
+
+#### Frontend
+- Status column and badges; Re-index button; upload button disables with a spinner while posting; replace no longer previews an empty chunk list immediately; preview shows "still being indexed".
+- Non-JSON response guard across all KB fetches; polling every 5s while any document is pending/indexing, paused when the tab is hidden, with an overlap guard against manual refresh.
+- zh-cn catalog entries for all new strings.
+
+#### Infrastructure
+- `docker-compose.yml`: new `kb_worker` service (same image, `WAYPOST_SKIP_PREPARE=1`, healthcheck disabled, private + kb_sources mounts, depends on app healthy).
+- `docker/bin/ci-deploy.sh`: rollback stops `waypost_kb_worker` before reverting the tree (it would otherwise run the new image against the rolled-back schema); `dump_logs` includes the worker.
+- No nginx change: uploads return immediately.
+
+---
+
 ## Release Notes v0.11.0
 
 **Version:** 0.11.0

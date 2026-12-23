@@ -275,6 +275,9 @@ class AssetListView(LoginRequiredMixin, ListView):
     def _is_drilldown_mode(self):
         return bool((self.request.GET.get('drill_ids') or '').strip())
 
+    def _is_search_mode(self):
+        return bool((self.request.GET.get('search') or '').strip())
+
     def _build_base_queryset(self):
         queryset = _get_accessible_hardware_assets(self.request.user).select_related(
             'category', 'brand', 'model', 'company', 'assigned_to', 'location'
@@ -320,6 +323,24 @@ class AssetListView(LoginRequiredMixin, ListView):
         pending_review = self.request.GET.get('pending_review')
         if pending_review in ('1', 'true', 'True'):
             queryset = queryset.filter(is_pending_review=True)
+
+        brand = self.request.GET.get('brand')
+        if brand:
+            queryset = queryset.filter(brand_id=brand)
+
+        model = self.request.GET.get('model')
+        if model:
+            queryset = queryset.filter(model_id=model)
+
+        assignee = (self.request.GET.get('assignee') or '').strip()
+        if assignee:
+            queryset = queryset.filter(
+                Q(assigned_to__username__icontains=assignee) |
+                Q(assigned_to__first_name__icontains=assignee) |
+                Q(assigned_to__last_name__icontains=assignee) |
+                Q(assigned_to__chinese_name__icontains=assignee) |
+                Q(assigned_to__email__icontains=assignee)
+            )
 
         return queryset
 
@@ -376,7 +397,7 @@ class AssetListView(LoginRequiredMixin, ListView):
         self._base_queryset = base_queryset
         self._is_drilldown = self._is_drilldown_mode()
 
-        if self._is_drilldown:
+        if self._is_drilldown or self._is_search_mode():
             queryset = base_queryset
         else:
             queryset = base_queryset.exclude(Q(serial_number__isnull=True) | Q(serial_number=''))
@@ -390,7 +411,8 @@ class AssetListView(LoginRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['categories'] = hardware_category_queryset().order_by('name')
-        context['locations'] = Location.objects.filter(status='active')
+        context['brands'] = hardware_brand_queryset().order_by('name')
+        context['models'] = hardware_model_queryset().select_related('brand').order_by('brand__name', 'name')
         context['search_form'] = AssetSearchForm(self.request.GET)
         context['status_choices'] = Asset.AssetStatus.choices
         context['source_choices'] = Asset.AssetSource.choices
@@ -400,13 +422,31 @@ class AssetListView(LoginRequiredMixin, ListView):
         context['location_slot_map'] = self._build_location_slot_map(
             context['bulk_edit_form'].fields['location'].queryset
         )
+        context['location_suggestions'] = list(
+            Location.objects.filter(
+                status=Location.LocationStatus.ACTIVE,
+                assets__in=_get_accessible_hardware_assets(self.request.user),
+            ).distinct().order_by('name')[:20]
+        )
 
         base_queryset = getattr(self, '_base_queryset', self._build_base_queryset())
-        if context['is_drilldown']:
+        if context['is_drilldown'] or self._is_search_mode():
             context['grouped_assets'] = []
         else:
             grouped_queryset = base_queryset.filter(Q(serial_number__isnull=True) | Q(serial_number='')).order_by('-created_at')
             context['grouped_assets'] = self._build_grouped_assets(grouped_queryset)
+
+        filter_params = ('search', 'category', 'status', 'location', 'source', 'brand', 'model', 'assignee', 'drill_ids')
+        context['filters_active'] = (
+            any((self.request.GET.get(param) or '').strip() for param in filter_params)
+            or self.request.GET.get('pending_review') in ('1', 'true', 'True')
+        )
+        query_without_page = self.request.GET.copy()
+        query_without_page.pop('page', None)
+        context['filter_query'] = query_without_page.urlencode()
+        page_obj = context.get('page_obj')
+        context['matched_count'] = page_obj.paginator.count if page_obj else 0
+        context['grouped_count'] = sum(group['quantity'] for group in context['grouped_assets'])
 
         # Stats for dashboard cards
         context['total_assets'] = base_queryset.count()

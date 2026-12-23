@@ -36,6 +36,11 @@ def stub_vector(value: str) -> List[float]:
     return [part / norm for part in vec]
 
 
+def stub_embed_texts(texts: List[str]) -> List[List[float]]:
+    """Batched counterpart of ``stub_vector`` for ``ingest.embed_texts`` patches."""
+    return [stub_vector(text) for text in texts]
+
+
 _TRIAGE_DIM = 1536
 _NETWORK_KEYWORDS = ['网', '网络', '上网', '联网', '断网', 'wi-fi', 'wifi', '无线', 'internet']
 _PRINTER_KEYWORDS = ['打印', 'printer', '收银', 'aio']

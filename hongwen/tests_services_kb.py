@@ -126,3 +126,108 @@ class LoaderTests(_KbRootMixin, TestCase):
         with open(path, 'wb') as fh:
             fh.write(b'hello')
         self.assertEqual(loader.sha256_file(path), loader.sha256_file(path))
+
+    def _png_bytes(self, color='red'):
+        import io
+        from PIL import Image
+
+        buf = io.BytesIO()
+        Image.new('RGB', (40, 40), color).save(buf, format='PNG')
+        return buf.getvalue()
+
+    def _stored_asset_files(self):
+        root = os.path.join(self.private_root, 'hongwen', 'kb_assets')
+        if not os.path.isdir(root):
+            return []
+        return sorted(os.listdir(root))
+
+    def _pdf_with_same_image_on_every_page(self, name, pages=2):
+        import fitz
+
+        path = os.path.join(self.kb_root, name)
+        png = self._png_bytes()
+        doc = fitz.open()
+        for _ in range(pages):
+            page = doc.new_page()
+            page.insert_image(fitz.Rect(72, 100, 120, 148), stream=png)
+        doc.save(path)
+        doc.close()
+        return path
+
+    def test_load_pdf_dedupes_repeated_images(self):
+        path = self._pdf_with_same_image_on_every_page('repeat.pdf')
+        with mock.patch('hongwen.services.utils.ocr.ocr_image_bytes', return_value='识别文本') as fake_ocr:
+            _hash, segments = loader.load_knowledge_base_document(path)
+        self.assertEqual(fake_ocr.call_count, 1)
+        self.assertEqual(segments[0]['images'][0], segments[1]['images'][0])
+        self.assertEqual(len(self._stored_asset_files()), 1)
+        self.assertIn('[OCR: 识别文本]', segments[0]['text'])
+        self.assertIn('[OCR: 识别文本]', segments[1]['text'])
+
+    def test_document_images_dedupes_by_content(self):
+        images = loader._DocumentImages()
+        png = self._png_bytes()
+        with mock.patch('hongwen.services.utils.ocr.ocr_image_bytes', return_value='文本') as fake_ocr:
+            first = images.add(png, 'png')
+            second = images.add(png, 'png')
+        self.assertEqual(first, second)
+        self.assertEqual(fake_ocr.call_count, 1)
+        self.assertEqual(images.unique, 1)
+        self.assertEqual(images.duplicates, 1)
+        self.assertEqual(len(self._stored_asset_files()), 1)
+
+    def test_load_pdf_closes_document_handle(self):
+        import fitz
+
+        path = os.path.join(self.kb_root, 'simple.pdf')
+        doc = fitz.open()
+        doc.new_page()
+        doc.save(path)
+        doc.close()
+
+        opened = []
+        real_open = fitz.open
+
+        def recording_open(*args, **kwargs):
+            handle = real_open(*args, **kwargs)
+            opened.append(handle)
+            return handle
+
+        with mock.patch('fitz.open', side_effect=recording_open):
+            loader.load_pdf(path)
+        self.assertTrue(opened)
+        self.assertTrue(all(handle.is_closed for handle in opened))
+
+    def test_ocr_failure_keeps_image_and_ingestion(self):
+        path = self._pdf_with_same_image_on_every_page('ocrfail.pdf', pages=1)
+        with mock.patch('hongwen.services.utils.ocr.ocr_image_bytes', side_effect=RuntimeError('boom')):
+            _hash, segments = loader.load_knowledge_base_document(path)
+        self.assertEqual(len(segments[0]['images']), 1)
+        self.assertNotIn('[OCR:', segments[0]['text'])
+
+    def test_load_docx_isolates_one_bad_image(self):
+        import io
+
+        import docx
+
+        path = os.path.join(self.kb_root, 'two_images.docx')
+        d = docx.Document()
+        d.add_paragraph('收银打印机离线处理步骤')
+        d.add_picture(io.BytesIO(self._png_bytes('red')))
+        d.add_picture(io.BytesIO(self._png_bytes('blue')))
+        d.save(path)
+
+        calls = {'n': 0}
+        real_save = loader.save_kb_image
+
+        def flaky_save(img_bytes, ext):
+            calls['n'] += 1
+            if calls['n'] == 1:
+                raise RuntimeError('storage down')
+            return real_save(img_bytes, ext)
+
+        with mock.patch('hongwen.services.kb.loader.save_kb_image', side_effect=flaky_save), \
+                mock.patch('hongwen.services.utils.ocr.ocr_image_bytes', return_value='ok'):
+            _hash, segments = loader.load_knowledge_base_document(path)
+        self.assertEqual(len(segments[0]['images']), 1)
+        self.assertIn('[OCR: ok]', segments[0]['text'])

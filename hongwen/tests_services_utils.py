@@ -211,8 +211,48 @@ class MediaEncodingTests(TestCase):
         finally:
             os.remove(path)
 
+    def _png_bytes(self, size=(64, 64), color='white'):
+        buf = io.BytesIO()
+        Image.new('RGB', size, color).save(buf, format='PNG')
+        return buf.getvalue()
+
     def test_ocr_returns_empty_without_tesseract(self):
         with mock.patch('pytesseract.image_to_string', side_effect=RuntimeError('no tesseract')):
+            with self.assertLogs('hongwen.services.utils.ocr', level='WARNING'):
+                self.assertEqual(ocr_image_bytes(self._png_bytes()), '')
+
+    def test_ocr_uses_chinese_and_english_with_timeout(self):
+        with mock.patch('pytesseract.image_to_string', return_value=' 识别文字 ') as fake:
+            self.assertEqual(ocr_image_bytes(self._png_bytes()), '识别文字')
+        args, kwargs = fake.call_args
+        self.assertEqual(kwargs['lang'], 'chi_sim+eng')
+        self.assertEqual(kwargs['timeout'], 60)
+        self.assertEqual(args[0].mode, 'L')
+
+    def test_ocr_skips_tiny_icons(self):
+        with mock.patch('pytesseract.image_to_string') as fake:
+            self.assertEqual(ocr_image_bytes(self._png_bytes(size=(8, 8))), '')
+        fake.assert_not_called()
+
+    def test_ocr_downscales_large_images(self):
+        seen = {}
+
+        def fake(image, **kwargs):
+            seen['size'] = image.size
+            return ''
+
+        with mock.patch('pytesseract.image_to_string', side_effect=fake):
+            ocr_image_bytes(self._png_bytes(size=(4000, 3000)))
+        self.assertEqual(seen['size'], (2000, 1500))
+        self.assertLessEqual(max(seen['size']), 2000)
+
+    def test_ocr_timeout_returns_empty(self):
+        with mock.patch('pytesseract.image_to_string', side_effect=RuntimeError('Tesseract process timed out')):
+            with self.assertLogs('hongwen.services.utils.ocr', level='WARNING'):
+                self.assertEqual(ocr_image_bytes(self._png_bytes()), '')
+
+    def test_ocr_invalid_bytes_returns_empty(self):
+        with self.assertLogs('hongwen.services.utils.ocr', level='WARNING'):
             self.assertEqual(ocr_image_bytes(b'not-an-image'), '')
 
 

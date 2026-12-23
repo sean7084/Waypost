@@ -26,6 +26,7 @@ urlpatterns = [
     # Customer users (HongwenProfile list / create / permission edit / tv bump / delete)
     path('users/', views.HongwenUserListView.as_view(), name='user_list'),
     path('users/create/', views.HongwenUserCreateView.as_view(), name='user_create'),
+    path('users/<int:pk>/', views.HongwenUserDetailView.as_view(), name='user_detail'),
     path('users/<int:pk>/edit/', views.HongwenUserUpdateView.as_view(), name='user_edit'),
     path('users/<int:pk>/bump-token/', views.HongwenUserBumpTokenView.as_view(), name='user_bump_token'),
     path('users/<int:pk>/reset/', views.HongwenUserResetView.as_view(), name='user_reset'),
@@ -38,6 +39,7 @@ urlpatterns = [
     path('kb/documents/<int:document_id>/', views.HongwenKBDocumentPreviewView.as_view(), name='kb_document_preview'),
     path('kb/documents/<int:document_id>/download/', views.HongwenKBDocumentDownloadView.as_view(), name='kb_document_download'),
     path('kb/documents/<int:document_id>/replace/', views.HongwenKBDocumentReplaceView.as_view(), name='kb_document_replace'),
+    path('kb/documents/<int:document_id>/reindex/', views.HongwenKBDocumentReindexView.as_view(), name='kb_document_reindex'),
     path('kb/documents/<int:document_id>/delete/', views.HongwenKBDocumentDeleteView.as_view(), name='kb_document_delete'),
 
     # Provider models (capability map; superuser-only key rotation; manual probe)

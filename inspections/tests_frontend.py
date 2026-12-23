@@ -15,6 +15,7 @@ from django.urls import reverse
 from openpyxl import load_workbook
 
 from accounts.models import AdminRole
+from assets.models import Asset, AssetBrand, AssetCategory
 from companies.models import Company, Location
 from inspections.forms import AssetListExportForm, InspectionBatchByBrandForm
 from inspections.models import InspectionBatch, InspectionDevice, StoreInspection
@@ -415,6 +416,77 @@ class InspectionListDetailTests(InspectionFrontendTestBase):
         response = self.client.get(reverse('inspections:inspection_detail', args=[inspection.id]))
         # Engineer's scoped queryset excludes this inspection -> 404.
         self.assertEqual(response.status_code, 404)
+
+
+class InspectionDeviceAssetLinkTests(InspectionFrontendTestBase):
+    """SN / Asset ID cells jump to the linked asset, but only when it is openable."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.category = AssetCategory.objects.create(name='Printer', code='PRI')
+        cls.brand = AssetBrand.objects.create(name='HP', code='HP')
+        cls.asset = Asset.objects.create(
+            asset_number='BCNPT0011-A', serial_number='VNF3Z42466',
+            category=cls.category, brand=cls.brand, company=cls.company,
+            location=cls.locations[0],
+        )
+        cls.inspection = StoreInspection.objects.create(
+            company=cls.company, location=cls.locations[0],
+            jda_code='22001', brand_name='Gucci', store_name='Store1',
+            inspection_date=date.today(), engineer=cls.engineer,
+            status=StoreInspection.Status.PLANNED,
+        )
+        # The master list's asset id can differ from the stored asset_number, so the
+        # link must follow the FK rather than the displayed text.
+        cls.device = InspectionDevice.objects.create(
+            store_inspection=cls.inspection, client_device_uid='d1',
+            asset=cls.asset, asset_id_text='KER-22031-001',
+            category='Printer', brand_model='HP-M404', sn='VNF3Z42466',
+        )
+        cls.detail_url = reverse('assets:asset_detail', args=[cls.asset.pk])
+
+    def _detail(self):
+        return self.client.get(reverse('inspections:inspection_detail', args=[self.inspection.id]))
+
+    def test_superadmin_gets_a_link_on_both_cells(self):
+        self.client.force_login(self.superadmin)
+        response = self._detail()
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.detail_url, count=2)
+
+    def test_engineer_sees_the_serial_but_no_asset_link(self):
+        self.client.force_login(self.engineer)
+        response = self._detail()
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'VNF3Z42466')
+        self.assertNotContains(response, self.detail_url)
+
+    def test_it_admin_without_asset_scope_gets_no_link(self):
+        self.client.force_login(self.it_admin)
+        response = self._detail()
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'VNF3Z42466')
+        self.assertNotContains(response, self.detail_url)
+
+    def test_it_admin_with_asset_scope_gets_a_link(self):
+        self.it_admin.managed_companies.add(self.company)
+        self.client.force_login(self.it_admin)
+        self.assertContains(self._detail(), self.detail_url, count=2)
+
+    def test_unlinked_device_renders_without_a_link(self):
+        self.device.asset = None
+        self.device.save(update_fields=['asset'])
+        self.client.force_login(self.superadmin)
+        response = self._detail()
+        self.assertContains(response, 'VNF3Z42466')
+        self.assertNotContains(response, self.detail_url)
+
+    def test_blank_asset_id_is_a_placeholder_not_a_link(self):
+        self.device.asset_id_text = ''
+        self.device.save(update_fields=['asset_id_text'])
+        self.client.force_login(self.superadmin)
+        self.assertContains(self._detail(), self.detail_url, count=1)
 
 
 # -- navigation gating -------------------------------------------------------

@@ -1,0 +1,127 @@
+{% load i18n %}
+
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0"><i class="fab fa-weixin"></i> {% trans "WeChat Identity" %}</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-12 mb-3">
+                <label class="form-label text-muted">{% trans "OpenID" %}</label>
+                <div><code>{{ wechat_identity.openid|default:"-" }}</code></div>
+            </div>
+            <div class="col-12 mb-3">
+                <label class="form-label text-muted">{% trans "UnionID" %}</label>
+                <div><code>{{ wechat_identity.unionid|default:"-" }}</code></div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">{% trans "Binding Time" %}</label>
+                <div>{{ wechat_identity.created_at|date:"SHORT_DATETIME_FORMAT"|default:"-" }}</div>
+            </div>
+            <div class="col-12">
+                <label class="form-label text-muted">{% trans "Historical IDs" %}</label>
+                <div>
+                    {% for external_id in previous_external_ids %}<code class="me-1">{{ external_id }}</code>{% endfor %}
+                    {% for openid in historical_openids %}<code class="me-1">{{ openid }}</code>{% endfor %}
+                    {% if not previous_external_ids and not historical_openids %}
+                    <span class="text-muted">{% trans "None" %}</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0"><i class="fas fa-user-cog"></i> {% trans "Waypost Account" %}</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">{% trans "Username" %}</label>
+                <div>{{ profile_user.username }}</div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">{% trans "Email" %}</label>
+                <div>{{ profile_user.email|default:"-" }}</div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">{% trans "Phone Number" %}</label>
+                <div>{{ profile_user.phone_number|default:"-" }}</div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">{% trans "Role" %}</label>
+                <div><span class="badge bg-secondary">{{ profile_user.get_admin_roles_display }}</span></div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">{% trans "Status" %}</label>
+                <div>
+                    {% if profile_user.is_active %}
+                    <span class="badge bg-success">{% trans "Active" %}</span>
+                    {% else %}
+                    <span class="badge bg-danger">{% trans "Inactive" %}</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">{% trans "Last Login" %}</label>
+                <div>
+                    {% if profile_user.last_login %}
+                    {{ profile_user.last_login|date:"SHORT_DATETIME_FORMAT" }}
+                    {% else %}
+                    {% trans "Never" %}
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">{% trans "Date Joined" %}</label>
+                <div>{{ profile_user.date_joined|date:"SHORT_DATETIME_FORMAT" }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0"><i class="fas fa-chart-simple"></i> {% trans "Data Overview" %}</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            {% for label, count in overview %}
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">{{ label }}</label>
+                <div>{{ count }}</div>
+            </div>
+            {% endfor %}
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">{% trans "Learning Profile" %}</label>
+                <div>
+                    {% if learning_profile %}
+                    <span class="badge bg-success-subtle text-success-emphasis">{% trans "Generated" %}</span>
+                    <span class="small text-muted">{{ learning_profile.last_updated|date:"SHORT_DATETIME_FORMAT" }}</span>
+                    {% else %}
+                    <span class="text-muted">{% trans "Not generated" %}</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label text-muted">{% trans "Merge Records" %}</label>
+                <div>{{ merge_count }}</div>
+            </div>
+            {% if recent_merges %}
+            <div class="col-12">
+                <ul class="list-unstyled small mb-0">
+                    {% for log in recent_merges %}
+                    <li class="mb-1">
+                        <code>{{ log.merged_username }}</code>
+                        <span class="text-muted">{{ log.created_at|date:"SHORT_DATETIME_FORMAT" }}</span>
+                        <code>{{ log.trigger }}</code>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
