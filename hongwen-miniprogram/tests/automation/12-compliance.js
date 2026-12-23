@@ -86,22 +86,16 @@ module.exports = {
     // --- chat page ----------------------------------------------------------
     const chat = await lib.gotoChat(mini);
 
-    const chatAi = await (await chat.$('.chat-ai-notice')).text();
-    lib.assert(chatAi.includes('AI 生成') && chatAi.includes('仅供参考'), `chat AI notice (got "${chatAi}")`);
-
-    // The notice is standing content, so it must survive opening the drawer.
-    await lib.callPageMethod(mini, 'toggleMenu');
-    await lib.waitForData(chat, (d) => d.menuOpen === true, { timeout: 10000, label: 'drawer open' });
-    lib.assert(await chat.$('.chat-ai-notice'), 'chat AI notice still present with the drawer open');
-    await lib.callPageMethod(mini, 'closeMenu');
-    await lib.waitForData(chat, (d) => d.menuOpen === false, { timeout: 10000, label: 'drawer closed' });
+    // The standing AI banner was removed by operator request; the per-bubble
+    // label is the remaining disclosure inside the conversation.
+    lib.assert(!(await chat.$('.chat-ai-notice')), 'chat page carries no standing AI banner');
 
     const messageArea = await chat.$('.message-area');
     lib.assert(messageArea, 'conversation rendered after bootstrap');
     const chatTags = await messageArea.$$('.ai-generated-tag');
     lib.assert(chatTags.length >= 1, `assistant bubbles keep the per-message AI label (got ${chatTags.length})`);
-    evidence.push(await lib.shot(mini, '12-chat-ai-notice'));
-    notes.push(`chat page: standing notice "${chatAi.trim()}" + ${chatTags.length} per-bubble AI labels`);
+    evidence.push(await lib.shot(mini, '12-chat-ai-label'));
+    notes.push(`chat page: no standing banner + ${chatTags.length} per-bubble AI labels`);
 
     return { status: 'PASS', evidence, notes };
   },

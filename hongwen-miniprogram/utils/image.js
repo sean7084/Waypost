@@ -1,4 +1,4 @@
-// Photo capture helper: chooseMedia -> compressImage -> saveFile.
+// Photo / video capture helper: one chooseMedia picker for both media types.
 //
 // Port of miniprogram/utils/image.js. Compression runs at capture time so the
 // upload stays under the backend's 15MB chat cap with room to spare, and so a
@@ -11,6 +11,8 @@
 //   4. saveFile so the path survives until the upload completes
 // Each step falls back to the previous path on failure, so capture never breaks
 // (PNG/HEIC that compressImage won't touch still gets resized or passed through).
+// A video is passed through as picked (WeChat compresses the clip on pick, 60s
+// cap); the backend stores it for a later moderation pass.
 const MAX_LONG_EDGE = 1920; // px - full-HD reviewable, ~300 KB at q80 for 12 MP JPEG
 const QUALITY = 80; // JPEG only; ignored for PNG
 
@@ -60,34 +62,27 @@ async function compressAndSave(tempFilePath) {
   return saveFile(src);
 }
 
-// Pick photos, compress, and persist. Resolves with an array of saved file paths
-// (same order as picked). Rejects on user cancel or genuine picker failure -
-// callers should catch and treat it as a no-op.
-async function pickPhotos({ count = 1, sourceType = ['album', 'camera'] } = {}) {
-  const res = await chooseMedia({
-    count,
-    mediaType: ['image'],
-    sourceType,
-    sizeType: ['compressed'],
-    camera: 'back',
-  });
-  return Promise.all((res.tempFiles || []).map((f) => compressAndSave(f.tempFilePath)));
-}
-
-// Pick one video. Resolves { filePath, thumbPath } and rejects on cancel.
-// WeChat compresses the clip on pick (60s cap); the backend stores it for a later
-// moderation pass. Keep pages/components on this helper, never on wx.chooseMedia.
-async function pickVideo({ sourceType = ['album', 'camera'] } = {}) {
+// Pick one photo or video (camera or album picker decides what it offers).
+// Resolves { mediaType, filePath, previewPath } and rejects on cancel.
+// Photos are compressed and saved; videos pass through with the WeChat thumb.
+// Keep pages/components on this helper, never on wx.chooseMedia.
+async function pickMedia({ sourceType = ['album', 'camera'] } = {}) {
   const res = await chooseMedia({
     count: 1,
-    mediaType: ['video'],
+    mediaType: ['image', 'video'],
     sourceType,
+    sizeType: ['compressed'],
     maxDuration: 60,
     camera: 'back',
   });
   const file = (res.tempFiles || [])[0] || {};
-  if (!file.tempFilePath) throw new Error('chooseMedia returned no video');
-  return { filePath: file.tempFilePath, thumbPath: file.thumbTempFilePath || '' };
+  if (!file.tempFilePath) throw new Error('chooseMedia returned no file');
+  const isVideo = file.fileType === 'video' || /\.(mp4|mov|m4v|3gp)$/i.test(file.tempFilePath);
+  if (isVideo) {
+    return { mediaType: 'video', filePath: file.tempFilePath, previewPath: file.thumbTempFilePath || '' };
+  }
+  const filePath = await compressAndSave(file.tempFilePath);
+  return { mediaType: 'image', filePath, previewPath: filePath };
 }
 
-module.exports = { pickPhotos, pickVideo, compressAndSave, MAX_LONG_EDGE, QUALITY };
+module.exports = { pickMedia, compressAndSave, MAX_LONG_EDGE, QUALITY };

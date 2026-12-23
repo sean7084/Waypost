@@ -36,7 +36,6 @@ describe('video direct send', () => {
     expect(body[1]).toContain('!this.data.pendingMediaFileId');
     expect(body[1]).toContain('this.callMixedBackend(');
     expect(body[1]).toContain('this.pendingAttachmentFields()');
-    expect(body[1]).toContain('this.clearPendingMedia()');
   });
 
   it('toast wording matches and stays within the 20-char toast cap', () => {

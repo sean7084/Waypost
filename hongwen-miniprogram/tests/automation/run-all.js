@@ -141,7 +141,7 @@ function buildReport(results, preview, seedInfo) {
   lines.push('  - [ ] 项 9：相册/拍照真实入口与系统压缩 <=15MB。');
   lines.push('  - [ ] 项 11：刘海屏胶囊按钮不遮挡标题、抽屉顶部对齐目视确认。');
   lines.push('  - [ ] 项 12：全新用户首屏即见「仅限内部员工可使用」与示例问答、无自动跳转；聊天页 AI 说明常驻可见。');
-  lines.push('  - [ ] 项 13：相册/拍摄视频真实入口与系统缩略图。');
+  lines.push('  - [ ] 项 13：「拍照/拍摄视频」「从相册选择照片/视频」真实入口与系统缩略图。');
   lines.push('');
   lines.push('## 复跑');
   lines.push('');
