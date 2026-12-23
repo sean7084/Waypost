@@ -456,6 +456,13 @@ class KBAdminTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(KBDocument.objects.exists())
 
+    def test_upload_accepts_pptx(self):
+        with mock.patch('hongwen.services.kb.ingest.enqueue_document', side_effect=self._fake_enqueue) as enqueue:
+            response = self._upload(name='deck.pptx', content=b'PK\x03\x04fake')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['success_count'], 1)
+        enqueue.assert_called_once()
+
     def test_overwrite_mode_replaces_same_name_document(self):
         doc = KBDocument.objects.create(path='old_guide.txt', source_type='txt', content_hash='h', customer_id=None)
         with mock.patch('hongwen.services.kb.ingest.find_customer_document_by_display_name', return_value=doc) as find, \
@@ -512,6 +519,27 @@ class KBAdminTests(TestCase):
         self.assertEqual(enqueue.call_args.kwargs['existing_document'].pk, doc.pk)
         self.assertEqual(response.json()['documents'][0]['status'], 'pending')
 
+    def test_replace_rejects_unsupported_extension(self):
+        doc = KBDocument.objects.create(path='old.txt', source_type='txt', content_hash='h')
+        response = self.client.post(
+            reverse('hongwen:kb_document_replace', args=[doc.pk]),
+            {'file': SimpleUploadedFile('evil.exe', b'MZ')},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('Unsupported file type', response.json()['detail'])
+        if os.path.isdir(self.kb_dir):
+            self.assertEqual(os.listdir(self.kb_dir), [])
+
+    def test_replace_accepts_pptx(self):
+        doc = KBDocument.objects.create(path='old.pptx', source_type='pptx', content_hash='h')
+        with mock.patch('hongwen.services.kb.ingest.enqueue_document', side_effect=self._fake_enqueue) as enqueue:
+            response = self.client.post(
+                reverse('hongwen:kb_document_replace', args=[doc.pk]),
+                {'file': SimpleUploadedFile('new.pptx', b'PK\x03\x04fresh')},
+            )
+        self.assertEqual(response.status_code, 200)
+        enqueue.assert_called_once()
+
     def test_reindex_endpoint_requeues_and_clears_error(self):
         os.makedirs(self.kb_dir, exist_ok=True)
         with open(os.path.join(self.kb_dir, 'guide.txt'), 'wb') as fh:
@@ -560,6 +588,19 @@ class KBAdminTests(TestCase):
         self.assertEqual(len(response.context['initial_documents']), 1)
         self.assertContains(response, 'kb-initial-documents')
         self.assertContains(response, 'POLL_INTERVAL_MS')
+        self.assertContains(response, 'accept=".pdf,.docx,.doc,.pptx,.ppt,.txt"')
+        self.assertContains(response, 'Supported formats: PDF, DOCX, DOC, PPTX, PPT, TXT.')
+
+    def test_zh_cn_catalog_lists_pptx_formats(self):
+        po_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            'locale', 'zh_CN', 'LC_MESSAGES', 'django.po',
+        )
+        with open(po_path, encoding='utf-8') as fh:
+            catalog = fh.read()
+        self.assertIn('msgid "Supported formats: PDF, DOCX, DOC, PPTX, PPT, TXT."', catalog)
+        self.assertIn('msgstr "支持格式：PDF、DOCX、DOC、PPTX、PPT、TXT。"', catalog)
+        self.assertIn('msgid "Unsupported file type: %(name)s. Use PDF, DOCX, DOC, PPTX, PPT or TXT."', catalog)
 
     def test_non_admin_upload_denied(self):
         self.client.force_login(_plain('kbintruder'))

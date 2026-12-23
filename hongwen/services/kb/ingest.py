@@ -43,7 +43,7 @@ def _iso(value) -> Optional[str]:
 
 
 def _iter_files(sources_dir: str) -> List[str]:
-    supported = {'.pdf', '.docx', '.doc', '.txt'}
+    supported = {'.pdf', '.docx', '.doc', '.pptx', '.ppt', '.txt'}
     out: List[str] = []
     for root, _, files in os.walk(sources_dir):
         for name in files:

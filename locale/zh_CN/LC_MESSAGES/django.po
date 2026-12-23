@@ -8262,8 +8262,8 @@ msgstr "错误："
 msgid "Extracted chunk text - what retrieval actually searches against."
 msgstr "提取出的分块文本——检索实际搜索的内容。"
 
-msgid "Files are queued for indexing. Large PDFs can take several minutes."
-msgstr "文件会加入索引队列。较大的 PDF 可能需要几分钟。"
+msgid "Files are queued for indexing. Large PDFs or decks can take several minutes."
+msgstr "文件会加入索引队列。较大的 PDF 或幻灯片可能需要几分钟。"
 
 msgid "Global"
 msgstr "全局"
@@ -8466,8 +8466,8 @@ msgstr "稳定的客户端标识；微信客户使用 wx_<openid>。"
 msgid "Staff console - test the assistant against the global knowledge base"
 msgstr "员工控制台——基于全局知识库测试助手"
 
-msgid "Supported formats: PDF, DOCX, DOC, TXT."
-msgstr "支持格式：PDF、DOCX、DOC、TXT。"
+msgid "Supported formats: PDF, DOCX, DOC, PPTX, PPT, TXT."
+msgstr "支持格式：PDF、DOCX、DOC、PPTX、PPT、TXT。"
 
 msgid "The account, its chat history and uploads are permanently removed."
 msgstr "该账号及其聊天记录、上传文件将被永久删除。"
@@ -8500,11 +8500,11 @@ msgstr "输入消息后按回车发送……"
 msgid "Unknown"
 msgstr "未知"
 
-msgid "Unsupported file type. Use PDF, DOCX, DOC or TXT."
-msgstr "不支持的文件类型。请使用 PDF、DOCX、DOC 或 TXT。"
+msgid "Unsupported file type. Use PDF, DOCX, DOC, PPTX, PPT or TXT."
+msgstr "不支持的文件类型。请使用 PDF、DOCX、DOC、PPTX、PPT 或 TXT。"
 
-msgid "Unsupported file type: %(name)s. Use PDF, DOCX, DOC or TXT."
-msgstr "不支持的文件类型：%(name)s。请使用 PDF、DOCX、DOC 或 TXT。"
+msgid "Unsupported file type: %(name)s. Use PDF, DOCX, DOC, PPTX, PPT or TXT."
+msgstr "不支持的文件类型：%(name)s。请使用 PDF、DOCX、DOC、PPTX、PPT 或 TXT。"
 
 msgid "Upload Documents"
 msgstr "上传文档"

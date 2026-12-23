@@ -274,6 +274,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 
 | Version | Date | Focus |
 |---------|------|-------|
+| v0.12.1 | December 2026 | KB accepts PPT: `.pptx` parsed natively (slides, tables, pictures with OCR, grouped shapes) and legacy `.ppt` converted via LibreOffice Impress in the worker; upload form and messages list PPTX/PPT |
 | v0.12.0 | December 2026 | Async KB indexing (upload queues, `kb_worker` container indexes); OCR `chi_sim+eng` + per-document image dedup + timeout/downscale; batched embeddings outside the transaction; KB status column, re-index action, polling and non-JSON error guard; existing documents re-queued |
 | v0.11.0 | December 2026 | Delivery label printing (printers app, ZPL/EPL/TSPL, local auto-start tray agent + committed exe, test-page button); mini-program login rework (email/phone/invite, silent openid, 2FA, AppID 40029 fix); EPL2 GT800 ERR01 fix; inspection assign/batch-import/asset-link fixes; passwordless single-use invite, FE-only web-login block, enforced temp passwords |
 | v0.10.0 | December 2026 | Video attachments end to end (picker, upload, playable bubble; clips retained for a later moderation layer); phone-binding fixes (attested mobile carried onto the merge survivor; refresh answers 401 for a deleted user); preflight census gate accepts applied 0030/0031 |
@@ -291,7 +292,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 | v0.4.0 | November 2026 | Hongwen (泓问) customer helpdesk merged into Waypost — native WeChat mini program, RAG chat with SSE, guided triage, staff admin; ams→waypost domain cutover |
 | v0.3.0 | November 2026 | Quotation Excel import with per-line review and rollback, RFQ LLM spend metering/cap, gated OSS media backend, deploy checkpoint + runner-drift hardening, debug-only security guards |
 
-### Current Status (v0.12.0)
+### Current Status (v0.12.1)
 
 #### Fully Operational Features
 
