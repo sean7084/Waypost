@@ -1,6 +1,6 @@
-// Orchestrator for the 12-item DevTools automator harness.
+// Orchestrator for the 13-item DevTools automator harness.
 //
-//   node tests/automation/run-all.js            # run all 12 items
+//   node tests/automation/run-all.js            # run all 13 items
 //   node tests/automation/run-all.js 05 08      # run a subset by key prefix
 //
 // Starts/reuses the harness Django server (:8001, Volcengine embed override),
@@ -26,6 +26,7 @@ const ITEMS = [
   require('./10-refresh'),
   require('./11-header'),
   require('./12-compliance'),
+  require('./13-video-direct'),
 ];
 
 const MINI_DIR = path.resolve(__dirname, '..', '..');
@@ -140,12 +141,13 @@ function buildReport(results, preview, seedInfo) {
   lines.push('  - [ ] 项 9：相册/拍照真实入口与系统压缩 <=15MB。');
   lines.push('  - [ ] 项 11：刘海屏胶囊按钮不遮挡标题、抽屉顶部对齐目视确认。');
   lines.push('  - [ ] 项 12：全新用户首屏即见「仅限内部员工可使用」与示例问答、无自动跳转；聊天页 AI 说明常驻可见。');
+  lines.push('  - [ ] 项 13：相册/拍摄视频真实入口与系统缩略图。');
   lines.push('');
   lines.push('## 复跑');
   lines.push('');
   lines.push('```bash');
   lines.push('cd hongwen-miniprogram');
-  lines.push('node tests/automation/run-all.js          # 全部 12 项');
+  lines.push('node tests/automation/run-all.js          # 全部 13 项');
   lines.push('node tests/automation/run-all.js 05 08    # 子集');
   lines.push('npm test                                  # vitest 纯逻辑仍须绿');
   lines.push('```');

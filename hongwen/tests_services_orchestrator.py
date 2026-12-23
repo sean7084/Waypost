@@ -252,6 +252,21 @@ class OrchestratorMultimodalTests(_CustomerMixin, TestCase):
             orchestrator.prepare_reply_generation(user=self.user, new_message=message, session_id='sess-1')
         self.assertEqual(seen['query'], 'helpdesk image problem')
 
+    def test_video_only_mixed_builds_video_url_part(self):
+        # A video carries its own audio, so the mini program may send one with no
+        # text: mixed content holding only video_file_ids must still build a turn.
+        upload = store_upload_bytes(
+            user=self.user, filename='clip.mp4', data=b'fakevideo',
+            file_type='video', mime_type='video/mp4',
+        )
+        message = self._message(type='mixed', content={'video_file_ids': [upload.file_id]})
+        with mock.patch.object(orchestrator, 'search_kb', return_value=[]):
+            prep = orchestrator.prepare_reply_generation(user=self.user, new_message=message, session_id='sess-1')
+        parts = prep.user_message['content']
+        self.assertTrue(any(p.get('type') == 'video_url' for p in parts))
+        video_part = next(p for p in parts if p.get('type') == 'video_url')
+        self.assertTrue(video_part['video_url']['url'].startswith('data:video/mp4;base64,'))
+
     def test_audio_transcript_feeds_kb_and_message(self):
         upload = store_upload_bytes(user=self.user, filename='voice.mp3', data=b'ID3fake', file_type='audio', mime_type='audio/mpeg')
         message = self._message(type='audio', content={'file_id': upload.file_id})

@@ -661,8 +661,15 @@ class StoreInspectionDetailView(InspectionAccessMixin, DetailView):
         )
         issues = inspection.issues.all().order_by('seq', 'created_at')
         photos = inspection.photos.filter(device__isnull=True).order_by('kind', 'sort_index')
+        # Inspection read access is wider than asset read access, so link only openable assets.
+        device_asset_ids = inspection.devices.exclude(asset__isnull=True).values('asset_id')
+        linkable_asset_ids = set(
+            self.request.user.get_accessible_assets()
+            .filter(pk__in=device_asset_ids).values_list('pk', flat=True)
+        )
         context.update({
             'devices': devices,
+            'linkable_asset_ids': linkable_asset_ids,
             'issues': issues,
             'store_photos': photos,
             'device_total': devices.count(),

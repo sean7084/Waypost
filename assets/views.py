@@ -275,6 +275,9 @@ class AssetListView(LoginRequiredMixin, ListView):
     def _is_drilldown_mode(self):
         return bool((self.request.GET.get('drill_ids') or '').strip())
 
+    def _is_search_mode(self):
+        return bool((self.request.GET.get('search') or '').strip())
+
     def _build_base_queryset(self):
         queryset = _get_accessible_hardware_assets(self.request.user).select_related(
             'category', 'brand', 'model', 'company', 'assigned_to', 'location'
@@ -376,7 +379,7 @@ class AssetListView(LoginRequiredMixin, ListView):
         self._base_queryset = base_queryset
         self._is_drilldown = self._is_drilldown_mode()
 
-        if self._is_drilldown:
+        if self._is_drilldown or self._is_search_mode():
             queryset = base_queryset
         else:
             queryset = base_queryset.exclude(Q(serial_number__isnull=True) | Q(serial_number=''))
@@ -402,7 +405,7 @@ class AssetListView(LoginRequiredMixin, ListView):
         )
 
         base_queryset = getattr(self, '_base_queryset', self._build_base_queryset())
-        if context['is_drilldown']:
+        if context['is_drilldown'] or self._is_search_mode():
             context['grouped_assets'] = []
         else:
             grouped_queryset = base_queryset.filter(Q(serial_number__isnull=True) | Q(serial_number='')).order_by('-created_at')
