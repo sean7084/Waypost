@@ -38,18 +38,18 @@ module.exports = {
     );
     const picked = await mini.evaluate(async () => {
       const image = require('utils/image');
-      const paths = await image.pickPhotos({ count: 1, sourceType: ['album'] });
+      const result = await image.pickMedia({ sourceType: ['album'] });
       const fsm = wx.getFileSystemManager();
-      const p = paths[0];
-      return { path: p, size: fsm.statSync(p).size };
+      return { ...result, size: fsm.statSync(result.filePath).size };
     });
     await mini.restoreWxMethod('chooseMedia');
-    lib.assert(picked.path, 'pickPhotos returned a compressed/saved path');
+    lib.assert(picked.mediaType === 'image', `pickMedia classified the JPEG as image (got ${picked.mediaType})`);
+    lib.assert(picked.filePath, 'pickMedia returned a compressed/saved path');
     lib.assert(picked.size > 0 && picked.size <= 15 * 1024 * 1024, `compressed image <=15MB (${picked.size} bytes)`);
-    notes.push(`chooseMedia(album mock) -> real compressImage/saveFile -> ${picked.path} (${picked.size} bytes <=15MB)`);
+    notes.push(`chooseMedia(album mock) -> real compressImage/saveFile -> ${picked.filePath} (${picked.size} bytes <=15MB)`);
 
     // Real uploadFile through the page handler -> pendingMediaFileId.
-    await lib.callPageMethod(mini, 'onSendMedia', { detail: { filePath: picked.path, previewPath: picked.path, textDraft: '' } });
+    await lib.callPageMethod(mini, 'onSendMedia', { detail: { filePath: picked.filePath, previewPath: picked.previewPath || picked.filePath, textDraft: '' } });
     await lib.waitForData(chat, (d) => Boolean(d.pendingMediaFileId), { timeout: 60000, label: 'upload -> pendingMediaFileId' });
     const pendingId = await chat.data('pendingMediaFileId');
     const pendingType = await chat.data('pendingMediaType');
@@ -72,8 +72,48 @@ module.exports = {
     lib.assert(lastAssistant && String(lastAssistant.content || '').length > 0, 'assistant replied to the mixed turn');
     evidence.push(await lib.shot(mini, '09-mixed-submitted'));
     notes.push(`mixed submit: text + image_file_ids=[${pendingId}] -> type mixed SSE reply (${String(lastAssistant.content).length} chars), pending cleared`);
-    notes.push('MANUAL(真机): 相册/拍照两条真实入口与系统压缩需真机扫码验证。');
 
-    return { status: 'PASS', evidence, notes, manual: ['真机相册/拍照入口 + 系统压缩 <=15MB'] };
+    // The pending strip must clear when the turn lands — not after auto-speak
+    // TTS. Stub playAssistantSpeech to never resolve and send a pending image
+    // with autoSpeakReply: the strip must still clear (voice+attachment case).
+    await mini.mockWxMethod(
+      'chooseMedia',
+      `function(){ return { tempFiles: [{ tempFilePath: ${JSON.stringify(local.path)}, size: ${local.size}, fileType: 'image' }], errMsg: 'chooseMedia:ok' }; }`
+    );
+    const picked2 = await mini.evaluate(async () => {
+      const image = require('utils/image');
+      return image.pickMedia({ sourceType: ['album'] });
+    });
+    await mini.restoreWxMethod('chooseMedia');
+    await lib.callPageMethod(mini, 'onSendMedia', { detail: { filePath: picked2.filePath, previewPath: picked2.previewPath || picked2.filePath, textDraft: '' } });
+    await lib.waitForData(chat, (d) => Boolean(d.pendingMediaFileId), { timeout: 60000, label: 'upload -> pendingMediaFileId (tts case)' });
+    const pendingId2 = await chat.data('pendingMediaFileId');
+    await mini.evaluate(() => {
+      const pages = getCurrentPages();
+      const page = pages[pages.length - 1];
+      page.__origPlayAssistantSpeech = page.playAssistantSpeech;
+      page.playAssistantSpeech = () => new Promise(() => {});
+      return true;
+    });
+    const hungTurn = lib.firePageMethod(mini, 'callMixedBackend', {
+      text: '这张图是什么内容',
+      imageFileIds: [pendingId2],
+      autoSpeakReply: true,
+    });
+    await lib.waitForData(chat, (d) => d.pendingMediaFileId === '', { timeout: 150000, interval: 300, label: 'pending cleared while TTS hangs' });
+    await mini.evaluate(() => {
+      const pages = getCurrentPages();
+      const page = pages[pages.length - 1];
+      page.playAssistantSpeech = page.__origPlayAssistantSpeech;
+      delete page.__origPlayAssistantSpeech;
+      return true;
+    });
+    await hungTurn.catch(() => {});
+    evidence.push(await lib.shot(mini, '09-pending-cleared-tts-hang'));
+    notes.push('pending strip cleared while playAssistantSpeech never resolved (TTS no longer gates the clear)');
+
+    notes.push('MANUAL(真机): 「拍照/拍摄视频」「从相册选择照片/视频」两条真实入口与系统压缩需真机扫码验证。');
+
+    return { status: 'PASS', evidence, notes, manual: ['真机「拍照/拍摄视频」「从相册选择照片/视频」入口 + 系统压缩 <=15MB'] };
   },
 };

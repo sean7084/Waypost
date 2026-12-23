@@ -78,10 +78,6 @@
     </view>
   </view>
 
-  <view class="chat-ai-notice">
-    <text class="notice-text">本服务内容由 AI 生成，仅供参考</text>
-  </view>
-
   <message-list
     class="message-area"
     messages="{{messages}}"

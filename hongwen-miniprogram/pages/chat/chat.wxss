@@ -281,25 +281,6 @@
   font-weight: var(--wp-font-weight-medium);
 }
 
-/* --- AI-generated content notice -----------------------------------------
-   Compliance requires the statement to be present, not to look like an alert.
-   The card chrome made it read as a warning about the conversation, so it is
-   standing small print now. The text node keeps .notice-text (app.wxss pins it
-   at sm), hence the explicit child override rather than dropping the class. */
-.chat-ai-notice {
-  flex: 0 0 auto;
-  margin: 0 var(--wp-space-3) var(--wp-space-2);
-  font-size: var(--wp-font-size-xs);
-  color: var(--wp-color-text-muted);
-  text-align: center;
-}
-
-.chat-ai-notice .notice-text {
-  font-size: var(--wp-font-size-xs);
-  line-height: var(--wp-font-line-base);
-  color: var(--wp-color-text-muted);
-}
-
 /* --- optional phone authorization (sidebar) ------------------------------
    Same outer width, height and left inset family as .sidebar-action /
    .session-item / .sidebar-logout. WeChat's button UA adds auto side margins,
