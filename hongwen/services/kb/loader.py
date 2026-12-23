@@ -1,4 +1,7 @@
-"""KB source-document loading: PDF (PyMuPDF), DOCX (python-docx), TXT, with OCR.
+"""KB source-document loading: PDF (PyMuPDF), DOCX (python-docx), PPTX (python-pptx), TXT, with OCR.
+
+Legacy .ppt decks have no native parser: they are converted to PDF with
+LibreOffice first and then go through the PDF loader.
 
 Port of helpdesk/backend/app/kb/loader.py. Source files are read with plain
 ``open()`` from ``HONGWEN_KB_SOURCES_DIR`` (operator-managed, not media). Extracted
@@ -9,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import tempfile
 import time
 from typing import Any, Dict, List, Literal, Tuple
 
@@ -25,12 +29,16 @@ def sha256_file(path: str) -> str:
     return h.hexdigest()
 
 
-def detect_source_type(path: str) -> Literal['pdf', 'docx', 'txt']:
+def detect_source_type(path: str) -> Literal['pdf', 'docx', 'txt', 'pptx', 'ppt']:
     lower = path.lower()
     if lower.endswith('.pdf'):
         return 'pdf'
     if lower.endswith('.docx') or lower.endswith('.doc'):
         return 'docx'
+    if lower.endswith('.pptx'):
+        return 'pptx'
+    if lower.endswith('.ppt'):
+        return 'ppt'
     if lower.endswith('.txt'):
         return 'txt'
     raise ValueError(f'Unsupported knowledge base file type: {path}')
@@ -172,6 +180,77 @@ def load_docx(path: str) -> List[Dict[str, Any]]:
     return [{'page_or_section': 'docx', 'text': combined_text, 'images': doc_images}]
 
 
+def _iter_pptx_shapes(shapes):
+    """Yield leaf shapes, recursing into group shapes."""
+    from pptx.enum.shapes import MSO_SHAPE_TYPE
+
+    for shape in shapes:
+        if getattr(shape, 'shape_type', None) == MSO_SHAPE_TYPE.GROUP:
+            yield from _iter_pptx_shapes(shape.shapes)
+        else:
+            yield shape
+
+
+def load_pptx(path: str) -> List[Dict[str, Any]]:
+    """Extract slide text, tables and pictures from a PPTX (speaker notes excluded)."""
+    from pptx import Presentation
+    from pptx.enum.shapes import MSO_SHAPE_TYPE
+
+    prs = Presentation(path)
+    segments: List[Dict[str, Any]] = []
+    images = _DocumentImages()
+
+    for slide_idx, slide in enumerate(prs.slides):
+        combined_text = ''
+        slide_images: List[str] = []
+
+        for shape in _iter_pptx_shapes(slide.shapes):
+            # Per-shape isolation: one bad shape must not abort the slide/document.
+            try:
+                if getattr(shape, 'has_text_frame', False):
+                    for paragraph in shape.text_frame.paragraphs:
+                        combined_text += paragraph.text + '\n'
+                if getattr(shape, 'has_table', False):
+                    for row in shape.table.rows:
+                        for cell in row.cells:
+                            combined_text += cell.text + '\n'
+                if getattr(shape, 'shape_type', None) == MSO_SHAPE_TYPE.PICTURE:
+                    img = shape.image
+                    img_path, ocr_text = images.add(img.blob, img.ext)
+                    if img_path not in slide_images:
+                        slide_images.append(img_path)
+                    combined_text += f'\n![screenshot]({img_path})\n'
+
+                    if ocr_text:
+                        combined_text += f'\n[OCR: {ocr_text}]\n'
+            except Exception as exc:
+                logger.warning(
+                    'KB PPTX shape extraction failed on slide %s: %s', slide_idx + 1, exc
+                )
+
+        segments.append({'page_or_section': f'slide_{slide_idx + 1}', 'text': combined_text, 'images': slide_images})
+
+    logger.info(
+        'KB loaded %s: %d slide(s), %d unique image(s), %d duplicate placement(s), OCR %.1fs',
+        path, len(segments), images.unique, images.duplicates, images.ocr_seconds,
+    )
+    return segments
+
+
+def _load_ppt_via_libreoffice(path: str) -> List[Dict[str, Any]]:
+    """Convert a legacy .ppt deck to PDF in a temp dir, then reuse the PDF loader."""
+    from utils.generated_documents import convert_office_to_pdf
+
+    with tempfile.TemporaryDirectory(prefix='kb-ppt-') as tmpdir:
+        converted = convert_office_to_pdf(path, tmpdir)
+        if not converted:
+            raise ValueError(
+                'Legacy .ppt files need LibreOffice Impress to convert; '
+                'conversion failed or LibreOffice is unavailable'
+            )
+        return load_pdf(converted)
+
+
 def load_knowledge_base_document(path: str) -> Tuple[str, List[Dict[str, Any]]]:
     """Return (content_hash, segments); segments carry page_or_section/text/images."""
     source_type = detect_source_type(path)
@@ -183,6 +262,10 @@ def load_knowledge_base_document(path: str) -> Tuple[str, List[Dict[str, Any]]]:
         segments = load_pdf(path)
     elif source_type == 'docx':
         segments = load_docx(path)
+    elif source_type == 'pptx':
+        segments = load_pptx(path)
+    elif source_type == 'ppt':
+        segments = _load_ppt_via_libreoffice(path)
     else:
         raise ValueError('unreachable')
 

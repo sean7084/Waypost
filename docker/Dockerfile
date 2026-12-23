@@ -14,8 +14,10 @@
 #      (quotations/services.py, deliveries/services.py) -> Pango + GDK-Pixbuf.
 #   2. `soffice --headless --convert-to pdf` turns filled xlsx templates into
 #      PDFs (convert_xlsx_to_pdf in quotations/deliveries/invoices) ->
-#      libreoffice-calc. The code returns None when soffice is missing, so a
-#      broken install degrades silently: that is why the build asserts on it.
+#      libreoffice-calc, and converts legacy KB .ppt decks to PDF for the KB
+#      worker -> libreoffice-impress. The xlsx path returns None when soffice is
+#      missing, so a broken install degrades silently: that is why the build
+#      asserts on it.
 #   3. Generated documents carry Chinese text (COMPANY_NAME_ZH is
 #      上海珩际信息科技有限公司) -> fonts-noto-cjk. Without a CJK font both
 #      WeasyPrint and LibreOffice emit empty boxes and nothing errors.
@@ -102,6 +104,8 @@ RUN apt-get update \
         tesseract-ocr-chi-sim \
     && (apt-get install -y --no-install-recommends libreoffice-calc-nogui \
         || apt-get install -y --no-install-recommends libreoffice-calc) \
+    && (apt-get install -y --no-install-recommends libreoffice-impress-nogui \
+        || apt-get install -y --no-install-recommends libreoffice-impress) \
     && rm -rf /var/lib/apt/lists/*
 
 # Assert the native capabilities the app assumes, rather than discovering their

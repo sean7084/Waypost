@@ -67,6 +67,8 @@ class LoaderTests(_KbRootMixin, TestCase):
         self.assertEqual(loader.detect_source_type('a.pdf'), 'pdf')
         self.assertEqual(loader.detect_source_type('a.docx'), 'docx')
         self.assertEqual(loader.detect_source_type('a.doc'), 'docx')
+        self.assertEqual(loader.detect_source_type('a.pptx'), 'pptx')
+        self.assertEqual(loader.detect_source_type('a.ppt'), 'ppt')
         self.assertEqual(loader.detect_source_type('a.txt'), 'txt')
         with self.assertRaises(ValueError):
             loader.detect_source_type('a.xyz')
@@ -231,3 +233,142 @@ class LoaderTests(_KbRootMixin, TestCase):
             _hash, segments = loader.load_knowledge_base_document(path)
         self.assertEqual(len(segments[0]['images']), 1)
         self.assertIn('[OCR: ok]', segments[0]['text'])
+
+    def _pptx_path(self, build, name='deck.pptx'):
+        from pptx import Presentation
+
+        path = os.path.join(self.kb_root, name)
+        prs = Presentation()
+        build(prs)
+        prs.save(path)
+        return path
+
+    def test_load_pptx_extracts_text_table_and_picture(self):
+        import io
+
+        from pptx.util import Inches
+
+        def build(prs):
+            slide = prs.slides.add_slide(prs.slide_layouts[6])
+            box = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(5), Inches(1))
+            box.text_frame.text = '收银打印机离线处理步骤'
+            table = slide.shapes.add_table(2, 2, Inches(1), Inches(2), Inches(5), Inches(1.5)).table
+            table.cell(0, 0).text = '型号'
+            table.cell(1, 0).text = 'HP 9130'
+            slide.shapes.add_picture(io.BytesIO(self._png_bytes()), Inches(1), Inches(4), Inches(1), Inches(1))
+
+        path = self._pptx_path(build)
+        with mock.patch('hongwen.services.utils.ocr.ocr_image_bytes', return_value='截图文字') as fake_ocr:
+            _hash, segments = loader.load_knowledge_base_document(path)
+        self.assertEqual(len(segments), 1)
+        self.assertEqual(segments[0]['page_or_section'], 'slide_1')
+        self.assertIn('收银打印机离线处理步骤', segments[0]['text'])
+        self.assertIn('HP 9130', segments[0]['text'])
+        self.assertIn('[OCR: 截图文字]', segments[0]['text'])
+        self.assertTrue(segments[0]['images'][0].startswith('kb_assets/'))
+        self.assertEqual(fake_ocr.call_count, 1)
+
+    def test_load_pptx_recurses_into_group_shapes(self):
+        import io
+
+        from pptx.util import Inches
+
+        def build(prs):
+            slide = prs.slides.add_slide(prs.slide_layouts[6])
+            group = slide.shapes.add_group_shape()
+            box = group.shapes.add_textbox(Inches(1), Inches(1), Inches(4), Inches(1))
+            box.text_frame.text = '组合内的文字'
+            group.shapes.add_picture(io.BytesIO(self._png_bytes()), Inches(1), Inches(2), Inches(1), Inches(1))
+
+        path = self._pptx_path(build)
+        with mock.patch('hongwen.services.utils.ocr.ocr_image_bytes', return_value='') as fake_ocr:
+            _hash, segments = loader.load_knowledge_base_document(path)
+        self.assertIn('组合内的文字', segments[0]['text'])
+        self.assertEqual(len(segments[0]['images']), 1)
+        self.assertEqual(fake_ocr.call_count, 1)
+
+    def test_load_pptx_dedupes_repeated_images_across_slides(self):
+        import io
+
+        from pptx.util import Inches
+
+        png = self._png_bytes()
+
+        def build(prs):
+            for _ in range(2):
+                slide = prs.slides.add_slide(prs.slide_layouts[6])
+                slide.shapes.add_picture(io.BytesIO(png), Inches(1), Inches(1), Inches(1), Inches(1))
+
+        path = self._pptx_path(build)
+        with mock.patch('hongwen.services.utils.ocr.ocr_image_bytes', return_value='文本') as fake_ocr:
+            _hash, segments = loader.load_knowledge_base_document(path)
+        self.assertEqual([seg['page_or_section'] for seg in segments], ['slide_1', 'slide_2'])
+        self.assertEqual(fake_ocr.call_count, 1)
+        self.assertEqual(segments[0]['images'][0], segments[1]['images'][0])
+        self.assertEqual(len(self._stored_asset_files()), 1)
+
+    def test_load_pptx_isolates_one_bad_image(self):
+        import io
+
+        from pptx.util import Inches
+
+        def build(prs):
+            slide = prs.slides.add_slide(prs.slide_layouts[6])
+            slide.shapes.add_picture(io.BytesIO(self._png_bytes('red')), Inches(1), Inches(1), Inches(1), Inches(1))
+            slide.shapes.add_picture(io.BytesIO(self._png_bytes('blue')), Inches(3), Inches(1), Inches(1), Inches(1))
+
+        path = self._pptx_path(build)
+        calls = {'n': 0}
+        real_save = loader.save_kb_image
+
+        def flaky_save(img_bytes, ext):
+            calls['n'] += 1
+            if calls['n'] == 1:
+                raise RuntimeError('storage down')
+            return real_save(img_bytes, ext)
+
+        with mock.patch('hongwen.services.kb.loader.save_kb_image', side_effect=flaky_save), \
+                mock.patch('hongwen.services.utils.ocr.ocr_image_bytes', return_value='ok'):
+            _hash, segments = loader.load_knowledge_base_document(path)
+        self.assertEqual(len(segments[0]['images']), 1)
+        self.assertIn('[OCR: ok]', segments[0]['text'])
+
+    def _converted_pdf(self, outdir):
+        import fitz
+
+        pdf_path = os.path.join(outdir, 'converted.pdf')
+        doc = fitz.open()
+        page = doc.new_page()
+        page.insert_text((72, 72), 'Legacy deck slide text')
+        doc.save(pdf_path)
+        doc.close()
+        return pdf_path
+
+    def _legacy_ppt_file(self):
+        path = os.path.join(self.kb_root, 'legacy.ppt')
+        with open(path, 'wb') as fh:
+            fh.write(b'legacy-binary')
+        return path
+
+    def test_load_ppt_converts_via_libreoffice(self):
+        path = self._legacy_ppt_file()
+        with mock.patch('utils.generated_documents.convert_office_to_pdf',
+                        side_effect=lambda src, outdir: self._converted_pdf(outdir)) as converter, \
+                mock.patch('hongwen.services.utils.ocr.ocr_image_bytes', return_value=''):
+            _hash, segments = loader.load_knowledge_base_document(path)
+        converter.assert_called_once()
+        self.assertEqual(segments[0]['page_or_section'], 'page_1')
+        self.assertIn('Legacy deck slide text', segments[0]['text'])
+
+    def test_load_ppt_without_libreoffice_fails_with_clear_reason(self):
+        path = self._legacy_ppt_file()
+        with mock.patch('utils.generated_documents.convert_office_to_pdf', return_value=None):
+            with self.assertRaises(ValueError) as ctx:
+                loader.load_knowledge_base_document(path)
+        self.assertIn('LibreOffice', str(ctx.exception))
+
+    def test_convert_office_to_pdf_returns_none_without_soffice(self):
+        from utils import generated_documents
+
+        with mock.patch.object(generated_documents, '_find_soffice_binary', return_value=None):
+            self.assertIsNone(generated_documents.convert_office_to_pdf('x.ppt', self.kb_root))

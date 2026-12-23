@@ -85,6 +85,49 @@ def convert_xlsx_to_pdf(xlsx_path):
     return pdf_path if pdf_path.exists() else None
 
 
+def convert_office_to_pdf(src_path, outdir):
+    """Convert an Office document to PDF into ``outdir``; return the path or None.
+
+    Same never-raise contract as ``convert_xlsx_to_pdf`` - the KB worker turns a
+    None into a visible FAILED document instead of an empty one. ``outdir`` must
+    be OUTSIDE kb_sources: a converted artifact left beside the source would be
+    picked up as a second document by the KB directory walkers.
+
+    A per-conversion ``UserInstallation`` profile keeps this off the
+    single-instance lock that the web workers' invoice conversions share.
+    """
+    soffice = _find_soffice_binary()
+    if not soffice:
+        return None
+
+    src_path = Path(src_path)
+    outdir = Path(outdir)
+    profile_uri = (outdir / 'lo_profile').as_uri()
+
+    try:
+        subprocess.run(
+            [
+                soffice,
+                f'-env:UserInstallation={profile_uri}',
+                '--headless',
+                '--convert-to',
+                'pdf',
+                '--outdir',
+                str(outdir),
+                str(src_path),
+            ],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=120,
+        )
+    except Exception:
+        return None
+
+    pdf_path = outdir / (src_path.stem + '.pdf')
+    return pdf_path if pdf_path.exists() else None
+
+
 @contextmanager
 def generated_document_dir(prefix='document') -> Iterator[Path]:
     """Yield an empty directory for generated documents, removed on exit.

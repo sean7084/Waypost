@@ -24,6 +24,7 @@ cryptography==50.0.1  # Fernet field encryption for stored mailbox/SMTP credenti
 
 # Hongwen (泓问) helpdesk services: KB ingestion, multimodal LLM providers, OCR.
 # PyMuPDF renders PDF pages / extracts embedded images; python-docx reads DOCX;
+# python-pptx reads PPTX (legacy .ppt is converted with LibreOffice Impress);
 # pytesseract OCRs KB screenshots (needs the tesseract-ocr system binary);
 # websockets drives the DashScope / Volcengine streaming TTS protocols (sync client).
 # PyMuPDF is bumped from the helpdesk's 1.24.9 to 1.27.2.2 for cp310-abi3 wheels
@@ -31,6 +32,7 @@ cryptography==50.0.1  # Fernet field encryption for stored mailbox/SMTP credenti
 # pytesseract 0.3.13 likewise drops the pkgutil.find_loader import removed in 3.14.
 PyMuPDF==1.27.2.2
 python-docx==1.1.2
+python-pptx==1.0.2
 pytesseract==0.3.13
 websockets==16.0
 
