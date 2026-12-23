@@ -2459,6 +2459,24 @@ msgstr "下钻模式：仅显示单个资产。"
 msgid "Back to Full List"
 msgstr "返回完整列表"
 
+msgid "Batch Edit Assets"
+msgstr "批量编辑资产"
+
+msgid "Search & Filters"
+msgstr "搜索和筛选"
+
+msgid "All Models"
+msgstr "所有型号"
+
+msgid "Matching assets"
+msgstr "命中资产"
+
+msgid "Filter by assignee name..."
+msgstr "按使用人姓名筛选…"
+
+msgid "Filter by location name or code..."
+msgstr "按地点名称或编号筛选…"
+
 msgid "Batch Edit Selected Assets"
 msgstr "批量编辑所选资产"
 
