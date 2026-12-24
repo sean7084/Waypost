@@ -571,6 +571,20 @@ class AssetDetailView(LoginRequiredMixin, DetailView):
         context['audit_logs'] = AssetActivityLog.objects.filter(
             asset=asset
         ).select_related('user').order_by('-created_at')[:10]
+
+        # Latest inspection overall/serial photo for this asset (slot display).
+        from inspections.models import InspectionPhoto
+        asset_photos = (
+            InspectionPhoto.objects
+            .filter(device__asset=asset,
+                    kind__in=[InspectionPhoto.Kind.OVERALL, InspectionPhoto.Kind.SERIAL])
+            .select_related('store_inspection')
+            .order_by('-store_inspection__inspection_date', '-created_at')
+        )
+        context['overall_photo'] = next(
+            (p for p in asset_photos if p.kind == InspectionPhoto.Kind.OVERALL), None)
+        context['serial_photo'] = next(
+            (p for p in asset_photos if p.kind == InspectionPhoto.Kind.SERIAL), None)
         
         return context
 

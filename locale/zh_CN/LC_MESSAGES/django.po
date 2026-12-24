@@ -9556,3 +9556,15 @@ msgstr "所选文件超过 %(limit)s MB 的上传上限。"
 
 msgid "Uploaded files exceed the %(limit)s MB limit."
 msgstr "上传文件超过 %(limit)s MB 的上限。"
+
+msgid "Overall Photo"
+msgstr "整体照片"
+
+msgid "Serial Number Photo"
+msgstr "序列号照片"
+
+msgid "Asset ID Photo"
+msgstr "资产编号照片"
+
+msgid "No photo yet"
+msgstr "暂无照片"

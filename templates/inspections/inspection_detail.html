@@ -233,6 +233,7 @@
                                 <li class="form-check"><input class="form-check-input col-toggle" type="checkbox" data-col="specs" id="cSpecs" checked><label class="form-check-label small" for="cSpecs">{% trans "CPU/Mem/HDD" %}</label></li>
                                 <li class="form-check"><input class="form-check-input col-toggle" type="checkbox" data-col="cfree" id="cFree" checked><label class="form-check-label small" for="cFree">{% trans "C Free" %}</label></li>
                                 <li class="form-check"><input class="form-check-input col-toggle" type="checkbox" data-col="comment" id="cComment" checked><label class="form-check-label small" for="cComment">{% trans "Comment" %}</label></li>
+                                <li class="form-check"><input class="form-check-input col-toggle" type="checkbox" data-col="photos" id="cPhotos" checked><label class="form-check-label small" for="cPhotos">{% trans "Photos" %}</label></li>
                             </ul>
                         </div>
                     </div>
@@ -257,6 +258,7 @@
                                     <th>{% trans "Tag" %}</th>
                                     <th data-col="comment">{% trans "Comment" %}</th>
                                     <th>{% trans "Collected" %}</th>
+                                    <th data-col="photos">{% trans "Photos" %}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -299,6 +301,20 @@
                                     <td class="small" data-col="comment">{{ device.comment|truncatechars:40|default:"-" }}</td>
                                     <td class="small text-muted">
                                         {% if device.collected_at %}{{ device.collected_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}-{% endif %}
+                                    </td>
+                                    <td class="small" data-col="photos">
+                                        {% with dphotos=device.photos.all %}
+                                        {% if dphotos %}
+                                        <div class="d-flex gap-1">
+                                            {% for photo in dphotos %}
+                                            <a href="{{ photo.image.url }}" target="_blank" title="{{ photo.get_kind_display }}">
+                                                <img src="{{ photo.thumbnail_url }}" alt="{{ photo.get_kind_display }}"
+                                                     class="rounded border" style="height: 40px; width: 40px; object-fit: cover;">
+                                            </a>
+                                            {% endfor %}
+                                        </div>
+                                        {% else %}<span class="text-muted">-</span>{% endif %}
+                                        {% endwith %}
                                     </td>
                                 </tr>
                                 {% endfor %}

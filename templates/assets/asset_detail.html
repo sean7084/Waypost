@@ -310,20 +310,53 @@
             <div class="card mb-4">
                 <div class="card-header">
                     <h5 class="card-title mb-0">
-                        <i class="fas fa-image"></i> {% trans "Asset Image" %}
+                        <i class="fas fa-images"></i> {% trans "Inspection Photos" %}
                     </h5>
                 </div>
-                <div class="card-body text-center">
-                    {% if asset.photo %}
+                <div class="card-body">
+                    <div class="mb-3">
+                        <div class="small text-muted mb-1">{% trans "Overall Photo" %}</div>
+                        {% if overall_photo %}
+                        <a href="{{ overall_photo.image.url }}" target="_blank">
+                            <img src="{{ overall_photo.thumbnail_url }}" class="img-fluid rounded border" style="width: 100%; max-height: 200px; object-fit: cover;" alt="{% trans 'Overall Photo' %}">
+                        </a>
+                        <div class="small text-muted mt-1">{{ overall_photo.store_inspection.inspection_date|date:"Y-m-d" }} · {{ overall_photo.store_inspection.store_name }}</div>
+                        {% elif asset.photo %}
                         <img src="{{ asset.photo.url }}" class="asset-image" alt="{{ asset.asset_number }}">
-                    {% else %}
-                        <div class="d-flex align-items-center justify-content-center" style="height: 300px; background: var(--wp-color-surface-sunken); border-radius: 8px;">
+                        {% else %}
+                        <div class="d-flex align-items-center justify-content-center" style="height: 140px; background: var(--wp-color-surface-sunken); border-radius: 8px;">
                             <div class="text-center">
-                                <i class="fas fa-camera fa-3x text-muted mb-2"></i>
-                                <p class="text-muted">{% trans "No image available" %}</p>
+                                <i class="fas fa-camera fa-2x text-muted mb-2"></i>
+                                <p class="text-muted small mb-0">{% trans "No photo yet" %}</p>
                             </div>
                         </div>
-                    {% endif %}
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <div class="small text-muted mb-1">{% trans "Serial Number Photo" %}</div>
+                        {% if serial_photo %}
+                        <a href="{{ serial_photo.image.url }}" target="_blank">
+                            <img src="{{ serial_photo.thumbnail_url }}" class="img-fluid rounded border" style="width: 100%; max-height: 200px; object-fit: cover;" alt="{% trans 'Serial Number Photo' %}">
+                        </a>
+                        <div class="small text-muted mt-1">{{ serial_photo.store_inspection.inspection_date|date:"Y-m-d" }} · {{ serial_photo.store_inspection.store_name }}</div>
+                        {% else %}
+                        <div class="d-flex align-items-center justify-content-center" style="height: 140px; background: var(--wp-color-surface-sunken); border-radius: 8px;">
+                            <div class="text-center">
+                                <i class="fas fa-camera fa-2x text-muted mb-2"></i>
+                                <p class="text-muted small mb-0">{% trans "No photo yet" %}</p>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <div class="small text-muted mb-1">{% trans "Asset ID Photo" %}</div>
+                        <div class="d-flex align-items-center justify-content-center" style="height: 140px; background: var(--wp-color-surface-sunken); border-radius: 8px;">
+                            <div class="text-center">
+                                <i class="fas fa-camera fa-2x text-muted mb-2"></i>
+                                <p class="text-muted small mb-0">{% trans "No photo yet" %}</p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
