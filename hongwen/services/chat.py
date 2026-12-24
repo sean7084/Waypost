@@ -31,6 +31,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
+from urllib.parse import unquote
 
 from accounts.models import WeChatIdentity
 from companies.models import Company
@@ -414,52 +415,80 @@ def _normalize_meta_attachments(meta: Dict[str, Any]) -> Dict[str, Any]:
     return {**meta, 'attachments': normalized}
 
 
-def serialize_page_chat_history(messages: List[Message], *, user=None) -> List[Dict[str, Any]]:
-    """Text rows for the admin console; voice turns carry a playable content block.
+def _staff_media_url(value: str) -> str:
+    """Map a customer /api/uploads/<rel> URL to the staff media path route."""
+    raw = str(value or '').strip()
+    if not raw.startswith('/api/uploads/'):
+        return raw
+    relative = unquote(raw[len('/api/uploads/'):].split('?', 1)[0]).strip('/')
+    if not relative:
+        return raw
+    return reverse('hongwen:admin_media_path', kwargs={'relative_path': relative})
 
-    The console renders audio with <audio> + transcription, so audio rows mirror
-    the mini program's frontend shape except filePath points at the staff media
-    route (the customer /api/uploads route rejects profile-less staff accounts).
+
+def _page_media_row(row: Dict[str, Any]) -> Dict[str, Any]:
+    row_type = str(row.get('type') or 'text')
+    if row_type in ('image', 'video', 'audio'):
+        content = dict(row.get('content') or {})
+        for key in ('filePath', 'previewPath'):
+            if content.get(key):
+                content[key] = _staff_media_url(content[key])
+        if row_type == 'audio' and content.get('filePath'):
+            content['playable'] = True
+        return {
+            'id': str(row.get('id') or ''),
+            'role': row.get('role') or 'user',
+            'type': row_type,
+            'text': '',
+            'content': content,
+            'meta': {},
+        }
+    text = _message_payload_text(row.get('content')) or str(row.get('content') or '')
+    return {
+        'id': str(row.get('id') or ''),
+        'role': row.get('role') or 'user',
+        'text': text,
+        'meta': {},
+    }
+
+
+def _rewrite_meta_attachment_urls(meta: Dict[str, Any]) -> Dict[str, Any]:
+    attachments = meta.get('attachments')
+    if not isinstance(attachments, list):
+        return meta
+    rewritten = []
+    for item in attachments:
+        if isinstance(item, dict) and item.get('url'):
+            item = {**item, 'url': _staff_media_url(item['url'])}
+        rewritten.append(item)
+    return {**meta, 'attachments': rewritten}
+
+
+def serialize_page_chat_history(messages: List[Message], *, user=None) -> List[Dict[str, Any]]:
+    """Staff console history: the mini program's expanded media rows with staff URLs.
+
+    User turns expand like the customer frontend (image / audio / video / text
+    rows); every media URL is rewritten to the admin-gated media route (the
+    customer /api/uploads route rejects profile-less staff accounts). Assistant
+    rows keep the legacy {id, role, text, meta} shape with attachment URLs
+    rewritten the same way.
     """
     upload_lookup = _build_upload_lookup(user, messages) if user is not None else {}
     history: List[Dict[str, Any]] = []
     for message in messages:
-        parsed = _deserialize_message_content(message)
-        meta = parsed.get('meta', {}) if isinstance(parsed, dict) and isinstance(parsed.get('meta'), dict) else {}
-        entry = {
-            'id': str(message.id),
-            'role': message.role,
-            'text': _history_summary_text(message),
-            'meta': _normalize_meta_attachments(meta),
-        }
-        audio_content = _page_audio_content(message, upload_lookup)
-        if audio_content:
-            entry['type'] = 'audio'
-            entry['content'] = audio_content
-        history.append(entry)
+        if str(message.role or '') == 'assistant':
+            parsed = _deserialize_message_content(message)
+            meta = parsed.get('meta', {}) if isinstance(parsed, dict) and isinstance(parsed.get('meta'), dict) else {}
+            history.append({
+                'id': str(message.id),
+                'role': 'assistant',
+                'text': _history_summary_text(message),
+                'meta': _rewrite_meta_attachment_urls(_normalize_meta_attachments(meta)),
+            })
+            continue
+        for row in _serialize_frontend_user_message(message, upload_lookup=upload_lookup):
+            history.append(_page_media_row(row))
     return history
-
-
-def _page_audio_content(message: Message, upload_lookup: Dict[str, UploadFile]) -> Optional[Dict[str, Any]]:
-    if str(message.role or '') != 'user':
-        return None
-    payload = _message_payload(message)
-    if not isinstance(payload, dict):
-        return None
-    normalized_type = str(message.type or 'text')
-    if normalized_type == 'audio':
-        audio_fid = str(payload.get('audio_file_id') or payload.get('file_id') or '').strip()
-    elif normalized_type == 'mixed' and payload.get('audio_file_id'):
-        audio_fid = str(payload.get('audio_file_id') or '').strip()
-    else:
-        return None
-    if not audio_fid or audio_fid not in upload_lookup:
-        return None
-    content = _frontend_audio_content(payload, upload_lookup)
-    content['file_id'] = audio_fid
-    content['filePath'] = reverse('hongwen:admin_media', kwargs={'file_id': audio_fid})
-    content['playable'] = True
-    return content
 
 
 def serialize_frontend_chat_history(user, messages: List[Message]) -> List[Dict[str, Any]]:

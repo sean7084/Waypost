@@ -22,6 +22,7 @@ urlpatterns = [
     path('chatbot/sessions/<str:session_id>/rename/', views.HongwenChatSessionRenameView.as_view(), name='chat_session_rename'),
     path('chatbot/sessions/<str:session_id>/delete/', views.HongwenChatSessionDeleteView.as_view(), name='chat_session_delete'),
     # Staff-gated media stream for the console's voice playback (<audio src>).
+    path('media/path/<path:relative_path>/', views.HongwenAdminMediaPathView.as_view(), name='admin_media_path'),
     path('media/<str:file_id>/', views.HongwenAdminMediaView.as_view(), name='admin_media'),
 
 

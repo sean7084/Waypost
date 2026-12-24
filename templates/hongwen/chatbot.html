@@ -68,6 +68,17 @@
         width: 100%;
         max-width: 360px;
     }
+    .wq-user-image {
+        display: block;
+        max-width: 220px;
+        border-radius: var(--wp-radius-md);
+        border: 1px solid var(--wp-color-border);
+    }
+    .wq-user-video {
+        display: block;
+        max-width: 320px;
+        border-radius: var(--wp-radius-md);
+    }
     .wq-audio-transcript {
         margin-top: var(--wp-space-1);
         font-size: var(--wp-font-size-sm);
@@ -268,6 +279,16 @@
     var STREAM_URL = "{% url 'hongwen:chat_stream' %}";
     var REGEN_URL = "{% url 'hongwen:chat_regenerate_stream' %}";
     var UPLOAD_BASE = '/api/uploads/';
+    var ADMIN_MEDIA_PATH_BASE = "{% url 'hongwen:admin_media_path' relative_path='placeholder' %}".replace(/placeholder\/?$/, '');
+    function staffUrl(value) {
+        var raw = String(value || '').trim();
+        if (!raw) { return raw; }
+        if (raw.indexOf(UPLOAD_BASE) === 0) {
+            var rel = raw.slice(UPLOAD_BASE.length).split('?')[0].replace(/^\/+/, '');
+            return ADMIN_MEDIA_PATH_BASE + rel;
+        }
+        return raw;
+    }
     var IS_OWN_CONSOLE = {{ is_own_console|yesno:"true,false" }};
     var MSG = {
         sending: "{% trans 'Sending...' %}",
@@ -368,30 +389,59 @@
             return escaped.replace(/!\[.*?\]\(.*?\)/g, '');
         }
         return escaped.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, function (match, alt, path) {
-            return '<img class="wq-inline-image" src="' + UPLOAD_BASE + encodeURI(path) + '" alt="' + alt + '">';
+            return '<img class="wq-inline-image" src="' + staffUrl(UPLOAD_BASE + encodeURI(path)) + '" alt="' + alt + '">';
         });
     }
 
-    function updateMessageElement(element, text, meta, audio) {
+    function updateMessageElement(element, text, meta, media) {
         var body = element.querySelector('.wq-msg-body');
-        if (audio && audio.filePath) {
-            element.querySelectorAll('.wq-attachment-grid, .wq-msg-sources, .wq-quick-replies, .wq-assistant-actions, .wq-audio, .wq-audio-transcript').forEach(function (node) {
-                node.remove();
-            });
-            body.innerHTML = '';
-            var player = document.createElement('audio');
-            player.className = 'wq-audio';
-            player.controls = true;
-            player.preload = 'none';
-            player.src = String(audio.filePath);
-            element.appendChild(player);
-            var transcriptText = String(audio.transcription || '').trim();
-            var transcript = document.createElement('div');
-            transcript.className = 'wq-audio-transcript' + (transcriptText ? '' : ' text-muted');
-            transcript.textContent = transcriptText || MSG.audioNoTranscript;
-            element.appendChild(transcript);
-            scrollDown();
-            return;
+        if (media && media.content) {
+            var content = media.content;
+            if (media.type === 'audio' && content.filePath) {
+                element.querySelectorAll('.wq-attachment-grid, .wq-msg-sources, .wq-quick-replies, .wq-assistant-actions, .wq-audio, .wq-audio-transcript, .wq-user-image, .wq-user-video').forEach(function (node) {
+                    node.remove();
+                });
+                body.innerHTML = '';
+                var player = document.createElement('audio');
+                player.className = 'wq-audio';
+                player.controls = true;
+                player.preload = 'none';
+                player.src = staffUrl(String(content.filePath));
+                element.appendChild(player);
+                var transcriptText = String(content.transcription || '').trim();
+                var transcript = document.createElement('div');
+                transcript.className = 'wq-audio-transcript' + (transcriptText ? '' : ' text-muted');
+                transcript.textContent = transcriptText || MSG.audioNoTranscript;
+                element.appendChild(transcript);
+                scrollDown();
+                return;
+            }
+            if (media.type === 'image' && content.filePath) {
+                element.querySelectorAll('.wq-attachment-grid, .wq-msg-sources, .wq-quick-replies, .wq-assistant-actions, .wq-audio, .wq-audio-transcript, .wq-user-image, .wq-user-video').forEach(function (node) {
+                    node.remove();
+                });
+                body.innerHTML = '';
+                var img = document.createElement('img');
+                img.className = 'wq-user-image';
+                img.src = staffUrl(String(content.filePath));
+                element.appendChild(img);
+                scrollDown();
+                return;
+            }
+            if (media.type === 'video' && content.filePath) {
+                element.querySelectorAll('.wq-attachment-grid, .wq-msg-sources, .wq-quick-replies, .wq-assistant-actions, .wq-audio, .wq-audio-transcript, .wq-user-image, .wq-user-video').forEach(function (node) {
+                    node.remove();
+                });
+                body.innerHTML = '';
+                var video = document.createElement('video');
+                video.className = 'wq-user-video';
+                video.controls = true;
+                video.preload = 'none';
+                video.src = staffUrl(String(content.filePath));
+                element.appendChild(video);
+                scrollDown();
+                return;
+            }
         }
         var attachments = element.classList.contains('wq-msg-assistant') ? imageAttachments(meta) : [];
         body.innerHTML = renderText(text, attachments.length > 0);
@@ -408,7 +458,7 @@
             title.textContent = MSG.attachmentsTitle;
             element.appendChild(title);
             attachments.forEach(function (attachment) {
-                var href = attachment.url || (UPLOAD_BASE + String(attachment.path || ''));
+                var href = staffUrl(attachment.url || (UPLOAD_BASE + String(attachment.path || '')));
                 var card = document.createElement('a');
                 card.className = 'wq-attachment-card';
                 card.href = href;
@@ -459,18 +509,18 @@
         scrollDown();
     }
 
-    function buildMessageElement(role, text, meta, audio) {
+    function buildMessageElement(role, text, meta, media) {
         var element = document.createElement('div');
         element.className = 'wq-msg ' + (role === 'user' ? 'wq-msg-user' : 'wq-msg-assistant');
         var body = document.createElement('div');
         body.className = 'wq-msg-body';
         element.appendChild(body);
-        updateMessageElement(element, text, meta, audio);
+        updateMessageElement(element, text, meta, media);
         return element;
     }
 
-    function appendMessage(role, text, meta, audio) {
-        var element = buildMessageElement(role, text, meta, audio);
+    function appendMessage(role, text, meta, media) {
+        var element = buildMessageElement(role, text, meta, media);
         stream.appendChild(element);
         scrollDown();
         return element;
@@ -733,8 +783,10 @@
         var role = item && item.role === 'user' ? 'user' : 'assistant';
         var text = item && item.text != null ? String(item.text) : '';
         var meta = item && item.meta && typeof item.meta === 'object' ? item.meta : null;
-        var audio = item && item.type === 'audio' && item.content && typeof item.content === 'object' ? item.content : null;
-        var element = appendMessage(role, text, meta, audio);
+        var media = (item && ['image', 'video', 'audio'].indexOf(item.type) >= 0 && item.content && typeof item.content === 'object')
+            ? { type: item.type, content: item.content }
+            : null;
+        var element = appendMessage(role, text, meta, media);
         if (role === 'assistant' && hasUserMessages) {
             setLatestAssistant(element, meta);
         }
