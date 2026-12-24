@@ -427,3 +427,26 @@ class VolcengineClientTests(TestCase):
         self.assertEqual(vecs, [[0.1, 0.2]])
         args, _ = session.return_value.post.call_args
         self.assertIn('/embeddings/multimodal', args[0])
+
+
+class DashscopeMultimodalEmbedTests(TestCase):
+    def test_embed_multimodal_posts_contents_and_parses_output(self):
+        body = {'output': {'embeddings': [
+            {'index': 1, 'embedding': [0.3, 0.4]},
+            {'index': 0, 'embedding': [0.1, 0.2]},
+        ]}}
+        with override_settings(QWEN_API_KEY='k'), mock.patch.object(dashscope_client, '_get_session') as session:
+            session.return_value.post.return_value = FakeResponse(body)
+            vectors = dashscope_client.embed_multimodal(
+                model='qwen3-vl-embedding',
+                contents=[{'text': '黑屏'}, {'image': 'data:image/png;base64,xx'}],
+                dimension=1536, enable_fusion=True,
+            )
+        self.assertEqual(vectors, [[0.1, 0.2], [0.3, 0.4]])
+        args, kwargs = session.return_value.post.call_args
+        self.assertIn('/multimodal-embedding/multimodal-embedding', args[0])
+        payload = kwargs['json']
+        self.assertEqual(payload['model'], 'qwen3-vl-embedding')
+        self.assertEqual(payload['input']['contents'], [{'text': '黑屏'}, {'image': 'data:image/png;base64,xx'}])
+        self.assertEqual(payload['parameters']['dimension'], 1536)
+        self.assertTrue(payload['parameters']['enable_fusion'])

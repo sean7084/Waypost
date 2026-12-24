@@ -232,7 +232,8 @@ class OrchestratorMultimodalTests(_CustomerMixin, TestCase):
     def test_image_message_builds_image_url_part(self):
         upload = store_upload_bytes(user=self.user, filename='shot.png', data=self._png_bytes(), file_type='image', mime_type='image/png')
         message = self._message(type='image', content={'file_id': upload.file_id})
-        with mock.patch.object(orchestrator, 'search_kb', return_value=[]):
+        with mock.patch.object(orchestrator, 'kb_embed_contents', side_effect=RuntimeError('no embed')), \
+             mock.patch.object(orchestrator, 'search_kb', return_value=[]):
             prep = orchestrator.prepare_reply_generation(user=self.user, new_message=message, session_id='sess-1')
         parts = prep.user_message['content']
         self.assertTrue(any(p.get('type') == 'image_url' for p in parts))
@@ -248,9 +249,61 @@ class OrchestratorMultimodalTests(_CustomerMixin, TestCase):
             seen['query'] = kwargs['query']
             return []
 
-        with mock.patch.object(orchestrator, 'search_kb', side_effect=capture_search):
+        with mock.patch.object(orchestrator, 'kb_embed_contents', side_effect=RuntimeError('no embed')), \
+             mock.patch.object(orchestrator, 'search_kb', side_effect=capture_search):
             orchestrator.prepare_reply_generation(user=self.user, new_message=message, session_id='sess-1')
         self.assertEqual(seen['query'], 'helpdesk image problem')
+
+    def test_image_query_uses_image_embedding_vector(self):
+        upload = store_upload_bytes(user=self.user, filename='shot.png', data=self._png_bytes(), file_type='image', mime_type='image/png')
+        message = self._message(type='image', content={'file_id': upload.file_id})
+        captured = {}
+
+        def fake_embed(contents, enable_fusion=False):
+            captured['contents'] = contents
+            captured['fusion'] = enable_fusion
+            return [[0.1] * 1536]
+
+        def fake_search(q_vec, **kwargs):
+            captured['vec'] = q_vec
+            return []
+
+        with mock.patch.object(orchestrator, 'kb_embed_contents', side_effect=fake_embed), \
+             mock.patch.object(orchestrator, 'search_kb_by_vector', side_effect=fake_search), \
+             mock.patch.object(orchestrator, 'search_kb') as text_search:
+            orchestrator.prepare_reply_generation(user=self.user, new_message=message, session_id='sess-1')
+        text_search.assert_not_called()
+        self.assertEqual(captured['vec'], [0.1] * 1536)
+        self.assertFalse(captured['fusion'])
+        self.assertEqual(captured['contents'][0]['image'][:22], 'data:image/png;base64,')
+
+    def test_mixed_text_image_uses_fused_query(self):
+        upload = store_upload_bytes(user=self.user, filename='shot.png', data=self._png_bytes(), file_type='image', mime_type='image/png')
+        message = self._message(type='mixed', content={'text': '设备故障', 'image_file_ids': [upload.file_id]})
+        captured = {}
+
+        def fake_embed(contents, enable_fusion=False):
+            captured['contents'] = contents
+            captured['fusion'] = enable_fusion
+            return [[0.2] * 1536]
+
+        with mock.patch.object(orchestrator, 'kb_embed_contents', side_effect=fake_embed), \
+             mock.patch.object(orchestrator, 'search_kb_by_vector', return_value=[]), \
+             mock.patch.object(orchestrator, 'search_kb') as text_search:
+            orchestrator.prepare_reply_generation(user=self.user, new_message=message, session_id='sess-1')
+        text_search.assert_not_called()
+        self.assertTrue(captured['fusion'])
+        self.assertEqual(captured['contents'][0], {'text': '设备故障'})
+        self.assertEqual(captured['contents'][1]['image'][:22], 'data:image/png;base64,')
+
+    def test_image_embed_failure_falls_back_to_text_query(self):
+        upload = store_upload_bytes(user=self.user, filename='shot.png', data=self._png_bytes(), file_type='image', mime_type='image/png')
+        message = self._message(type='image', content={'file_id': upload.file_id})
+        with mock.patch.object(orchestrator, 'kb_embed_contents', side_effect=RuntimeError('down')), \
+             mock.patch.object(orchestrator, 'search_kb', return_value=[]) as text_search:
+            orchestrator.prepare_reply_generation(user=self.user, new_message=message, session_id='sess-1')
+        text_search.assert_called_once()
+        self.assertEqual(text_search.call_args.kwargs['query'], 'helpdesk image problem')
 
     def test_video_only_mixed_builds_video_url_part(self):
         # A video carries its own audio, so the mini program may send one with no
@@ -367,14 +420,21 @@ class KnowledgeBaseDisplayFloorTests(_CustomerMixin, TestCase):
                 user=self.user, new_message=self._message(), session_id='sess-1',
             )
 
-    def test_low_score_passages_are_hidden_from_sources_and_attachments(self):
-        prep = self._prep_with_scores([0.2, 0.1])
+    def test_low_outlier_is_dropped_from_display_and_context(self):
+        prep = self._prep_with_scores([0.8, 0.5, 0.2])
+        self.assertTrue(prep.base_meta['used_knowledge_base'])
+        self.assertEqual(prep.base_meta['knowledge_sources'], ['doc0.pdf'])
+        self.assertEqual(len(prep.base_meta['attachments']), 1)
+        guidance = json.loads(prep.guidance_payload['content'])
+        kb = guidance['guidance_payload']['knowledge_base']
+        self.assertEqual([entry['source'] for entry in kb], ['doc0.pdf'])
+
+    def test_close_scores_are_all_kept(self):
+        prep = self._prep_with_scores([0.55, 0.50])
+        self.assertEqual(prep.base_meta['knowledge_sources'], ['doc0.pdf', 'doc1.pdf'])
+
+    def test_all_below_absolute_floor_hides_everything(self):
+        prep = self._prep_with_scores([0.15, 0.10])
         self.assertFalse(prep.base_meta['used_knowledge_base'])
         self.assertEqual(prep.base_meta['knowledge_sources'], [])
         self.assertEqual(prep.base_meta['attachments'], [])
-
-    def test_high_score_passages_stay_visible(self):
-        prep = self._prep_with_scores([0.8])
-        self.assertTrue(prep.base_meta['used_knowledge_base'])
-        self.assertEqual(prep.base_meta['knowledge_sources'], ['doc0.pdf'])
-        self.assertTrue(prep.base_meta['attachments'])

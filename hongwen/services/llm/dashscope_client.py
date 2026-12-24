@@ -26,6 +26,7 @@ from hongwen.services.utils.file_store import build_protected_upload_url
 DASHSCOPE_COMPATIBLE_BASE_URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1'
 DASHSCOPE_CHAT_URL = f'{DASHSCOPE_COMPATIBLE_BASE_URL}/chat/completions'
 DASHSCOPE_EMBED_URL = f'{DASHSCOPE_COMPATIBLE_BASE_URL}/embeddings'
+DASHSCOPE_MULTIMODAL_EMBED_URL = 'https://dashscope.aliyuncs.com/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding'
 DASHSCOPE_GENERATION_URL = 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation'
 DASHSCOPE_REALTIME_TTS_URL = 'wss://dashscope.aliyuncs.com/api-ws/v1/inference'
 
@@ -124,6 +125,10 @@ def _raise_for_status(response: requests.Response, *, action: str, model: str) -
 
 def _resolve_embed_url() -> str:
     return _setting('QWEN_EMBED_URL') or DASHSCOPE_EMBED_URL
+
+
+def _resolve_multimodal_embed_url() -> str:
+    return _setting('QWEN_MULTIMODAL_EMBED_URL') or DASHSCOPE_MULTIMODAL_EMBED_URL
 
 
 def _resolve_generation_url(candidate: str | None) -> str:
@@ -254,6 +259,41 @@ def embed_text(*, model: str, texts: List[str]) -> List[List[float]]:
     # API); stable sort keeps a no-op for single-text callers.
     items = sorted(data['data'], key=lambda item: item.get('index', 0))
     return [item['embedding'] for item in items]
+
+
+def embed_multimodal(
+    *, model: str, contents: List[Dict[str, Any]], dimension: Optional[int] = None,
+    enable_fusion: bool = False,
+) -> List[List[float]]:
+    """DashScope native multimodal embedding (qwen3-vl-embedding etc.).
+
+    ``contents`` items are ``{'text': ...}`` or ``{'image': <data-url-or-url>}``;
+    with ``enable_fusion`` all contents collapse into one fused vector.
+    """
+    params: Dict[str, Any] = {}
+    if dimension:
+        params['dimension'] = int(dimension)
+    if enable_fusion:
+        params['enable_fusion'] = True
+    payload: Dict[str, Any] = {'model': model, 'input': {'contents': contents}}
+    if params:
+        payload['parameters'] = params
+    response = _get_session().post(
+        _resolve_multimodal_embed_url(), headers=_headers(), json=payload, timeout=_DEFAULT_TIMEOUT,
+    )
+    _raise_for_status(response, action='Multimodal embedding', model=model)
+    body = response.json()
+    output = body.get('output') or body.get('result') or {}
+    embeddings = output.get('embeddings') if isinstance(output, dict) else None
+    if not isinstance(embeddings, list) or not embeddings:
+        raise RuntimeError(f"Multimodal embedding failed for model '{model}': empty response")
+    vectors: List[List[float]] = []
+    for item in sorted(embeddings, key=lambda entry: entry.get('index', 0) if isinstance(entry, dict) else 0):
+        vector = item.get('embedding') if isinstance(item, dict) else None
+        if not isinstance(vector, list) or not vector:
+            raise RuntimeError(f"Multimodal embedding failed for model '{model}': malformed embedding")
+        vectors.append([float(value) for value in vector])
+    return vectors
 
 
 def transcribe_audio(*, model: str, file_path: str, language: str | None = None) -> str:
