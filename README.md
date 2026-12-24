@@ -274,6 +274,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 
 | Version | Date | Focus |
 |---------|------|-------|
+| v0.12.3 | December 2026 | KB upload 413 fix: dedicated 200m nginx body cap for the two KB multipart routes (20m elsewhere), page states the limit, client pre-check and server-side rejection |
 | v0.12.2 | December 2026 | Triage media answers: photo/voice uploads mid-round are classified against the current step instead of defaulting to escalate; no more false `resolved` without analysing the upload |
 | v0.12.1 | December 2026 | KB accepts PPT: `.pptx` parsed natively (slides, tables, pictures with OCR, grouped shapes) and legacy `.ppt` converted via LibreOffice Impress in the worker; upload form and messages list PPTX/PPT |
 | v0.12.0 | December 2026 | Async KB indexing (upload queues, `kb_worker` container indexes); OCR `chi_sim+eng` + per-document image dedup + timeout/downscale; batched embeddings outside the transaction; KB status column, re-index action, polling and non-JSON error guard; existing documents re-queued |
@@ -292,7 +293,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 | v0.4.0 | November 2026 | Hongwen (泓问) customer helpdesk merged into Waypost — native WeChat mini program, RAG chat with SSE, guided triage, staff admin; ams→waypost domain cutover |
 | v0.3.0 | November 2026 | Quotation Excel import with per-line review and rollback, RFQ LLM spend metering/cap, gated OSS media backend, deploy checkpoint + runner-drift hardening, debug-only security guards |
 
-### Current Status (v0.12.2)
+### Current Status (v0.12.3)
 
 #### Fully Operational Features
 

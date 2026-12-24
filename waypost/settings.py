@@ -556,6 +556,10 @@ MEDIA_ROOT = BASE_DIR / 'media'
 HONGWEN_PRIVATE_MEDIA_ROOT = os.environ.get('HONGWEN_PRIVATE_MEDIA_ROOT') or str(BASE_DIR / 'private_media')
 HONGWEN_KB_SOURCES_DIR = os.environ.get('HONGWEN_KB_SOURCES_DIR') or str(BASE_DIR / 'kb_sources')
 HONGWEN_TRIAGE_ENABLED = _env_bool('HONGWEN_TRIAGE_ENABLED', True)
+# Largest KB upload body accepted per request (sum of all files in one multipart
+# POST). Must match the KB regex location in docker/nginx/waypost.conf; the KB
+# page shows this number and tests/test_nginx_conf.py asserts they agree.
+HONGWEN_KB_MAX_UPLOAD_MB = 200
 
 # Legacy helpdesk data import (PR7, hongwen/management/commands/import_helpdesk.py).
 # Both empty in development; the command refuses to run without a DSN. The DSN
