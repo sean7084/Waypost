@@ -370,6 +370,7 @@ changes `hongwen/services/triage/seed.py` or `template_files/hongwen/kb_sources/
 docker compose exec -T app python manage.py seed_hongwen_triage      # upsert playbooks + re-embed symptoms
 docker compose exec -T app python manage.py seed_hongwen_global_kb   # copy bundled .txt into kb_sources + ingest as GLOBAL
 docker compose exec -T app python manage.py backfill_hongwen_transcripts  # ASR-fill empty UploadFile.transcription (old voice notes)
+docker compose exec -T app python manage.py reembed_hongwen_kb       # re-queue every KB document (re-embed with current model)
 ```
 
 - `seed_hongwen_triage` rebuilds every shipped playbook's steps (step indices
@@ -381,6 +382,39 @@ docker compose exec -T app python manage.py backfill_hongwen_transcripts  # ASR-
   `docker compose exec -T app python manage.py index_kb --once` or the KB page.
 - The escalation text change ships as a normal data migration
   (`hongwen/0012_hotline_escalation_text`), so it needs no manual step.
+
+### 11a. Host `template_files` mount sync (`prompt_packs` + `kb_sources`)
+
+`/app/template_files` is a bind mount of
+`${WAYPOST_DATA_DIR:-/home/deploy/waypost-data}/template_files` (ro) and it
+**overlays — hides — the copy baked into the image**. A `git checkout` deploy
+does not update it. When the repo adds/changes `template_files/hongwen/*`
+(prompt packs, bundled KB docs), copy them into the host dir as `deploy`:
+
+```bash
+mkdir -p /home/deploy/waypost-data/template_files/hongwen
+cp -r /srv/waypost/app/template_files/hongwen/prompt_packs /home/deploy/waypost-data/template_files/hongwen/
+cp -r /srv/waypost/app/template_files/hongwen/kb_sources /home/deploy/waypost-data/template_files/hongwen/
+```
+
+If the host `template_files/` is empty, `load_prompt_pack` silently falls back
+to the built-in default sections in `hongwen/services/llm/prompts.py` and
+`seed_hongwen_global_kb` fails with "Bundled KB directory not found".
+
+### 11b. Switching the embedding model (e.g. to `qwen/qwen3-vl-embedding`)
+
+1. Set `PRIMARY_EMBED_MODEL=qwen/qwen3-vl-embedding` in the host `.env`
+   (`/srv/waypost/app/.env`) and recreate the app with the deployed TAG
+   (`TAG=vX.Y.Z docker compose up -d --force-recreate --no-build app`) — never
+   a bare `up` (it resolves to the stale `:latest` image).
+2. Verify a text embed returns 1536 dims and the model is reachable.
+3. `docker compose exec -T app python manage.py reembed_hongwen_kb` — queues
+   every document; `kb_worker` rewrites all chunks with the new model. Search
+   is degraded until the worker finishes; confirm `index_kb --once` shows no
+   pending rows and spot-check retrieval.
+   (Switching embedding models changes the vector space: existing chunks are
+   incompatible until re-embedded; rollback means restoring the old model +
+   re-running `reembed_hongwen_kb` again.)
 
 ## Related
 

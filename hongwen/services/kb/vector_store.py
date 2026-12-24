@@ -26,7 +26,8 @@ from django.db.models import Q
 
 from companies.models import Company
 from hongwen.models import KBChunk, KBDocument
-from hongwen.services.llm.model_selector import select_primary_embed_ref
+from hongwen.services.llm.model_selector import is_multimodal_embed_model, select_primary_embed_ref
+from hongwen.services.llm.provider_router import embed_contents as provider_embed_contents
 from hongwen.services.llm.provider_router import embed_text
 
 EMBEDDING_DIMENSION = 1536
@@ -67,10 +68,17 @@ def embed_texts(texts: List[str]) -> List[List[float]]:
     if not texts:
         return []
     model = select_primary_embed_ref().qualified_name
+    multimodal = is_multimodal_embed_model(model)
     out: List[List[float]] = []
     for start in range(0, len(texts), EMBED_BATCH_SIZE):
         batch = texts[start:start + EMBED_BATCH_SIZE]
-        embeddings = embed_text(model=model, texts=batch)
+        if multimodal:
+            embeddings = provider_embed_contents(
+                model=model, contents=[{'text': str(t or '')} for t in batch],
+                dimension=EMBEDDING_DIMENSION,
+            )
+        else:
+            embeddings = embed_text(model=model, texts=batch)
         if len(embeddings) != len(batch):
             raise RuntimeError(f'Embedding response size mismatch: sent {len(batch)}, got {len(embeddings)}')
         out.extend(_coerce_embedding_dimension(vec) for vec in embeddings)
@@ -79,6 +87,21 @@ def embed_texts(texts: List[str]) -> List[List[float]]:
 
 def embed_query(query: str) -> List[float]:
     return embed_texts([query])[0]
+
+
+def embed_contents(contents: List[Dict[str, Any]], *, enable_fusion: bool = False) -> List[List[float]]:
+    """Embed mixed text/image contents with the configured primary embedding model."""
+    model = select_primary_embed_ref().qualified_name
+    vectors = provider_embed_contents(
+        model=model, contents=contents, dimension=EMBEDDING_DIMENSION, enable_fusion=enable_fusion,
+    )
+    return [_coerce_embedding_dimension(vec) for vec in vectors]
+
+
+def embed_image(image_path: str) -> List[float]:
+    from hongwen.services.utils.image_utils import encode_image_as_data_url
+    _, data_url = encode_image_as_data_url(image_path)
+    return embed_contents([{'image': data_url}])[0]
 
 
 def _customer_scope(scope_ids) -> Q:
@@ -152,13 +175,17 @@ def _search_sqlite(q_vec: List[float], scope_ids, top_k: int) -> List[Dict[str, 
     return ranked[:top_k]
 
 
+def search_kb_by_vector(q_vec: List[float], *, customer_id: Optional[int] = None, top_k: int = 5) -> List[Dict[str, Any]]:
+    """Search with a precomputed query embedding (text or image/fused vector)."""
+    scope_ids = Company.kb_scope_ids(customer_id)
+    if connection.vendor == 'postgresql':
+        return _search_postgres(q_vec, scope_ids, top_k)
+    return _search_sqlite(q_vec, scope_ids, top_k)
+
+
 def search_kb(*, query: str, customer_id: Optional[int] = None, top_k: int = 5) -> List[Dict[str, Any]]:
     """Return passages sorted by descending relevance, scoped to the customer."""
     if not query.strip():
         return []
 
-    q_vec = embed_query(query)
-    scope_ids = Company.kb_scope_ids(customer_id)
-    if connection.vendor == 'postgresql':
-        return _search_postgres(q_vec, scope_ids, top_k)
-    return _search_sqlite(q_vec, scope_ids, top_k)
+    return search_kb_by_vector(embed_query(query), customer_id=customer_id, top_k=top_k)

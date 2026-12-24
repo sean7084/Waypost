@@ -179,6 +179,18 @@ def embed_text(*, model: str, texts: List[str]) -> List[List[float]]:
     raise RuntimeError(f"Embedding provider '{model_ref.provider}' is not implemented yet")
 
 
+def embed_contents(
+    *, model: str, contents: List[Dict[str, Any]], dimension: Optional[int] = None,
+    enable_fusion: bool = False,
+) -> List[List[float]]:
+    model_ref = parse_model_ref(model)
+    if model_ref.provider == 'dashscope':
+        return dashscope_client.embed_multimodal(
+            model=model_ref.model_id, contents=contents, dimension=dimension, enable_fusion=enable_fusion,
+        )
+    raise RuntimeError(f"Multimodal embedding provider '{model_ref.provider}' is not implemented yet")
+
+
 def transcribe_audio(
     *, model: str, file_path: str, language: str | None = None, public_file_url: str | None = None,
 ) -> str:

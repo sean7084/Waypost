@@ -331,3 +331,39 @@ class ChunkSpecTests(TestCase):
         specs = ingest._build_chunk_specs(path='doc.pdf', segments=segments)
         self.assertEqual([spec['page_or_section'] for spec in specs], ['page_1', 'page_3'])
         self.assertTrue(all(spec['chunk_type'] == 'text' for spec in specs))
+
+
+class MultimodalEmbedRoutingTests(TestCase):
+    def test_text_embed_uses_multimodal_endpoint_when_primary_is_vl(self):
+        vec = [0.1] * vector_store.EMBEDDING_DIMENSION
+        with mock.patch.object(vector_store, 'select_primary_embed_ref') as ref, \
+             mock.patch.object(vector_store, 'provider_embed_contents', return_value=[vec, vec]) as mc, \
+             mock.patch.object(vector_store, 'embed_text') as legacy:
+            ref.return_value.qualified_name = 'qwen/qwen3-vl-embedding'
+            out = vector_store.embed_texts(['a', 'b'])
+        legacy.assert_not_called()
+        self.assertEqual(out, [vec, vec])
+        kwargs = mc.call_args.kwargs
+        self.assertEqual(kwargs['contents'], [{'text': 'a'}, {'text': 'b'}])
+        self.assertEqual(kwargs['dimension'], vector_store.EMBEDDING_DIMENSION)
+
+    def test_text_embed_keeps_legacy_path_for_text_model(self):
+        with mock.patch.object(vector_store, 'select_primary_embed_ref') as ref, \
+             mock.patch.object(vector_store, 'provider_embed_contents') as mc, \
+             mock.patch.object(vector_store, 'embed_text', return_value=[[0.5] * 4]) as legacy:
+            ref.return_value.qualified_name = 'dashscope/text-embedding-v4'
+            out = vector_store.embed_texts(['a'])
+        mc.assert_not_called()
+        legacy.assert_called_once()
+        self.assertEqual(out, [[0.5, 0.5, 0.5, 0.5] + [0.0] * (vector_store.EMBEDDING_DIMENSION - 4)])
+
+    def test_embed_contents_forwards_image_and_fusion(self):
+        vec = [0.2] * vector_store.EMBEDDING_DIMENSION
+        with mock.patch.object(vector_store, 'select_primary_embed_ref') as ref, \
+             mock.patch.object(vector_store, 'provider_embed_contents', return_value=[vec]) as mc:
+            ref.return_value.qualified_name = 'qwen/qwen3-vl-embedding'
+            out = vector_store.embed_contents([{'image': 'data:image/png;base64,xxx'}], enable_fusion=True)
+        self.assertEqual(out, [vec])
+        kwargs = mc.call_args.kwargs
+        self.assertTrue(kwargs['enable_fusion'])
+        self.assertEqual(kwargs['contents'], [{'image': 'data:image/png;base64,xxx'}])

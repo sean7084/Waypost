@@ -30,7 +30,7 @@ from django.core.files.base import ContentFile
 
 from hongwen.models import Message, UploadFile, UserProfile
 from hongwen.services.kb.paths import resolve_stored_path
-from hongwen.services.kb.vector_store import search_kb
+from hongwen.services.kb.vector_store import embed_contents as kb_embed_contents, search_kb, search_kb_by_vector
 from hongwen.services.llm.model_selector import (
     select_backup_asr_ref,
     select_fallback_omni_ref,
@@ -57,9 +57,12 @@ from hongwen.services.utils.video_utils import encode_video_as_base64
 
 logger = logging.getLogger(__name__)
 
-# Minimum base retrieval score for a KB passage to be SHOWN (sources list +
-# related-screenshot attachments). The LLM still sees the full passage list.
-KB_DISPLAY_SCORE_FLOOR = 0.35
+# Display relevance gate: keep passages whose base cosine score is within
+# KB_DISPLAY_SCORE_MARGIN of the best hit, with an absolute floor for image /
+# fused queries whose cross-modal scores sit lower (measured ~0.3-0.7).
+# `relevant_kb` feeds the sources list, related screenshots AND the LLM context.
+KB_DISPLAY_SCORE_FLOOR = 0.20
+KB_DISPLAY_SCORE_MARGIN = 0.10
 
 
 @dataclass
@@ -159,6 +162,39 @@ def _search_knowledge_base(*, query: str, customer_id: Optional[int], top_k: int
     except Exception:
         logger.exception('Knowledge-base search failed; answering without knowledge-base passages')
         return [], True
+
+
+def _search_knowledge_base_by_vector(
+    q_vec: List[float], *, customer_id: Optional[int], top_k: int,
+) -> Tuple[List[Dict[str, Any]], bool]:
+    try:
+        return search_kb_by_vector(q_vec, customer_id=customer_id, top_k=top_k), False
+    except Exception:
+        logger.exception('Knowledge-base vector search failed; answering without knowledge-base passages')
+        return [], True
+
+
+def _embed_image_query(image_paths: List[str], text: str) -> Optional[List[float]]:
+    """Query vector from the user's image (fused with text when both are present).
+
+    qwen3-vl-embedding places images and text in one vector space, so an image
+    query can retrieve text chunks directly. Returns None on any failure so the
+    caller can fall back to the text query.
+    """
+    paths = [str(p) for p in image_paths if p][:1]
+    if not paths:
+        return None
+    try:
+        contents: List[Dict[str, Any]] = []
+        if (text or '').strip() and text.strip() != 'helpdesk image problem':
+            contents.append({'text': text.strip()})
+        _, data_url = encode_image_as_data_url(paths[0])
+        contents.append({'image': data_url})
+        vectors = kb_embed_contents(contents, enable_fusion=len(contents) > 1)
+        return vectors[0] if vectors else None
+    except Exception:
+        logger.warning('Image query embedding failed; falling back to text KB query', exc_info=True)
+        return None
 
 
 def _rerank_knowledge_base(query: str, knowledge_base: List[Dict[str, Any]], *, limit: int) -> List[Dict[str, Any]]:
@@ -518,8 +554,12 @@ def prepare_reply_generation(*, user, new_message: Message, session_id: Optional
             user, new_message.type, message_content, temp_files,
         )
 
-        if has_images and not (kb_query_text or '').strip():
-            kb_query_text = 'helpdesk image problem'
+        query_vector: Optional[List[float]] = None
+        if has_images:
+            image_paths = list((latest_input.get('images') or {}).get('file_paths') or [])
+            query_vector = _embed_image_query(image_paths, kb_query_text)
+            if query_vector is None and not (kb_query_text or '').strip():
+                kb_query_text = 'helpdesk image problem'
 
         transcript: Optional[str] = None
         if has_audio:
@@ -542,21 +582,25 @@ def prepare_reply_generation(*, user, new_message: Message, session_id: Optional
             if audio_fid:
                 UploadFile.objects.filter(user=user, file_id=audio_fid).update(transcription=transcript)
 
-        knowledge_base_candidates, kb_unavailable = _search_knowledge_base(
-            query=kb_query_text or '', customer_id=_customer_id(user), top_k=40,
-        ) if (kb_query_text or has_images) else ([], False)
+        if query_vector is not None:
+            knowledge_base_candidates, kb_unavailable = _search_knowledge_base_by_vector(
+                query_vector, customer_id=_customer_id(user), top_k=40,
+            )
+        else:
+            knowledge_base_candidates, kb_unavailable = _search_knowledge_base(
+                query=kb_query_text or '', customer_id=_customer_id(user), top_k=40,
+            ) if (kb_query_text or has_images) else ([], False)
         knowledge_base = _rerank_knowledge_base(kb_query_text or '', knowledge_base_candidates, limit=5)
-        # Display-only relevance floor: low-scoring passages (e.g. an access-control
-        # manual surfacing for a monitor black-screen query) still ride along in the
-        # LLM context, but must not be shown as sources / "related screenshots".
-        display_kb = [entry for entry in knowledge_base if float(entry.get('score') or 0.0) >= KB_DISPLAY_SCORE_FLOOR]
-        kb_attachments = _build_kb_attachments(display_kb)
+        top_score = max((float(entry.get('score') or 0.0) for entry in knowledge_base), default=0.0)
+        cutoff = max(KB_DISPLAY_SCORE_FLOOR, top_score - KB_DISPLAY_SCORE_MARGIN)
+        relevant_kb = [entry for entry in knowledge_base if float(entry.get('score') or 0.0) >= cutoff]
+        kb_attachments = _build_kb_attachments(relevant_kb)
 
         conversation_history = _build_conversation_history(user, session_id=session_id, limit=20)
         llm_user_input = {
             'conversation_history': conversation_history,
             'user_profile': user_profile,
-            'knowledge_base': knowledge_base,
+            'knowledge_base': relevant_kb,
         }
 
         user_msg_for_multimodal = _build_unified_multimodal_user_message(
@@ -584,12 +628,12 @@ def prepare_reply_generation(*, user, new_message: Message, session_id: Optional
         primary_model=primary_model,
         fallback_model=fallback_model,
         user_profile=user_profile,
-        knowledge_base=knowledge_base,
+        knowledge_base=relevant_kb,
         kb_attachments=kb_attachments,
         user_message=user_msg_for_multimodal,
         guidance_payload=guidance_payload,
         base_meta=_build_reply_meta(
-            knowledge_base=display_kb, kb_attachments=kb_attachments,
+            knowledge_base=relevant_kb, kb_attachments=kb_attachments,
             primary_model=primary_model, fallback_model=fallback_model,
             kb_unavailable=kb_unavailable,
         ),
