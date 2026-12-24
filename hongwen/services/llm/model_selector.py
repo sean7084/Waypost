@@ -157,6 +157,14 @@ def select_primary_embed_ref() -> ProviderModelRef:
     return _primary_embed_ref()
 
 
+def is_multimodal_embed_model(model: str) -> bool:
+    """True for embedding models that take text+image contents (VL/vision embedding)."""
+    normalized = str(model or '').strip().lower()
+    if '/' in normalized:
+        normalized = normalized.rsplit('/', 1)[-1]
+    return any(token in normalized for token in ('vl-embedding', 'embedding-vision', 'multimodal-embedding'))
+
+
 def select_backup_embed_ref() -> ProviderModelRef:
     return _backup_embed_ref()
 
