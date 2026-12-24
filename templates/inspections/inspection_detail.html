@@ -161,19 +161,20 @@
                 </div>
                 <div class="card-body">
                     <dl class="row small mb-3">
-                        <dt class="col-5">{% trans "Assigned" %}</dt>
-                        <dd class="col-7">{{ inspection.engineer.get_display_name|default:"-" }}</dd>
                         {% if inspection.engineer %}
+                        <dt class="col-5">{% trans "Assigned" %}</dt>
+                        <dd class="col-7">{{ inspection.engineer.get_display_name }}</dd>
                         <dt class="col-5">{% trans "Phone" %}</dt>
                         <dd class="col-7">{{ inspection.engineer.phone_number|default:"-" }}</dd>
-                        <dt class="col-5">{% trans "Invite Code" %}</dt>
-                        <dd class="col-7"><code>{{ inspection.engineer.invite_code|default:"-" }}</code></dd>
                         <dt class="col-5">{% trans "Rating" %}</dt>
                         <dd class="col-7">{{ inspection.engineer.fe_rating|default:"-" }} / 5</dd>
                         {% if inspection.engineer.fe_notes %}
                         <dt class="col-5">{% trans "Notes" %}</dt>
                         <dd class="col-7">{{ inspection.engineer.fe_notes|truncatechars:120 }}</dd>
                         {% endif %}
+                        {% else %}
+                        <dt class="col-5">{% trans "Status" %}</dt>
+                        <dd class="col-7"><span class="badge bg-secondary">{% trans "Unassigned" %}</span></dd>
                         {% endif %}
                     </dl>
                     <form method="post" action="{% url 'inspections:assign_fe' inspection.id %}" id="fe-assign-form" class="row g-2">
@@ -225,7 +226,7 @@
                         <span class="text-muted small">{{ device_collected }} / {{ device_total }} {% trans "inspected" %}</span>
                         <div class="dropdown">
                             <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                                {% trans "Columns" %}
+                                {% trans "Customize View" %}
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end p-2" id="colChooser">
                                 <li class="form-check"><input class="form-check-input col-toggle" type="checkbox" data-col="version" id="cVersion" checked><label class="form-check-label small" for="cVersion">{% trans "Version" %}</label></li>
@@ -233,6 +234,7 @@
                                 <li class="form-check"><input class="form-check-input col-toggle" type="checkbox" data-col="specs" id="cSpecs" checked><label class="form-check-label small" for="cSpecs">{% trans "CPU/Mem/HDD" %}</label></li>
                                 <li class="form-check"><input class="form-check-input col-toggle" type="checkbox" data-col="cfree" id="cFree" checked><label class="form-check-label small" for="cFree">{% trans "C Free" %}</label></li>
                                 <li class="form-check"><input class="form-check-input col-toggle" type="checkbox" data-col="comment" id="cComment" checked><label class="form-check-label small" for="cComment">{% trans "Comment" %}</label></li>
+                                <li class="form-check"><input class="form-check-input col-toggle" type="checkbox" data-col="photos" id="cPhotos" checked><label class="form-check-label small" for="cPhotos">{% trans "Photos" %}</label></li>
                             </ul>
                         </div>
                     </div>
@@ -257,6 +259,7 @@
                                     <th>{% trans "Tag" %}</th>
                                     <th data-col="comment">{% trans "Comment" %}</th>
                                     <th>{% trans "Collected" %}</th>
+                                    <th data-col="photos">{% trans "Photos" %}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -299,6 +302,20 @@
                                     <td class="small" data-col="comment">{{ device.comment|truncatechars:40|default:"-" }}</td>
                                     <td class="small text-muted">
                                         {% if device.collected_at %}{{ device.collected_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}-{% endif %}
+                                    </td>
+                                    <td class="small" data-col="photos">
+                                        {% with dphotos=device.photos.all %}
+                                        {% if dphotos %}
+                                        <div class="d-flex gap-1">
+                                            {% for photo in dphotos %}
+                                            <a href="{{ photo.image.url }}" target="_blank" title="{{ photo.get_kind_display }}">
+                                                <img src="{{ photo.thumbnail_url }}" alt="{{ photo.get_kind_display }}"
+                                                     class="rounded border" style="height: 40px; width: 40px; object-fit: cover;">
+                                            </a>
+                                            {% endfor %}
+                                        </div>
+                                        {% else %}<span class="text-muted">-</span>{% endif %}
+                                        {% endwith %}
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -412,6 +429,10 @@
 
 {% block extra_css %}
 <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+<style>
+    /* 吸顶表头只属于其滚动容器，必须低于页面级浮层，否则会盖住列选择弹窗。 */
+    thead.sticky-top { z-index: var(--wp-z-raised); }
+</style>
 {% endblock %}
 
 {% block extra_js %}
@@ -461,7 +482,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const ts = new TomSelect(sel, {
         options: FE_OPTIONS, items: [], valueField: 'id', labelField: 'label', searchField: ['label'],
         create: true, createOnBlur: false, persist: false, maxOptions: 200,
-        placeholder: '{% trans "Chinese name / phone / WeChat id / invite code" %}',
+        placeholder: '{% trans "Chinese name or phone number" %}',
         render: {
             // create is enabled, so option_create is the only hint; an empty
             // no_results avoids a second "not found" row on top of it.

@@ -18,9 +18,9 @@ from accounts.models import AdminRole
 from assets.models import Asset, AssetBrand, AssetCategory
 from companies.models import Company, Location
 from inspections.forms import AssetListExportForm, InspectionBatchByBrandForm
-from inspections.models import InspectionBatch, InspectionDevice, StoreInspection
+from inspections.models import InspectionBatch, InspectionDevice, InspectionPhoto, StoreInspection
 from inspections.services.asset_list_export import export_asset_list
-from tests.storage import IsolatedMediaTestCase
+from tests.storage import IsolatedMediaTestCase, png_bytes
 
 User = get_user_model()
 
@@ -487,6 +487,57 @@ class InspectionDeviceAssetLinkTests(InspectionFrontendTestBase):
         self.device.save(update_fields=['asset_id_text'])
         self.client.force_login(self.superadmin)
         self.assertContains(self._detail(), self.detail_url, count=1)
+
+
+class InspectionDevicePhotoColumnTests(InspectionFrontendTestBase):
+    """The device table renders a Photos column with each device's photos."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.inspection = StoreInspection.objects.create(
+            company=cls.company, location=cls.locations[0],
+            jda_code='22001', brand_name='Gucci', store_name='Store1',
+            inspection_date=date.today(), engineer=cls.engineer,
+            status=StoreInspection.Status.PLANNED,
+        )
+        cls.with_photo = InspectionDevice.objects.create(
+            store_inspection=cls.inspection, client_device_uid='d1',
+            category='Desktop', brand_model='Lenovo-M70Q', sn='PCWITH',
+        )
+        cls.without_photo = InspectionDevice.objects.create(
+            store_inspection=cls.inspection, client_device_uid='d2',
+            category='Desktop', brand_model='Lenovo-M70Q', sn='PCNONE',
+        )
+
+    def _detail(self):
+        self.client.force_login(self.superadmin)
+        return self.client.get(reverse('inspections:inspection_detail', args=[self.inspection.id]))
+
+    def test_photos_column_lists_device_photos(self):
+        overall = InspectionPhoto.objects.create(
+            store_inspection=self.inspection, device=self.with_photo,
+            kind=InspectionPhoto.Kind.OVERALL, sort_index=0,
+            image=SimpleUploadedFile('overall.png', png_bytes()),
+        )
+        serial = InspectionPhoto.objects.create(
+            store_inspection=self.inspection, device=self.with_photo,
+            kind=InspectionPhoto.Kind.SERIAL, sort_index=1,
+            image=SimpleUploadedFile('serial.png', png_bytes()),
+        )
+        response = self._detail()
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-col="photos"')
+        self.assertContains(response, 'id="cPhotos"')
+        self.assertContains(response, overall.thumbnail_url)
+        self.assertContains(response, serial.thumbnail_url)
+
+    def test_device_without_photos_renders_placeholder(self):
+        response = self._detail()
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<td class="small" data-col="photos">', count=2)
+        self.assertNotContains(response, 'title="Device Overall"')
+        self.assertNotContains(response, 'title="Serial Number"')
 
 
 # -- navigation gating -------------------------------------------------------

@@ -2052,3 +2052,21 @@ msgid ""
 "A user with that username already exists. Check the user directory (it now "
 "lists Hongwen customer accounts too) before creating another."
 msgstr "该用户名已存在。创建前请先在用户目录中查找（目录现已包含泓问客户账号）。"
+
+msgid "Photos"
+msgstr "照片"
+
+msgid "Inspection Photos"
+msgstr "巡检照片"
+
+msgid "Overall Photo"
+msgstr "整体照片"
+
+msgid "Serial Number Photo"
+msgstr "序列号照片"
+
+msgid "Asset ID Photo"
+msgstr "资产编号照片"
+
+msgid "No photo yet"
+msgstr "暂无照片"

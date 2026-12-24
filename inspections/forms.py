@@ -371,10 +371,10 @@ class EngineerAssignForm(forms.Form):
     query = forms.CharField(
         required=False,
         label=_('Field Engineer'),
-        help_text=_('Match by Chinese name, phone number, WeChat id, or invite code.'),
-        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': _('e.g. 张三 / 13800000000 / invite code')}),
+        help_text=_('Match by Chinese name or phone number.'),
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': _('e.g. 张三 / 13800000000')}),
     )
-    engineer_id = forms.IntegerField(required=False)
+    engineer_id = forms.UUIDField(required=False)
 
     def clean(self):
         cleaned_data = super().clean()

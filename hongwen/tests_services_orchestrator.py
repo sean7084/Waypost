@@ -351,3 +351,30 @@ class OrchestratorRealRetrievalTests(_CustomerMixin, TestCase):
             )
         self.assertTrue(meta['used_knowledge_base'])
         self.assertEqual(meta['knowledge_sources'], ['manual.pdf'])
+
+
+class KnowledgeBaseDisplayFloorTests(_CustomerMixin, TestCase):
+    def _prep_with_scores(self, scores):
+        entries = [
+            {
+                'source': f'doc{index}.pdf', 'snippet': 'snippet', 'page_or_section': '', 'score': score,
+                'metadata': {'image_paths': [f'kb_assets/page{index}.png']},
+            }
+            for index, score in enumerate(scores)
+        ]
+        with mock.patch.object(orchestrator, 'search_kb', return_value=entries):
+            return orchestrator.prepare_reply_generation(
+                user=self.user, new_message=self._message(), session_id='sess-1',
+            )
+
+    def test_low_score_passages_are_hidden_from_sources_and_attachments(self):
+        prep = self._prep_with_scores([0.2, 0.1])
+        self.assertFalse(prep.base_meta['used_knowledge_base'])
+        self.assertEqual(prep.base_meta['knowledge_sources'], [])
+        self.assertEqual(prep.base_meta['attachments'], [])
+
+    def test_high_score_passages_stay_visible(self):
+        prep = self._prep_with_scores([0.8])
+        self.assertTrue(prep.base_meta['used_knowledge_base'])
+        self.assertEqual(prep.base_meta['knowledge_sources'], ['doc0.pdf'])
+        self.assertTrue(prep.base_meta['attachments'])

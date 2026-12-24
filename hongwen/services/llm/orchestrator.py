@@ -57,6 +57,10 @@ from hongwen.services.utils.video_utils import encode_video_as_base64
 
 logger = logging.getLogger(__name__)
 
+# Minimum base retrieval score for a KB passage to be SHOWN (sources list +
+# related-screenshot attachments). The LLM still sees the full passage list.
+KB_DISPLAY_SCORE_FLOOR = 0.35
+
 
 @dataclass
 class ReplyPreparation:
@@ -542,7 +546,11 @@ def prepare_reply_generation(*, user, new_message: Message, session_id: Optional
             query=kb_query_text or '', customer_id=_customer_id(user), top_k=40,
         ) if (kb_query_text or has_images) else ([], False)
         knowledge_base = _rerank_knowledge_base(kb_query_text or '', knowledge_base_candidates, limit=5)
-        kb_attachments = _build_kb_attachments(knowledge_base)
+        # Display-only relevance floor: low-scoring passages (e.g. an access-control
+        # manual surfacing for a monitor black-screen query) still ride along in the
+        # LLM context, but must not be shown as sources / "related screenshots".
+        display_kb = [entry for entry in knowledge_base if float(entry.get('score') or 0.0) >= KB_DISPLAY_SCORE_FLOOR]
+        kb_attachments = _build_kb_attachments(display_kb)
 
         conversation_history = _build_conversation_history(user, session_id=session_id, limit=20)
         llm_user_input = {
@@ -581,7 +589,7 @@ def prepare_reply_generation(*, user, new_message: Message, session_id: Optional
         user_message=user_msg_for_multimodal,
         guidance_payload=guidance_payload,
         base_meta=_build_reply_meta(
-            knowledge_base=knowledge_base, kb_attachments=kb_attachments,
+            knowledge_base=display_kb, kb_attachments=kb_attachments,
             primary_model=primary_model, fallback_model=fallback_model,
             kb_unavailable=kb_unavailable,
         ),

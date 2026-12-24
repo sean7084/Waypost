@@ -221,7 +221,6 @@ class AssignFeTests(Iteration2FixtureMixin, TestCase):
         self.inspection.refresh_from_db()
         self.assertEqual(self.inspection.engineer.chinese_name, 'Zhang San')
         self.assertTrue(self.inspection.engineer.is_field_engineer())
-        self.assertTrue(self.inspection.engineer.invite_code)
 
     def test_phone_query_leaves_display_name_blank(self):
         self.client.force_login(self.superadmin)
@@ -234,11 +233,10 @@ class AssignFeTests(Iteration2FixtureMixin, TestCase):
         created = self.inspection.engineer
         self.assertEqual(created.chinese_name, '')
         self.assertEqual(created.phone_number, '13800000000')
-        self.assertTrue(created.invite_code)
-        follow = self.client.get(response.url, follow=True)
-        self.assertContains(follow, created.invite_code)
 
     def test_roster_id_assigns_without_creating(self):
+        self.inspection.engineer = None
+        self.inspection.save(update_fields=['engineer'])
         before = User.objects.count()
         self.client.force_login(self.superadmin)
         response = self.client.post(
@@ -247,6 +245,7 @@ class AssignFeTests(Iteration2FixtureMixin, TestCase):
         )
         self.assertEqual(response.status_code, 302)
         self.inspection.refresh_from_db()
+        self.assertIsNotNone(self.inspection.engineer)
         self.assertEqual(self.inspection.engineer.pk, self.engineer.pk)
         self.assertEqual(User.objects.count(), before)
 
@@ -258,19 +257,118 @@ class AssignFeTests(Iteration2FixtureMixin, TestCase):
         self.inspection.refresh_from_db()
         self.assertEqual(self.inspection.engineer.pk, self.engineer.pk)
 
-    def test_detail_page_offers_roster_and_invite_code(self):
+    def test_detail_page_offers_roster(self):
         self.client.force_login(self.superadmin)
         response = self.client.get(reverse('inspections:inspection_detail', args=[self.inspection.id]))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'fe-picker')
-        self.assertContains(response, 'Invite Code')
         self.assertIn(str(self.engineer.pk), response.context['fe_options_json'])
+
+    def test_detail_page_shows_unassigned_when_no_engineer(self):
+        self.inspection.engineer = None
+        self.inspection.save(update_fields=['engineer'])
+        self.client.force_login(self.superadmin)
+        response = self.client.get(reverse('inspections:inspection_detail', args=[self.inspection.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Unassigned')
+        self.assertNotContains(response, 'Invite Code')
+
+    def test_device_column_control_is_labelled_customize_view(self):
+        self.client.force_login(self.superadmin)
+        response = self.client.get(reverse('inspections:inspection_detail', args=[self.inspection.id]))
+        self.assertContains(response, 'Customize View')
+        self.assertContains(response, 'thead.sticky-top { z-index: var(--wp-z-raised); }')
+
+    def test_roster_id_rejects_malformed_uuid(self):
+        self.inspection.engineer = None
+        self.inspection.save(update_fields=['engineer'])
+        before = User.objects.count()
+        self.client.force_login(self.superadmin)
+        response = self.client.post(
+            reverse('inspections:assign_fe', args=[self.inspection.id]),
+            {'engineer_id': 'not-a-uuid'},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.inspection.refresh_from_db()
+        self.assertIsNone(self.inspection.engineer)
+        self.assertEqual(User.objects.count(), before)
+
+    def test_assign_matches_phone_ignoring_formatting(self):
+        fe = User.objects.create_user(
+            username='fe_phone', password=None, phone_number='138 0000 0000',
+        )
+        fe.set_admin_roles([User.AdminRole.INSPECTION_ENGINEER])
+        before = User.objects.count()
+        self.client.force_login(self.superadmin)
+        response = self.client.post(
+            reverse('inspections:assign_fe', args=[self.inspection.id]),
+            {'query': '13800000000'},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.inspection.refresh_from_db()
+        self.assertEqual(self.inspection.engineer.pk, fe.pk)
+        self.assertEqual(User.objects.count(), before)
+
+    def test_assign_matches_chinese_name(self):
+        fe = User.objects.create_user(username='fe_cn', password=None, chinese_name='张三')
+        fe.set_admin_roles([User.AdminRole.INSPECTION_ENGINEER])
+        before = User.objects.count()
+        self.client.force_login(self.superadmin)
+        self.client.post(
+            reverse('inspections:assign_fe', args=[self.inspection.id]),
+            {'query': '张三'},
+        )
+        self.inspection.refresh_from_db()
+        self.assertEqual(self.inspection.engineer.pk, fe.pk)
+        self.assertEqual(User.objects.count(), before)
+
+    def test_assign_ignores_non_engineer_and_inactive(self):
+        self.client.force_login(self.superadmin)
+        User.objects.create_user(username='admin_same', password='pw', chinese_name='李四')
+        self.client.post(
+            reverse('inspections:assign_fe', args=[self.inspection.id]),
+            {'query': '李四'},
+        )
+        self.inspection.refresh_from_db()
+        self.assertNotEqual(self.inspection.engineer.username, 'admin_same')
+        self.assertTrue(self.inspection.engineer.is_field_engineer())
+
+        inactive = User.objects.create_user(
+            username='fe_off', password=None, chinese_name='王五', is_active=False,
+        )
+        inactive.set_admin_roles([User.AdminRole.INSPECTION_ENGINEER])
+        self.client.post(
+            reverse('inspections:assign_fe', args=[self.inspection.id]),
+            {'query': '王五'},
+        )
+        self.inspection.refresh_from_db()
+        self.assertNotEqual(self.inspection.engineer.pk, inactive.pk)
+
+    def test_assign_creates_with_unique_username(self):
+        User.objects.create_user(username='fe_Dup', password='pw')
+        self.client.force_login(self.superadmin)
+        self.client.post(
+            reverse('inspections:assign_fe', args=[self.inspection.id]),
+            {'query': 'Dup'},
+        )
+        self.inspection.refresh_from_db()
+        created = self.inspection.engineer
+        self.assertEqual(created.chinese_name, 'Dup')
+        self.assertNotEqual(created.username, 'fe_Dup')
+        self.assertTrue(created.username.startswith('fe_Dup_'))
+
+    def test_no_invite_code_surfaces(self):
+        self.client.force_login(self.superadmin)
+        detail = self.client.get(reverse('inspections:inspection_detail', args=[self.inspection.id]))
+        self.assertNotContains(detail, 'Invite Code')
+        users = self.client.get(reverse('accounts:user_list'))
+        self.assertNotContains(users, 'Invite Code')
 
 
 class ProfileCompletionTests(Iteration2FixtureMixin, TestCase):
-    """Invite-code field engineers complete their contact details on first login."""
+    """Phone-created field engineers complete their contact details on first login."""
 
-    def _make_invite_engineer(self, username):
+    def _make_phone_engineer(self, username):
         fe = User.objects.create_user(username=username, password='pw')
         fe.set_admin_roles([User.AdminRole.INSPECTION_ENGINEER])
         fe.chinese_name = ''
@@ -278,13 +376,8 @@ class ProfileCompletionTests(Iteration2FixtureMixin, TestCase):
         fe.save()
         return fe
 
-    def test_invite_code_is_generated_for_field_engineer(self):
-        fe = self._make_invite_engineer('fe_invite')
-        self.assertTrue(fe.invite_code)
-        self.assertTrue(fe.is_field_engineer())
-
     def test_profile_completion_fills_blank_fields(self):
-        fe = self._make_invite_engineer('fe_invite2')
+        fe = self._make_phone_engineer('fe_invite2')
         self.api.force_authenticate(fe)
         with mock.patch('api.views_auth._fetch_phone_number', return_value='13800000000'):
             response = self.api.post('/api/v1/auth/wechat/profile/', {

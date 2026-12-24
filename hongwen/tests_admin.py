@@ -1223,10 +1223,89 @@ class AdminVoiceMessageTests(TestCase):
         self.assertEqual(len(audio_rows), 1)
         content = audio_rows[0]['content']
         self.assertTrue(content['playable'])
-        self.assertEqual(content['filePath'], reverse('hongwen:admin_media', kwargs={'file_id': self.upload.file_id}))
+        self.assertEqual(
+            content['filePath'],
+            reverse('hongwen:admin_media_path',
+                    kwargs={'relative_path': f'{self.upload.file_id}__voice.mp3'}),
+        )
         self.assertEqual(content['duration'], 5)
         self.assertEqual(content['transcription'], '我的电脑黑屏了')
         self.assertContains(response, 'wq-audio')
+
+    def test_mixed_turn_expands_to_image_and_audio_rows_with_staff_urls(self):
+        image = store_upload_bytes(
+            user=self.customer, filename='shot.png', data=b'IMG', file_type='image', mime_type='image/png',
+        )
+        Message.objects.create(
+            user=self.customer, session_id='sess_voice1', role='user', type='mixed',
+            content=json.dumps({
+                'type': 'mixed',
+                'content': {'image_file_ids': [image.file_id], 'audio_file_id': self.upload.file_id},
+                'session_id': 'sess_voice1',
+            }),
+        )
+        response = self.client.get(reverse('hongwen:chatbot'), {'user_id': self.customer.pk})
+        self.assertEqual(response.status_code, 200)
+        rows = response.context['chat_history']
+        image_rows = [r for r in rows if r.get('type') == 'image']
+        self.assertEqual(len(image_rows), 1)
+        self.assertEqual(
+            image_rows[0]['content']['filePath'],
+            reverse('hongwen:admin_media_path',
+                    kwargs={'relative_path': f'{image.file_id}__shot.png'}),
+        )
+        audio_rows = [r for r in rows if r.get('type') == 'audio']
+        self.assertEqual(len(audio_rows), 2)
+        self.assertContains(response, 'wq-user-image')
+
+    def test_kb_attachment_urls_rewritten_to_staff_route_and_served(self):
+        from django.core.files.base import ContentFile
+        from hongwen.services.utils.file_store import private_storage
+        private_storage().save('hongwen/kb_assets/test_page_1.png', ContentFile(b'PNG'))
+        self.addCleanup(private_storage().delete, 'hongwen/kb_assets/test_page_1.png')
+        Message.objects.create(
+            user=self.customer, session_id='sess_voice1', role='assistant', type='text',
+            content=json.dumps({
+                'text': '答案',
+                'meta': {
+                    'used_knowledge_base': True,
+                    'knowledge_sources': ['doc.pdf'],
+                    'attachments': [{
+                        'type': 'image', 'path': 'kb_assets/test_page_1.png',
+                        'url': '/api/uploads/kb_assets/test_page_1.png',
+                        'source': 'doc.pdf', 'page_or_section': '第 1 页', 'caption': 'doc.pdf · 第 1 页',
+                    }],
+                },
+            }, ensure_ascii=False),
+        )
+        response = self.client.get(reverse('hongwen:chatbot'), {'user_id': self.customer.pk})
+        assistant = [r for r in response.context['chat_history'] if r.get('role') == 'assistant' and r.get('meta')]
+        attachment = assistant[-1]['meta']['attachments'][0]
+        expected = reverse('hongwen:admin_media_path', kwargs={'relative_path': 'kb_assets/test_page_1.png'})
+        self.assertEqual(attachment['url'], expected)
+        served = self.client.get(expected)
+        self.assertEqual(served.status_code, 200)
+        self.assertEqual(b''.join(served.streaming_content), b'PNG')
+        self.assertContains(response, 'wq-user-video')
+
+    def test_staff_media_path_route_is_admin_gated(self):
+        from django.core.files.base import ContentFile
+        from hongwen.services.utils.file_store import private_storage
+        private_storage().save('hongwen/triage_assets/probe.png', ContentFile(b'TRIAGE'))
+        self.addCleanup(private_storage().delete, 'hongwen/triage_assets/probe.png')
+        url = reverse('hongwen:admin_media_path', kwargs={'relative_path': 'triage_assets/probe.png'})
+        served = self.client.get(url)
+        self.assertEqual(served.status_code, 200)
+        self.assertEqual(b''.join(served.streaming_content), b'TRIAGE')
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(_plain('path_plain'))
+        denied = self.client.get(url)
+        self.assertEqual(denied.status_code, 302)
+        self.assertEqual(denied.url, reverse('dashboard:dashboard'))
+        self.client.force_login(self.admin)
+        traversal = self.client.get(reverse('hongwen:admin_media_path', kwargs={'relative_path': 'a/../../etc/passwd'}))
+        self.assertEqual(traversal.status_code, 404)
 
     def test_staff_media_route_streams_audio_and_is_admin_gated(self):
         url = reverse('hongwen:admin_media', kwargs={'file_id': self.upload.file_id})
@@ -1239,3 +1318,34 @@ class AdminVoiceMessageTests(TestCase):
         denied = self.client.get(url)
         self.assertEqual(denied.status_code, 302)
         self.assertEqual(denied.url, reverse('dashboard:dashboard'))
+
+
+class BackfillTranscriptCommandTests(TestCase):
+    def setUp(self):
+        self.tmp_root = tempfile.mkdtemp(prefix='hongwen-test-backfill-')
+        ov = override_settings(HONGWEN_PRIVATE_MEDIA_ROOT=self.tmp_root)
+        ov.enable()
+        self.addCleanup(ov.disable)
+        self.user, _profile = _customer_user(username='wx_backfill')
+
+    def test_command_fills_empty_and_keeps_existing(self):
+        from io import StringIO
+        from django.core.management import call_command
+        empty = store_upload_bytes(user=self.user, filename='a.mp3', data=b'A', file_type='audio', mime_type='audio/mpeg')
+        filled = store_upload_bytes(user=self.user, filename='b.mp3', data=b'B', file_type='audio', mime_type='audio/mpeg')
+        filled.transcription = '已有文字'
+        filled.save(update_fields=['transcription'])
+        with mock.patch(
+                'hongwen.management.commands.backfill_hongwen_transcripts.materialize_upload_to_tempfile',
+                return_value='x.mp3'), \
+             mock.patch(
+                'hongwen.management.commands.backfill_hongwen_transcripts.transcribe_audio_with_fallback',
+                return_value={'text': '回填文字'}), \
+             mock.patch('hongwen.management.commands.backfill_hongwen_transcripts.select_primary_asr_ref') as primary, \
+             mock.patch('hongwen.management.commands.backfill_hongwen_transcripts.select_backup_asr_ref'):
+            primary.return_value.qualified_name = 'test/asr'
+            call_command('backfill_hongwen_transcripts', stdout=StringIO())
+        empty.refresh_from_db()
+        filled.refresh_from_db()
+        self.assertEqual(empty.transcription, '回填文字')
+        self.assertEqual(filled.transcription, '已有文字')

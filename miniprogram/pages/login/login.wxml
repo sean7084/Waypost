@@ -4,12 +4,11 @@
     <view class="muted" style="margin-top:8rpx;">首次使用请绑定员工账号</view>
   </view>
 
-  <!-- Step 1: email / phone / invite code -->
+  <!-- Step 1: email / phone -->
   <view class="card" wx:if="{{stage === 'name'}}">
     <view class="row" style="margin-bottom:12rpx;">
       <view class="tag {{lookupMode==='email'?'tag-ok':''}}" data-mode="email" bindtap="onSetMode">邮箱</view>
       <view class="tag {{lookupMode==='phone'?'tag-ok':''}}" style="margin-left:12rpx;" data-mode="phone" bindtap="onSetMode">手机号</view>
-      <view class="tag {{lookupMode==='invite'?'tag-ok':''}}" style="margin-left:12rpx;" data-mode="invite" bindtap="onSetMode">邀请码</view>
     </view>
 
     <!-- Email + password -->
@@ -36,43 +35,9 @@
         {{loading ? '登录中…' : '微信手机号快捷登录'}}
       </button>
     </block>
-
-    <!-- Invite code -->
-    <block wx:if="{{lookupMode === 'invite'}}">
-      <view class="field">
-        <text class="field-label">邀请码</text>
-        <input class="input" data-field="identifier" value="{{identifier}}" bindinput="onInput" placeholder="请输入管理员提供的邀请码" />
-      </view>
-      <view wx:if="{{error}}" class="tag tag-warn" style="margin-bottom:12rpx;">{{error}}</view>
-      <view class="btn {{loading ? 'btn-disabled' : ''}}" bindtap="onLookup">
-        {{loading ? '查询中…' : '下一步'}}
-      </view>
-    </block>
   </view>
 
-  <!-- Step 1b: multiple matches -> pick the right English name -->
-  <view class="card" wx:if="{{stage === 'pick'}}">
-    <view class="field-label">找到多个匹配，请选择您的英文名：</view>
-    <view wx:for="{{matches}}" wx:key="username" class="btn" style="margin-top:12rpx;"
-          data-index="{{index}}" bindtap="onPickMatch">{{item.english_name}}</view>
-    <view class="muted" style="margin-top:16rpx;" bindtap="onBackToName">返回修改</view>
-  </view>
-
-  <!-- Step 2: confirm English name (invite flow, passwordless) -->
-  <view class="card" wx:if="{{stage === 'confirm'}}">
-    <view class="field">
-      <text class="field-label">请确认您的英文名</text>
-      <view class="input input-static">{{englishName}}</view>
-    </view>
-    <view class="muted" style="margin-bottom:12rpx;">使用当前微信直接绑定，无需密码</view>
-    <view wx:if="{{error}}" class="tag tag-warn" style="margin-bottom:12rpx;">{{error}}</view>
-    <view class="btn {{loading ? 'btn-disabled' : ''}}" bindtap="onInviteBind">
-      {{loading ? '绑定中…' : '确认并登录'}}
-    </view>
-    <view class="muted" style="margin-top:16rpx;text-align:center;" bindtap="onBackToName">不是本人？返回重选</view>
-  </view>
-
-  <!-- Step 2b: two-factor challenge -->
+  <!-- Step 2: two-factor challenge -->
   <view class="card" wx:if="{{stage === 'twofa'}}">
     <view wx:if="{{englishName}}" class="field">
       <text class="field-label">账号</text>
@@ -90,7 +55,7 @@
     <view class="muted" style="margin-top:16rpx;text-align:center;" bindtap="onBackToName">返回登录</view>
   </view>
 
-  <!-- Step 3: one-time profile completion (invite-code engineers) -->
+  <!-- Step 3: one-time profile completion (phone-created engineers) -->
   <view class="card" wx:if="{{stage === 'profile'}}">
     <view class="field-label">首次登录，请补充您的信息</view>
     <view class="field">

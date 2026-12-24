@@ -110,12 +110,6 @@
                                 {% else %}
                                 <span class="text-muted">{% trans "No admin roles" %}</span>
                                 {% endif %}
-                                {% if user.invite_code %}
-                                <div class="small mt-1">
-                                    <span class="text-muted">{% trans "Invite Code" %}:</span>
-                                    <code style="user-select: all;">{{ user.invite_code }}</code>
-                                </div>
-                                {% endif %}
                             </td>
                             <td>{{ user.department|default:"-" }}</td>
                             <td>

@@ -1242,9 +1242,11 @@ class ChatKBPostgresTests(_PrivateMediaMixin, _CustomerAPIMixin, TestCase):
 
     def test_chat_retrieves_kb_on_postgres(self):
         document = KBDocument.objects.create(path='manual.txt', source_type='txt', content_hash='h', customer=self.customer)
+        # Hash-stub embeddings only score > 0 when query and chunk share tokens;
+        # the display relevance floor (KB_DISPLAY_SCORE_FLOOR) needs a real overlap.
         KBChunk.objects.create(
-            document=document, chunk_index=0, content='路由器亮红灯先重启', chunk_type='text',
-            embedding=stub_vector('路由器亮红灯先重启'), source_path='manual.txt', page_or_section='',
+            document=document, chunk_index=0, content='路由器 亮红灯 先重启', chunk_type='text',
+            embedding=stub_vector('路由器 亮红灯 先重启'), source_path='manual.txt', page_or_section='',
         )
         reply_json = json.dumps({'assistant_reply': _REPLY, 'updated_weak_points': '{}', 'updated_suggested_solutions': '{}'})
         completion = {'choices': [{'message': {'content': reply_json}}], '_model_used': 'dashscope/qwen-test'}
@@ -1252,7 +1254,7 @@ class ChatKBPostgresTests(_PrivateMediaMixin, _CustomerAPIMixin, TestCase):
         # real and search_kb takes the pgvector SQL path with hash embeddings.
         with mock.patch('hongwen.services.kb.vector_store.embed_text', side_effect=lambda *, model, texts, **_: [stub_vector(t) for t in texts]), \
              mock.patch('hongwen.services.llm.orchestrator.chat_completion_with_fallback', return_value=completion):
-            res = self.client.post(_CHAT_URL, {'type': 'text', 'content': {'text': '路由器亮红灯'}}, format='json')
+            res = self.client.post(_CHAT_URL, {'type': 'text', 'content': {'text': '路由器 亮红灯'}}, format='json')
         self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(res.data['reply'], _REPLY)
         self.assertTrue(res.data['meta']['used_knowledge_base'])

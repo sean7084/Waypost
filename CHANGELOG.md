@@ -1,8 +1,8 @@
 # Waypost - Changelog
 
-## Release Notes v0.12.4
+## Release Notes v0.13.1
 
-**Version:** 0.12.4
+**Version:** 0.13.1
 **Release Date:** December 24, 2026
 **Focus:** retire ams.istore-tech.cn - the deploy public gate defaults to waypost, the nginx site points at the single-SAN waypost certificate lineage, and the docs match the post-retirement host. No migrations (PATCH).
 
@@ -14,6 +14,49 @@
 - `docker/nginx/waypost.conf`: `ssl_certificate*` -> `/etc/letsencrypt/live/waypost.istore-tech.cn/` (new single-SAN HTTP-01 lineage); header comments rewritten for the post-helpdesk host (`bare-ip` owns `default_server`); the non-existent DNS-01 `istore-ams` comment replaced with how to actually use the DNS-01 fallback. Installed by hand.
 - Docs: `DEPLOYMENT.md` (2.1, 2.4, 2.6, 2.10, 2.14, 2.15 + a final-state box on the cutover runbook), `OPERATIONS_RUNBOOK.md` (incl. replacing the wrong "give waypost default_server" step with the bare-ip catch-all that was actually installed), `BACKUP_RESTORE.md` (cert-check HOST), `.env.example`, `settings.py` comment, `deploy-dev-to-ecs.ps1` prompt/banner.
 - Host ops performed in the same window (records: ops KB `instance/operations.md`, `account/dns.md`): new certbot lineage + nginx reload; host `.env` drops ams from `DJANGO_ALLOWED_HOSTS` / `DJANGO_CSRF_TRUSTED_ORIGINS` and adds `PUBLIC_API_BASE_URL=https://waypost.istore-tech.cn` (missing before, which made every `/api/v1/hongwen/transcribe` return 502); `waypost-cert-check.sh` HOST -> waypost; DNS: deleted the ams A record and the two leftover `_acme-challenge.{admin,api}.helpdesk` TXT records; `certbot delete --cert-name ams.istore-tech.cn`; removed the unused `sites-available/waypost-acme`.
+
+---
+
+## Release Notes v0.13.0
+
+**Version:** 0.13.0
+**Release Date:** December 24, 2026
+**Focus:** inspection & asset visibility + field-engineer identity - phone/name engineer assignment, inspection photos on the asset page and device table, invite codes removed (drops `User.invite_code`), and Hongwen follow-ups (parent-group KB/playbook inheritance, console media parity, phone-only login, voice transcripts, black-screen triage). MINOR because the release adds migrations (`accounts/0035`, `companies/0021`, `hongwen/0011`, `hongwen/0012`).
+
+---
+
+### Highlights
+
+1. **Field-engineer assignment by name or phone; invite codes gone.** The assign control matches active engineers by Chinese name or phone (both sides normalised) and creates the engineer on miss with a collision-safe username. `User.invite_code` and every invite surface (web, API, mini program) are removed; engineers sign in with email or the WeChat-attested phone.
+2. **Inspection photos where the work happens.** The device table gains a toggleable Photos column (overall/serial thumbnails) and the asset detail page shows the latest inspection's photos.
+3. **Hongwen KB and console parity.** Sub-brand customers inherit parent-group KB documents and playbooks; the staff console expands user media turns and serves media through a staff-gated route; a KB display relevance floor (0.35) hides weak passages from sources/screenshots; old voice notes can be back-filled with transcripts.
+4. **Mini program polish.** Phone authorization is the only visible login entry, voice bubbles show transcripts, the attach hint shows immediately, and the black-screen playbook escalates to the hotline.
+
+### Delivered Scope
+
+#### Inspections & assets
+- `inspections/services/engineer_assign.py`: name/phone resolution + create-on-miss (shared by the web view and the API `assign-fe`); phone normalised via `utils/phone.py`; roster labels include the Chinese name; `EngineerAssignForm.engineer_id` is now a `UUIDField` (was `IntegerField`, so roster picks failed validation).
+- Invite codes removed end to end: `User.invite_code` dropped, `_ensure_invite_code` hooks removed, `WeChatInviteBindView` and `/api/v1/auth/wechat/invite-bind/` deleted, `lookup` no longer accepts/returns invite data, and the invite blocks removed from the user list/detail/create/edit and inspection detail pages. `miniprogram/` drops the invite tab/flow and the `lookup`/`bindByInvite` helpers.
+- Inspection detail: unassigned reads `未分配` instead of `已分配 -`; the device column control is renamed to `自定义视图`; the sticky table header no longer paints over that dropdown.
+- Inspection photos: toggleable Photos column on `inspection_detail`; `asset_detail` shows the latest inspection photos (overall / serial / asset-ID placeholder).
+
+#### Hongwen
+- Sub-brand KB/playbook inheritance via `Company.get_ancestor_ids()/kb_scope_ids()` in `vector_store` and the triage engine (SQLite and PostgreSQL); admin ingest boundaries stay exact-match.
+- Console media parity: user turns expanded (image/video/audio/text), staff-gated media path route, inline markdown images and attachment cards use it; new `backfill_hongwen_transcripts` command.
+- KB display relevance floor `KB_DISPLAY_SCORE_FLOOR=0.35` for sources / related screenshots.
+- Mini program: phone-only visible login, attach hint immediately, voice bubbles play and show the transcript, voice notes always persisted, black-screen global playbook + bundled KB seeds (`seed_hongwen_triage`, `seed_hongwen_global_kb`), escalation fallback gives the hotline.
+
+### Migration Files Added
+
+1. `accounts/migrations/0035_remove_user_invite_code.py` - **one-way door**: drops a column, rollback needs a DB restore.
+2. `companies/migrations/0021_alter_company_tags.py`
+3. `hongwen/migrations/0011_uploadfile_transcription.py`
+4. `hongwen/migrations/0012_hotline_escalation_text.py`
+
+### Validation
+
+- CI on the release PR: Django checks + tests, ruff, Docker build, mini-program lint (inspections + Hongwen).
+- Local: full suite with only the known local-env failures (missing `pytesseract`, `.env` ASR/model config); `makemigrations --check` clean.
 
 ---
 

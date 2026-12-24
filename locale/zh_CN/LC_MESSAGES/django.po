@@ -3946,6 +3946,15 @@ msgstr "评分"
 msgid "Chinese name / phone / WeChat id / invite code"
 msgstr "中文姓名 / 电话 / 微信 ID / 邀请码"
 
+msgid "Chinese name or phone number"
+msgstr "中文姓名或手机号"
+
+msgid "Match by Chinese name or phone number."
+msgstr "按中文姓名或手机号匹配。"
+
+msgid "e.g. 张三 / 13800000000"
+msgstr "例如 张三 / 13800000000"
+
 msgid "Assign"
 msgstr "分配"
 
@@ -9556,3 +9565,15 @@ msgstr "所选文件超过 %(limit)s MB 的上传上限。"
 
 msgid "Uploaded files exceed the %(limit)s MB limit."
 msgstr "上传文件超过 %(limit)s MB 的上限。"
+
+msgid "Overall Photo"
+msgstr "整体照片"
+
+msgid "Serial Number Photo"
+msgstr "序列号照片"
+
+msgid "Asset ID Photo"
+msgstr "资产编号照片"
+
+msgid "No photo yet"
+msgstr "暂无照片"

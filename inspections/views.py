@@ -55,6 +55,7 @@ from inspections.scoping import (
     unbatched_inspection_count,
 )
 from inspections.services.asset_list_export import export_asset_list
+from inspections.services.engineer_assign import resolve_or_create_engineer
 from inspections.services.kering_import import import_kering_master
 from inspections.services.sample_files import SAMPLES
 
@@ -692,7 +693,9 @@ class StoreInspectionDetailView(InspectionAccessMixin, DetailView):
                   .order_by('chinese_name', 'username'))
         return [
             {'id': str(user.pk),
-             'label': user.get_display_name() + (f' · {user.phone_number}' if user.phone_number else '')}
+             'label': (' '.join(p for p in (user.chinese_name, user.get_full_name()) if p)
+                       or user.username)
+                      + (f' · {user.phone_number}' if user.phone_number else '')}
             for user in roster
         ]
 
@@ -832,7 +835,7 @@ class InspectionIssueUpdateView(InspectionManageMixin, View):
 
 
 class EngineerAssignView(InspectionManageMixin, View):
-    """Assign (or create) a field engineer by chinese name / phone / wechat / invite."""
+    """Assign (or create) a field engineer by Chinese name or phone."""
 
     def post(self, request, pk):
         from django.contrib.auth import get_user_model
@@ -850,35 +853,15 @@ class EngineerAssignView(InspectionManageMixin, View):
             fe = User.objects.filter(pk=engineer_id, is_active=True,
                                      roles__code='inspection_engineer').first()
         if fe is None and query:
-            fe = User.objects.filter(
-                Q(chinese_name__iexact=query)
-                | Q(phone_number=query)
-                | Q(wechat_id__iexact=query)
-                | Q(invite_code__iexact=query)
-            ).first()
-        created = False
-        if fe is None and query:
-            # A phone number identifies the person but is not a name: leave the
-            # display name blank so the profile completion step can supply it.
-            is_phone = query.isdigit()
-            fe = User.objects.create_user(
-                username=f'fe_{query[:20]}'.replace(' ', '_'),
-                chinese_name='' if is_phone else query,
-                phone_number=query if is_phone else '',
-            )
-            fe.set_admin_roles([User.AdminRole.INSPECTION_ENGINEER])
-            created = True
+            fe, _created = resolve_or_create_engineer(query)
         if fe is None:
             messages.error(request, _('No field engineer matched "%(q)s".') % {'q': query})
             return redirect('inspections:inspection_detail', pk=pk)
         inspection.engineer = fe
         inspection.save(update_fields=['engineer', 'updated_at'])
-        if created:
-            messages.success(request, _('Assigned %(fe)s. Invite code: %(code)s') % {
-                'fe': fe.get_display_name() or fe.username, 'code': fe.invite_code,
-            })
-        else:
-            messages.success(request, _('Assigned %(fe)s.') % {'fe': fe.get_display_name()})
+        messages.success(request, _('Assigned %(fe)s.') % {
+            'fe': fe.get_display_name() or fe.username,
+        })
         return redirect('inspections:inspection_detail', pk=pk)
 
 

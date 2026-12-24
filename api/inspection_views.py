@@ -46,6 +46,7 @@ from inspections.models import (
     StoreInspection,
 )
 from inspections.services.asset_link import ensure_asset_for_device
+from inspections.services.engineer_assign import resolve_or_create_engineer
 from inspections.services.thumbnails import ensure_thumbnail
 from utils.media_urls import absolute_media_url
 
@@ -415,29 +416,14 @@ class StoreInspectionViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='assign-fe')
     def assign_fe(self, request, pk=None):
-        """Assign (or create) a field engineer by chinese name / phone / wechat / invite code."""
+        """Assign (or create) a field engineer by Chinese name or phone."""
         inspection = self.get_object()
         if not (request.user.is_superadmin() or request.user.is_it_administrator()):
             return Response({'error': 'Not permitted.'}, status=status.HTTP_403_FORBIDDEN)
-        from accounts.models import User
 
         query = (request.data.get('query') or '').strip()
         create_if_missing = request.data.get('create_if_missing') in (True, 'true', 'True', '1', 1)
-        fe = None
-        if query:
-            fe = User.objects.filter(
-                Q(chinese_name__iexact=query)
-                | Q(phone_number=query)
-                | Q(wechat_id__iexact=query)
-                | Q(invite_code__iexact=query)
-            ).first()
-        if fe is None and create_if_missing and query:
-            fe = User.objects.create_user(
-                username=f'fe_{query[:20]}'.replace(' ', '_'),
-                chinese_name=query,
-                phone_number=query if query.isdigit() else '',
-            )
-            fe.set_admin_roles([User.AdminRole.INSPECTION_ENGINEER])
+        fe, _created = resolve_or_create_engineer(query, create=create_if_missing)
         if fe is None:
             return Response({'error': 'No field engineer matched the query.'}, status=status.HTTP_404_NOT_FOUND)
         inspection.engineer = fe
