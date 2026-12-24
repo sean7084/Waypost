@@ -274,6 +274,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 
 | Version | Date | Focus |
 |---------|------|-------|
+| v0.13.2 | December 2026 | Hongwen multimodal retrieval on qwen3-vl-embedding (image→KB search fusing the photo with text; relative relevance gate hides low-score sources/screenshots) and temporary manual phone-number login for the staff mini program |
 | v0.13.1 | December 2026 | Retire ams.istore-tech.cn: deploy public gate defaults to waypost, nginx serves the single-SAN waypost certificate lineage, host .env drops ams and sets PUBLIC_API_BASE_URL (fixes 502 on voice transcription) |
 | v0.13.0 | December 2026 | Field-engineer assignment by Chinese name or phone (create-on-miss); invite codes removed end to end and `User.invite_code` dropped; inspection photos on the asset page and device table; Hongwen parent-group KB/playbook inheritance, console media parity, phone-only MP login, voice transcripts and black-screen triage |
 | v0.12.3 | December 2026 | KB upload 413 fix: dedicated 200m nginx body cap for the two KB multipart routes (20m elsewhere), page states the limit, client pre-check and server-side rejection |
@@ -295,7 +296,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 | v0.4.0 | November 2026 | Hongwen (泓问) customer helpdesk merged into Waypost — native WeChat mini program, RAG chat with SSE, guided triage, staff admin; ams→waypost domain cutover |
 | v0.3.0 | November 2026 | Quotation Excel import with per-line review and rollback, RFQ LLM spend metering/cap, gated OSS media backend, deploy checkpoint + runner-drift hardening, debug-only security guards |
 
-### Current Status (v0.13.1)
+### Current Status (v0.13.2)
 
 #### Fully Operational Features
 
