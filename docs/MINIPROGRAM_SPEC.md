@@ -77,9 +77,10 @@ silent automatic login when the WeChat openid is already bound.
   `two_factor_required:true` routes it to the 2FA step.
 - Email: `POST /api/v1/auth/wechat/email-login/` `{code, email, password, token?}` —
   password login, with a TOTP/backup token when the account has 2FA enabled.
-- Phone: WeChat `getPhoneNumber` (`open-type="getPhoneNumber"`) yields an attested
-  phone number → `POST /api/v1/auth/wechat/phone-login/` `{code, phone_code}` —
-  passwordless, requires the number to match exactly one active staff `User`.
+- Phone: manually typed phone number → `POST /api/v1/auth/wechat/phone-login/`
+  `{code, phone}` — passwordless, requires the number to match exactly one active
+  staff `User`. (Temporary: the WeChat `getPhoneNumber` attestation returns after the
+  mini program completes certification.)
 - Lookup: `POST /api/v1/auth/wechat/lookup/` `{chinese_name|phone|wechat_id|email|query}` →
   `{found, matches:[{username, english_name, chinese_name, phone_number, email}]}`.
 - Two-factor: any path that answers `{two_factor_required: true}` is completed with

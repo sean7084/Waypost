@@ -1,6 +1,6 @@
 // Login / first-launch binding. Two entry points:
 //   - email + password (TOTP code when the account has 2FA enabled)
-//   - phone number via WeChat getPhoneNumber (passwordless)
+//   - phone number typed manually (passwordless; temporary until the MP is certified)
 // A WeChat account already bound to a user is logged in silently on launch.
 const auth = require('../../utils/auth');
 
@@ -14,6 +14,7 @@ Page({
     englishName: '',
     username: '',
     profileChineseName: '',
+    profilePhone: '',
     loading: false,
     error: '',
   },
@@ -76,15 +77,15 @@ Page({
     }
   },
 
-  async onGetPhone(e) {
-    const phoneCode = e && e.detail && e.detail.code;
-    if (!phoneCode) {
-      this.setData({ error: this.describePhoneAuth(e) });
+  async onPhoneLogin() {
+    const phone = (this.data.identifier || '').trim();
+    if (!phone) {
+      this.setData({ error: '请输入手机号' });
       return;
     }
     this.setData({ loading: true, error: '' });
     try {
-      const res = await auth.loginByPhone(phoneCode);
+      const res = await auth.loginByPhone(phone);
       this.handleCredentialResult(res);
     } catch (err) {
       this.setData({ error: this.describeError(err, '手机号登录失败，请重试') });
@@ -134,12 +135,13 @@ Page({
   },
 
   // Phone-created accounts have no contact details yet, so collect the
-  // Chinese name and the WeChat-attested phone once before entering the list.
+  // Chinese name and phone once before entering the list.
   afterAuth(user) {
     if (auth.needsProfile(user)) {
       this.setData({
         stage: 'profile',
         profileChineseName: user.chinese_name || '',
+        profilePhone: user.phone_number || '',
         error: '',
       });
       return;
@@ -147,20 +149,20 @@ Page({
     this.goList();
   },
 
-  async onGetProfilePhone(e) {
+  async onSaveProfile() {
     const chineseName = (this.data.profileChineseName || '').trim();
     if (!chineseName) {
       this.setData({ error: '请填写中文名' });
       return;
     }
-    const phoneCode = e && e.detail && e.detail.code;
-    if (!phoneCode) {
-      this.setData({ error: this.describePhoneAuth(e) });
+    const phone = (this.data.profilePhone || '').trim();
+    if (!phone) {
+      this.setData({ error: '请输入手机号' });
       return;
     }
     this.setData({ loading: true, error: '' });
     try {
-      await auth.completeProfile({ chinese_name: chineseName, phone_code: phoneCode });
+      await auth.completeProfile({ chinese_name: chineseName, phone });
       this.goList();
     } catch (err) {
       this.setData({ error: this.describeError(err, '保存失败，请重试') });
@@ -171,16 +173,6 @@ Page({
 
   goList() {
     wx.reLaunch({ url: '/pages/inspections/inspections' });
-  },
-
-  describePhoneAuth(e) {
-    const msg = ((e && e.detail) || {}).errMsg || '';
-    if (/deny|cancel/i.test(msg)) return '已取消手机号授权';
-    if (/no permission|not permission/i.test(msg)) {
-      return '小程序未获得手机号权限（需企业主体认证），请联系管理员';
-    }
-    if (msg) return `手机号授权失败：${msg}`;
-    return '未授权手机号，请重试';
   },
 
   describeError(err, fallback) {

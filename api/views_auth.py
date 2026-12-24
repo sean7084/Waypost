@@ -6,7 +6,8 @@ Flow (see docs/ARCHITECTURAL_DECISION_RECORDS.md):
   An unbound openid returns {'bound': False} so the client shows the login screen.
 - Email: email + password (+ TOTP when enabled) authenticates a staff User, links
   the openid, and issues JWTs.
-- Phone: a WeChat getPhoneNumber code yields an attested phone number, which must
+- Phone: a manually typed phone number (temporary while the mini program awaits
+  certification; getPhoneNumber attestation returns after certification) must
   match exactly one active staff User; that user is logged in passwordless.
 - Bind: first launch identifies a field engineer by Chinese name / phone / WeChat
   id, then username/password binds the openid.
@@ -17,7 +18,6 @@ Flow (see docs/ARCHITECTURAL_DECISION_RECORDS.md):
 Every endpoint here is unauthenticated (AllowAny) except profile completion;
 every other API requires JWT.
 """
-import requests
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.db.models import Q
@@ -29,16 +29,9 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from accounts.models import User, WeChatIdentity
 from accounts.services.two_factor import verify_totp
 from accounts.wechat import WeChatAuthError, code2session
-from utils import wechat_token
 from utils.phone import normalise_phone
 
 from .serializers import UserSerializer
-
-GET_PHONE_URL = 'https://api.weixin.qq.com/wxa/business/getuserphonenumber'
-
-
-class WeChatPhoneError(Exception):
-    """WeChat refused the getPhoneNumber code or the token endpoint was unavailable."""
 
 
 def _tokens_for(user):
@@ -164,8 +157,8 @@ class WeChatProfileCompleteView(APIView):
 
     A field engineer created from a phone number has no contact details yet, so
     the mini program collects Chinese name / phone / WeChat id on first login.
-    Only blank fields are written: admin-maintained values are never overwritten
-    by the client, which makes the call safely repeatable.
+    Chinese name and WeChat id only fill blanks; a submitted phone number wins
+    over the value already on file, which makes the call safely repeatable.
     """
 
     permission_classes = [IsAuthenticated]
@@ -173,25 +166,17 @@ class WeChatProfileCompleteView(APIView):
     def post(self, request):
         user = request.user
         chinese_name = (request.data.get('chinese_name') or '').strip()
-        phone_code = (request.data.get('phone_code') or '').strip()
+        phone = (request.data.get('phone') or '').strip()
         wechat_id = (request.data.get('wechat_id') or '').strip()
-        if not (chinese_name or phone_code or wechat_id):
+        if not (chinese_name or phone or wechat_id):
             return Response({'error': 'Nothing to update.'}, status=400)
-
-        attested_phone = ''
-        if phone_code:
-            try:
-                attested_phone = _fetch_phone_number(phone_code)
-            except WeChatPhoneError as exc:
-                return Response({'error': str(exc)}, status=400)
 
         updated = []
         if chinese_name and not user.chinese_name:
             user.chinese_name = chinese_name
             updated.append('chinese_name')
-        if attested_phone and user.phone_number != attested_phone:
-            # Attested by WeChat, so it wins over any value already on file.
-            user.phone_number = attested_phone
+        if phone and user.phone_number != phone:
+            user.phone_number = phone
             updated.append('phone_number')
         if wechat_id and not user.wechat_id:
             user.wechat_id = wechat_id
@@ -274,54 +259,22 @@ class WeChatEmailLoginView(APIView):
         return Response(payload, status=status_code)
 
 
-def _staff_access_token():
-    try:
-        token = wechat_token.get_access_token(
-            appid=settings.WECHAT_MINI_APPID,
-            secret=settings.WECHAT_MINI_APPSECRET,
-        )
-    except wechat_token.WeChatTokenUnavailable as exc:
-        raise WeChatPhoneError(str(exc)) from exc
-    if not token:
-        raise WeChatPhoneError('WeChat credentials are not configured.')
-    return token
-
-
-def _fetch_phone_number(phone_code):
-    """Exchange a getPhoneNumber code for the attested phone number."""
-    try:
-        response = requests.post(
-            GET_PHONE_URL,
-            params={'access_token': _staff_access_token()},
-            json={'code': phone_code},
-            timeout=10,
-        )
-        payload = response.json()
-    except requests.RequestException as exc:
-        raise WeChatPhoneError('Unable to reach the WeChat phone service.') from exc
-    except ValueError as exc:
-        raise WeChatPhoneError('WeChat phone service returned an invalid reply.') from exc
-
-    phone = (payload.get('phone_info') or {}).get('phoneNumber')
-    if not phone:
-        raise WeChatPhoneError(
-            f"WeChat phone lookup failed ({payload.get('errcode')}): {payload.get('errmsg', '')}"
-        )
-    return phone
-
-
 class WeChatPhoneLoginView(APIView):
-    """Passwordless login by WeChat-attested phone number (getPhoneNumber)."""
+    """Passwordless login by phone number typed in the mini program.
+
+    Temporary: the number is entered manually while the mini program awaits
+    certification; getPhoneNumber attestation returns after certification.
+    """
 
     permission_classes = [AllowAny]
     authentication_classes = []
 
     def post(self, request):
         code = request.data.get('code')
-        phone_code = request.data.get('phone_code')
-        if not (code and phone_code):
+        phone = request.data.get('phone')
+        if not (code and phone):
             return Response(
-                {'error': 'code and phone_code are required.'}, status=400
+                {'error': 'code and phone are required.'}, status=400
             )
 
         try:
@@ -329,14 +282,9 @@ class WeChatPhoneLoginView(APIView):
         except WeChatAuthError as exc:
             return Response({'error': str(exc)}, status=400)
 
-        try:
-            phone = _fetch_phone_number(phone_code)
-        except WeChatPhoneError as exc:
-            return Response({'error': str(exc)}, status=400)
-
         digits = normalise_phone(phone)
         if not digits:
-            return Response({'error': 'Unable to read the WeChat phone number.'}, status=400)
+            return Response({'error': 'Unable to read the phone number.'}, status=400)
 
         matches = [
             user for user in User.objects.filter(is_active=True).exclude(phone_number='')

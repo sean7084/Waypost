@@ -5,7 +5,6 @@ import io
 import json
 import zipfile
 from datetime import date
-from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
@@ -379,10 +378,9 @@ class ProfileCompletionTests(Iteration2FixtureMixin, TestCase):
     def test_profile_completion_fills_blank_fields(self):
         fe = self._make_phone_engineer('fe_invite2')
         self.api.force_authenticate(fe)
-        with mock.patch('api.views_auth._fetch_phone_number', return_value='13800000000'):
-            response = self.api.post('/api/v1/auth/wechat/profile/', {
-                'chinese_name': '张三', 'phone_code': 'phone-code', 'wechat_id': 'zs_wx',
-            }, format='json')
+        response = self.api.post('/api/v1/auth/wechat/profile/', {
+            'chinese_name': '张三', 'phone': '13800000000', 'wechat_id': 'zs_wx',
+        }, format='json')
         self.assertEqual(response.status_code, 200, response.content)
         fe.refresh_from_db()
         self.assertEqual(fe.chinese_name, '张三')
@@ -408,15 +406,14 @@ class ProfileCompletionTests(Iteration2FixtureMixin, TestCase):
         self.assertEqual(fe.phone_number, '13900000000')
         self.assertEqual(response.data['updated'], [])
 
-    def test_profile_completion_attested_phone_wins(self):
+    def test_profile_completion_phone_overwrites_existing(self):
         fe = User.objects.create_user(username='fe_attest', password='pw')
         fe.phone_number = '13900000000'
         fe.save()
         self.api.force_authenticate(fe)
-        with mock.patch('api.views_auth._fetch_phone_number', return_value='13800000000'):
-            response = self.api.post('/api/v1/auth/wechat/profile/', {
-                'phone_code': 'phone-code',
-            }, format='json')
+        response = self.api.post('/api/v1/auth/wechat/profile/', {
+            'phone': '13800000000',
+        }, format='json')
         self.assertEqual(response.status_code, 200, response.content)
         fe.refresh_from_db()
         self.assertEqual(fe.phone_number, '13800000000')

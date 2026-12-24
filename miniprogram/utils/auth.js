@@ -1,5 +1,5 @@
 // Authentication: WeChat seamless login + first-launch binding to a staff account.
-// Login options on the login page: email + password, WeChat getPhoneNumber.
+// Login options on the login page: email + password, phone number (typed manually).
 const request = require('./request');
 
 const USER_KEY = 'mp_user';
@@ -72,12 +72,13 @@ async function loginByEmail(email, password) {
   return absorbAuthResult(data);
 }
 
-// Passwordless login by WeChat-attested phone number (getPhoneNumber code).
-async function loginByPhone(phoneCode) {
+// Passwordless login by phone number. The number is typed manually for now
+// (temporary until the mini program is certified and getPhoneNumber returns).
+async function loginByPhone(phone) {
   const code = await wxLoginCode();
   const data = await request.request('/auth/wechat/phone-login/', {
     method: 'POST',
-    data: { code, phone_code: phoneCode },
+    data: { code, phone },
     auth: false,
   });
   return absorbAuthResult(data);
@@ -110,8 +111,7 @@ function needsProfile(user) {
   return !(user.chinese_name || '').trim() || !(user.phone_number || '').trim();
 }
 
-// Fill in the signed-in engineer's own blank details. The server only writes
-// fields that are still empty, so the call is safe to repeat.
+// Fill in the signed-in engineer's own blank details. The call is safe to repeat.
 async function completeProfile(payload) {
   const data = await request.request('/auth/wechat/profile/', { method: 'POST', data: payload });
   if (data && data.user) setUser(data.user);

@@ -72,9 +72,9 @@ access/refresh tokens (see `docs/MINIPROGRAM_SPEC.md` and ADR-0011):
   to a staff `User` and returns `{access, refresh, user}`.
 - `POST /api/v1/auth/wechat/email-login/` `{code, email, password, token?}` — email + password
   (+ TOTP when 2FA is enabled). 409 when the email is shared by several accounts.
-- `POST /api/v1/auth/wechat/phone-login/` `{code, phone_code}` — passwordless: the WeChat
-  `getPhoneNumber` code is exchanged for an attested phone number that must match exactly one
-  active `User.phone_number`.
+- `POST /api/v1/auth/wechat/phone-login/` `{code, phone}` — passwordless: a manually typed
+  phone number must match exactly one active `User.phone_number`. (Temporary while the mini
+  program awaits certification; WeChat `getPhoneNumber` attestation returns afterwards.)
 - `POST /api/v1/auth/wechat/2fa/` `{code, token}` — completes a two-factor challenge (TOTP or
   backup code) with a fresh `wx.login` code.
 - `POST /api/v1/auth/wechat/login/` `{code}` — later launches: returns
