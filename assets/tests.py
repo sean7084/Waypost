@@ -1,9 +1,14 @@
+from datetime import date
+
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import User
 from assets.models import Asset, AssetBrand, AssetCategory, AssetModel
 from companies.models import Company
+from inspections.models import InspectionDevice, InspectionPhoto, StoreInspection
+from tests.storage import IsolatedMediaTestCase, png_bytes
 
 
 class AssetListSourceFilterTests(TestCase):
@@ -171,3 +176,69 @@ class AssetListFilterPanelTests(TestCase):
         self.assertEqual(response.context['matched_count'], 2)
         self.assertEqual(response.context['grouped_count'], 1)
         self.assertEqual(response.context['total_assets'], 3)
+
+
+class AssetDetailInspectionPhotoTests(IsolatedMediaTestCase):
+    """Asset detail shows the latest inspection's overall/serial photo in three slots."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_superuser(username='photo_admin', email='p@x.com', password='pw')
+        cls.company = Company.objects.create(name='Kering', code='KERPH')
+        cls.category = AssetCategory.objects.create(name='Laptop', code='LAPP')
+        cls.brand = AssetBrand.objects.create(name='Lenovo', code='LEN')
+        cls.asset = Asset.objects.create(
+            asset_number='CVLR-PC2B0X17', serial_number='PC2B0X17',
+            category=cls.category, brand=cls.brand, company=cls.company,
+        )
+
+    def _detail(self):
+        self.client.force_login(self.admin)
+        return self.client.get(reverse('assets:asset_detail', args=[self.asset.pk]))
+
+    def _inspection(self, inspection_date):
+        return StoreInspection.objects.create(
+            company=self.company, jda_code='62216', brand_name='BV', store_name='Chengdu',
+            inspection_date=inspection_date, status=StoreInspection.Status.COMPLETED,
+        )
+
+    def _device(self, inspection, uid='d1'):
+        return InspectionDevice.objects.create(
+            store_inspection=inspection, client_device_uid=uid, asset=self.asset,
+            asset_id_text=self.asset.asset_number, category='Laptop', sn='PC2B0X17',
+        )
+
+    def _photo(self, inspection, device, kind, name):
+        return InspectionPhoto.objects.create(
+            store_inspection=inspection, device=device, kind=kind,
+            image=SimpleUploadedFile(name, png_bytes()),
+        )
+
+    def test_overall_and_serial_slots_render_latest_inspection(self):
+        old_insp = self._inspection(date(2026, 8, 1))
+        old_photo = self._photo(
+            old_insp, self._device(old_insp, 'd-old'), InspectionPhoto.Kind.OVERALL, 'old.png')
+        new_insp = self._inspection(date(2026, 10, 20))
+        new_dev = self._device(new_insp, 'd-new')
+        overall = self._photo(new_insp, new_dev, InspectionPhoto.Kind.OVERALL, 'overall.png')
+        serial = self._photo(new_insp, new_dev, InspectionPhoto.Kind.SERIAL, 'serial.png')
+        response = self._detail()
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, overall.thumbnail_url)
+        self.assertContains(response, serial.thumbnail_url)
+        self.assertNotContains(response, old_photo.thumbnail_url)
+        self.assertContains(response, 'Asset ID Photo')
+        self.assertContains(response, 'No photo yet', count=1)
+
+    def test_no_inspection_photos_renders_three_placeholders(self):
+        response = self._detail()
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'No photo yet', count=3)
+
+    def test_overall_slot_falls_back_to_asset_photo(self):
+        self.asset.photo = SimpleUploadedFile('manual.png', png_bytes())
+        self.asset.save(update_fields=['photo'])
+        response = self._detail()
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.asset.photo.url)
+        self.assertContains(response, 'No photo yet', count=2)
