@@ -143,7 +143,7 @@ if _env_bool('DJANGO_SECURE_PROXY_SSL_HEADER', False):
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # Comma-separated list of origins allowed to make cross-origin POSTs, scheme
-# included, e.g. DJANGO_CSRF_TRUSTED_ORIGINS=https://ams.istore-tech.cn
+# included, e.g. DJANGO_CSRF_TRUSTED_ORIGINS=https://waypost.istore-tech.cn
 # Needed whenever the public origin differs from what Django can derive from
 # the request (proxy, non-standard port, or a subdomain serving the same app).
 CSRF_TRUSTED_ORIGINS = [

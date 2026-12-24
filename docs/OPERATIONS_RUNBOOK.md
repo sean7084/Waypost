@@ -20,7 +20,7 @@ Run these in order. Each one narrows the problem before you read a log.
 
 ```bash
 # 1. Is the app itself healthy? (DB + cache only — see §3 for what it does NOT check)
-curl -sS https://ams.istore-tech.cn/healthz/
+curl -sS https://waypost.istore-tech.cn/healthz/
 
 # 2. What did the last deploy do, and did it take a restore point?
 tail -5 /srv/waypost/backups/deploy.log
@@ -205,9 +205,11 @@ is the operational aftermath.
 - The legacy app is **stopped** after the migration window (`docker stop helpdesk_app`,
   as sean). Its nginx site still answers `admin./api.helpdesk.istore-tech.cn` with 502
   while stopped — that is expected, not an incident. Restarting it is the rollback.
-- Waypost serves `ams.istore-tech.cn` **and** `waypost.istore-tech.cn` from one site
-  file and one certificate (both SANs, HTTP-01, auto-renewed). The helpdesk wildcard
-  certificate remains manual DNS-01 — do not let the two renewal stories mix.
+- Waypost serves `waypost.istore-tech.cn` from one site file and one certificate
+  (single SAN, HTTP-01, auto-renewed; `ams.istore-tech.cn` was retired 2026-12-24 —
+  its A record is deleted and its lineage removed). The helpdesk wildcard
+  certificate is dormant DNS-01 and expires 2027-02-15 — do not let the two renewal
+  stories mix.
 - The legacy data (`/home/sean/helpdesk-rootless-data-v3/{uploads,kb_sources,tts}`,
   the `postgres_data` volume, `/srv/helpdesk/backups/pre-merge-*.dump`) is the rollback
   artifact. **Nothing is deleted during the retention week.**
@@ -217,14 +219,18 @@ is the operational aftermath.
 
 **Retirement (≥ 1 week after the client releases, root, ONE change):**
 
-1. 🔴 **The helpdesk site owns the 80/443 `default_server` (bare IP).** Removing
-   `/etc/nginx/sites-enabled/helpdesk` removes that default with it. The same edit
-   **must** give Waypost an explicit default fallback, or bare-IP requests silently
-   land on whichever block nginx picks first. Add `default_server` to the two
-   `listen` lines of the waypost site's :80 and :443 blocks **in the same change**
-   (this is the one moment the "no default_server" rule in `docker/nginx/waypost.conf`
-   is deliberately lifted — update that comment when you do), or install a dedicated
-   catch-all that 404s/redirects. Never remove the helpdesk site without this.
+1. 🔴 **The helpdesk site owned the 80/443 `default_server` (bare IP).** Removing
+   `/etc/nginx/sites-enabled/helpdesk` removes that default with it; the helpdesk
+   `:80` block also carried the ACME webroot `/var/www/letsencrypt-ip` for the
+   6-day IP certificate, and its `:443` default served the IP-SAN cert.
+   ❌ Do NOT "give waypost the default_server": that hijacks bare-IP TLS (wrong
+   certificate) and moves the IP certificate's HTTP-01 onto the wrong webroot.
+   ✅ What was actually done (2026-12-24): a dedicated catch-all
+   `/etc/nginx/sites-available/bare-ip` took over the 80/443 `default_server`,
+   keeps the `/var/www/letsencrypt-ip` ACME location, serves the IP-SAN cert on
+   443 and 301s everything to `https://waypost.istore-tech.cn` (redirect only, never
+   proxy: Django answers 400 for `Host: 47.120.31.129`). The waypost site file was
+   not touched. Full procedure: ops KB `instance/deployment.md` §4.6.
 2. `sudo nginx -t` **before** reload; then regression-probe all names: ams, waypost,
    bare IP (now Waypost's default), and confirm the helpdesk names no longer resolve
    to a live backend (DNS records can stay; they will hit the default).
@@ -233,8 +239,10 @@ is the operational aftermath.
    data directories are retained. Disable sean's helpdesk cron probes
    (`cert-check.sh`, `app-probe.sh`) so they stop alerting on a deliberately dead app;
    keep `disk-check.sh` (host-wide).
-4. Update the host probe/monitoring to `https://waypost.istore-tech.cn/healthz/`
-   (ams keeps working until the inspection client's re-release has propagated).
+4. Update the host probe/monitoring to `https://waypost.istore-tech.cn/healthz/`.
+   Since 2026-12-24 ams is retired outright (A record deleted,
+   `waypost-cert-check.sh` checks waypost, host `.env` lists only waypost); the
+   post-nginx regression is waypost + bare IP only.
 5. Data deletion (legacy volumes, `helpdesk-rootless-data-v3`, old backups) is a
    **separate, later, dated decision** — not part of retirement. The pre-merge dump
    plus the Hongwen rows are then the only copies; verify the Hongwen side first.

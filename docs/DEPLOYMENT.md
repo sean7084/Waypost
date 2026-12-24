@@ -416,23 +416,22 @@ installed on Waypost's behalf.
 
 ### 2.1 Co-hosting on a shared machine
 
-Waypost shares the ECS with another application (Helpdesk). Two properties make
-that safe:
+Waypost serves `waypost.istore-tech.cn` → `127.0.0.1:8000`. The ECS used to host a
+second application (Helpdesk); it was retired on 2026-12-24, and the `ams`
+hostname that Waypost shared with it was retired in the same window. Two
+properties still shape the host:
 
-1. **Nginx multiplexes 443 by SNI.** Each application gets its own `server`
-   block with an exact `server_name`; the public port is not a scarce resource
-   and neither app needs a dedicated one. Waypost serves
-   `ams.istore-tech.cn` → `127.0.0.1:8000`. The pre-existing site keeps its own
-   hostnames and its `default_server` blocks.
+1. **Nginx multiplexes 443 by SNI.** The `waypost` site block carries an exact
+   `server_name`; the public port is not a scarce resource. The bare-IP
+   `default_server` on 80/443 belongs to `/etc/nginx/sites-available/bare-ip`
+   (it 301s every unknown Host to waypost and serves the short-lived IP
+   certificate's ACME webroot).
    > ⚠️ Never add `default_server` to `docker/nginx/waypost.conf`. Only one
    > server block per listen socket may hold it; a second one fails `nginx -t`
-   > with `duplicate default server` and, if it slipped through, would take the
-   > other application down.
+   > with `duplicate default server`.
 2. **A dedicated Linux user with its own rootless Docker daemon.** Waypost runs
-   under `deploy`, Helpdesk under a different account. Two rootless daemons
-   cannot see each other's containers, images, volumes or networks, so a bad
-   `docker compose down -v` here cannot reach that stack. `deploy` has no `sudo`
-   and is not in any docker group.
+   under `deploy` with its own rootless daemon; `deploy` has no `sudo` and is
+   not in any docker group.
 
 ### 2.2 Host prerequisites
 
@@ -520,10 +519,10 @@ WECHAT_MINI_APPID=wx________________
 WECHAT_MINI_APPSECRET=________________________________
 JWT_SIGNING_KEY=<openssl rand -base64 48>
 
-DJANGO_ALLOWED_HOSTS=ams.istore-tech.cn
+DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost,waypost.istore-tech.cn
 # Required behind Nginx, otherwise every POST fails CSRF with 403.
 DJANGO_SECURE_PROXY_SSL_HEADER=1
-DJANGO_CSRF_TRUSTED_ORIGINS=https://ams.istore-tech.cn
+DJANGO_CSRF_TRUSTED_ORIGINS=https://waypost.istore-tech.cn
 
 POSTGRES_DB=waypost_db
 POSTGRES_USER=waypost_django
@@ -574,12 +573,13 @@ config takes the other application down with it.
 1. Decide the validation method by testing it, not by guessing. Create
    `/var/www/letsencrypt-ams/.well-known/acme-challenge/probe`, install the
    `:80` half of the site, and fetch
-   `http://ams.istore-tech.cn/.well-known/acme-challenge/probe` from outside.
+   `http://waypost.istore-tech.cn/.well-known/acme-challenge/probe` from outside.
    - **200 with the probe text** → HTTP-01 with the system certbot into
      `/etc/letsencrypt`, which `certbot.timer` then renews automatically:
      ```bash
      sudo certbot certonly --webroot -w /var/www/letsencrypt-ams \
-       -d ams.istore-tech.cn -m <ops-email> --agree-tos --no-eff-email \
+       --cert-name waypost.istore-tech.cn -d waypost.istore-tech.cn \
+       -m <ops-email> --agree-tos --no-eff-email \
        --deploy-hook "systemctl reload nginx"
      ```
    - **403 / 301 / timeout** (this host has a documented history of HTTP-01
@@ -601,10 +601,10 @@ config takes the other application down with it.
    `HONGWEN_KB_MAX_UPLOAD_MB` in `waypost/settings.py`
    (`tests/test_nginx_conf.py` guards both).
 
-3. **Prove the other application still works** — this is a shared Nginx:
+3. **Prove the bare-IP catch-all still works** — it is the remaining co-tenant:
    ```bash
-   curl -s -o /dev/null -w '%{http_code}\n' https://ams.istore-tech.cn/healthz/
-   curl -s -o /dev/null -w '%{http_code}\n' https://<the-other-hostname>/   # unchanged
+   curl -s -o /dev/null -w 'waypost=%{http_code}/%{ssl_verify_result}\n' https://waypost.istore-tech.cn/healthz/  # 200/0
+   curl -s -o /dev/null -w 'bareip=%{http_code}/%{ssl_verify_result}\n'  https://47.120.31.129/                  # 301/0
    ```
 
 Static files are served by WhiteNoise inside the container, not by Nginx;
@@ -808,16 +808,16 @@ key to look after.
 ### 2.10 Post-deploy verification
 
 ```bash
-curl -s https://ams.istore-tech.cn/healthz/          # 200, database/cache "ok"
+curl -s https://waypost.istore-tech.cn/healthz/          # 200, database/cache "ok"
 
 # Unprefixed paths 302 to the default language prefix, so follow redirects (-L)
 # rather than expecting 200 on the first hop. Measured values:
 curl -sL -o /dev/null -w '%{http_code} %{url_effective}\n' \
-     https://ams.istore-tech.cn/accounts/login/      # 200 https://.../en-us/accounts/login/
+     https://waypost.istore-tech.cn/accounts/login/      # 200 https://.../en-us/accounts/login/
 curl -s -o /dev/null -w '%{http_code} -> %{redirect_url}\n' \
-     https://ams.istore-tech.cn/login/               # 302 -> https://.../en-us/login/
+     https://waypost.istore-tech.cn/login/               # 302 -> https://.../en-us/login/
 curl -s -o /dev/null -w '%{http_code} %{size_download}\n' \
-     https://ams.istore-tech.cn/zh-cn/accounts/login/  # 200, ~6 KB of HTML
+     https://waypost.istore-tech.cn/zh-cn/accounts/login/  # 200, ~6 KB of HTML
 ```
 
 > A bare `302` from `/`, `/login/` or `/accounts/login/` is **correct**, not a
@@ -984,7 +984,7 @@ actually need is missing.
 | `QWEN_API_KEY` | for Qwen models | Fallback name `OPENROUTER_API_KEY`. Chat/embeddings/TTS via Qwen |
 | `VOLCENGINE_API_KEY` | for Volcengine | Fallbacks `VOLCENGINE_ARK_API_KEY`, `ARK_API_KEY`. ASR/TTS/embeddings |
 | `VOLCENGINE_SPEECH_API_KEY` | optional | Falls back to `VOLCENGINE_API_KEY` |
-| `PUBLIC_API_BASE_URL` | for Volcengine file ASR | Must be a public HTTPS base the provider can fetch: `https://waypost.istore-tech.cn`. Loopback/private hosts are refused |
+| `PUBLIC_API_BASE_URL` | for Volcengine file ASR | Must be a public HTTPS base the provider can fetch: `https://waypost.istore-tech.cn`. Loopback/private hosts are refused. **It was missing on the host until 2026-12-24, so every `/api/v1/hongwen/transcribe` returned 502** — the Volcengine backup model forces the public-source path even when Qwen is the primary ASR |
 | `MODERATION_ENABLED` / `MODERATION_FAIL_OPEN` | optional (true / true) | WeChat msgSecCheck/imgSecCheck with the hongwen appid; no creds → checks skipped |
 | `PASSWORD_RESET_EMAIL_ENABLED` + `SMTP_HOST/PORT/USERNAME/PASSWORD/FROM/SECURITY/TIMEOUT_SECONDS` | for customer reset email | Plain-SMTP relay, independent of Waypost's per-mailbox backend |
 | `HONGWEN_LEGACY_DSN` / `HONGWEN_LEGACY_UPLOADS_DIR` | migration window only | Legacy PG17 DSN + uploads root for `import_helpdesk` (§2.15). Empty otherwise; the command refuses to run without a DSN |
@@ -1019,14 +1019,16 @@ Optional endpoint/model overrides (empty → vendor defaults / `hongwen.services
 > GitHub Actions secret).
 
 **Hosts and CSRF.** `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS` are
-env-driven comma lists, so the waypost hostname needs no code change — but it must
-be **added to both** during the transition (keep ams until the inspection client
-release has propagated):
+env-driven comma lists, so no code change is needed. During the transition both
+hostnames were listed; **since 2026-12-24 (ams DNS deleted) the host has only**:
 
 ```bash
-DJANGO_ALLOWED_HOSTS=ams.istore-tech.cn,waypost.istore-tech.cn
-DJANGO_CSRF_TRUSTED_ORIGINS=https://ams.istore-tech.cn,https://waypost.istore-tech.cn
+DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost,waypost.istore-tech.cn
+DJANGO_CSRF_TRUSTED_ORIGINS=https://waypost.istore-tech.cn
+PUBLIC_API_BASE_URL=https://waypost.istore-tech.cn
 ```
+
+Keep `127.0.0.1,localhost`: the deploy's loopback health gate sends that Host.
 
 **Staff vs customers.** Legacy helpdesk admin/role users are imported as *customers*
 with their `can_*` permission bits preserved; they never become Waypost staff.
@@ -1036,6 +1038,15 @@ no new "customer role" on `accounts.User` — the presence of a `HongwenProfile`
 what marks a customer (ADR-0021).
 
 ### 2.15 Domain cutover runbook (ams → waypost) and the helpdesk merge
+
+> ✅ **Executed. Final state (2026-12-24):** `ams.istore-tech.cn`'s A record and the
+> two leftover `_acme-challenge.{admin,api}.helpdesk` TXT records are deleted; the
+> certificate is the single-SAN lineage `waypost.istore-tech.cn`
+> (`/etc/letsencrypt/live/waypost.istore-tech.cn/`, HTTP-01; the ams lineage was
+> removed with `certbot delete`); the host `.env` lists only waypost (+ loopback)
+> and sets `PUBLIC_API_BASE_URL`; `ci-deploy.sh`'s public gate defaults to
+> waypost; `waypost-cert-check.sh` checks waypost. Everything below is the
+> historical step-by-step of how that was reached — read this box first.
 
 **You run these commands on the production host; this document does not execute
 them.** Each phase ends with an observation → conclusion table: run the command,
@@ -1115,6 +1126,21 @@ openssl x509 -in /etc/letsencrypt/live/ams.istore-tech.cn/fullchain.pem -noout -
 sudo certbot renew --cert-name ams.istore-tech.cn --dry-run
 # The temporary block stays until Phase 2 installs the full conf (which contains
 # the same ACME location); remove it right after: sudo rm /etc/nginx/sites-enabled/waypost-acme
+
+# --- 2026-12-24: ams retirement (single-SAN lineage) -------------------------
+# The dual-SAN lineage above was later replaced by a NEW single-SAN lineage
+# (never edit a live lineage in place):
+#   sudo certbot certonly --webroot -w /var/www/letsencrypt-ams \
+#     --cert-name waypost.istore-tech.cn -d waypost.istore-tech.cn \
+#     -m sean.liu@istore-tech.com --agree-tos --no-eff-email \
+#     --deploy-hook "systemctl reload nginx"
+# then point ssl_certificate* at /etc/letsencrypt/live/waypost.istore-tech.cn/,
+# nginx -t, reload, verify by SNI, and only then:
+#   sudo certbot delete --cert-name ams.istore-tech.cn
+# Validate renewals per lineage, never globally: a separate dead lineage
+# (admin.backend.istore-tech.cn, expired 2026-08-23) keeps the global
+# `certbot renew --dry-run` red on this host.
+#   sudo certbot renew --dry-run --cert-name waypost.istore-tech.cn
 ```
 
 | Observation | Expected | Conclusion |
@@ -1138,18 +1164,17 @@ sudo systemctl reload nginx        # async: wait 2-3 s before probing
 sudo rm -f /etc/nginx/sites-enabled/waypost-acme   # Phase 1 temporary block; the full conf carries the same ACME location
 sudo nginx -t && sudo systemctl reload nginx
 sleep 3
-curl -s -o /dev/null -w '%{http_code}\n' https://ams.istore-tech.cn/healthz/
 curl -s -o /dev/null -w '%{http_code}\n' https://waypost.istore-tech.cn/healthz/
-curl -s -o /dev/null -w '%{http_code}\n' https://admin.helpdesk.istore-tech.cn/admin/login
-curl -s -o /dev/null -w '%{http_code}\n' https://api.helpdesk.istore-tech.cn/admin/login
-curl -sk -o /dev/null -w '%{http_code}\n' https://47.120.31.129/admin/login
 curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' http://waypost.istore-tech.cn/healthz/
+# 2026-12-24: ams and the helpdesk names are retired. The bare-IP catch-all is
+# the only remaining co-tenant on this Nginx:
+curl -s -o /dev/null -w '%{http_code}/%{ssl_verify_result}\n' https://47.120.31.129/   # 301/0
 ```
 
 | Observation | Expected | Conclusion |
 |---|---|---|
 | `nginx -t` | `syntax is ok / test is successful` | Safe to reload. **Failure → stop, fix, re-test; never reload a failing config on this host** |
-| ams + waypost healthz | `200` + `200` | Both names served by Waypost |
+| waypost healthz | `200` | Served by Waypost (ams retired 2026-12-24) |
 | helpdesk admin / api / bare IP | `200` / `200` (or the usual `307`) / `200` | Shared socket unharmed; the helpdesk default_server still owns the bare IP |
 | http waypost redirect | `301 https://waypost.istore-tech.cn/healthz/` | Host-preserving redirect works (not bouncing to ams) |
 
@@ -1231,7 +1256,7 @@ cd hongwen-miniprogram && npm run upload        # needs WECHAT_HONGWEN_APPID + t
 | hongwen `wx.login` on a real device | `status: ok` (imported customer) or `new_user` | Auth + import aligned. `401`/error → check `WECHAT_HONGWEN_*` in `.env` and the MP whitelist |
 | An imported customer's history | pre-merge sessions/messages visible | Natural keys matched the openid → identity → profile chain |
 | Chat reply streams token-by-token | typing effect, not one delayed blob | SSE locations + threads working. Buffered → check the nginx SSE `proxy_buffering off` blocks are the installed ones |
-| Inspection client requests | reach `waypost.istore-tech.cn` (release propagated) | Old installed versions still use ams — both names work until retirement |
+| Inspection client requests | reach `waypost.istore-tech.cn` (release propagated) | Old installed versions still use ams — both names worked until retirement. **Retired 2026-12-24: the user confirmed the new client had propagated before the ams A record was deleted** |
 
 #### Phase 5 — retire the helpdesk co-tenant (≥ 1 week after Phase 4)
 

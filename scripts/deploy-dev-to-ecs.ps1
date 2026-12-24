@@ -166,7 +166,7 @@ try {
         # which made an earlier version of this gate proceed on an empty answer.
         # Casting first means anything that is not literally y/yes aborts.
         Write-Host ''
-        $answer = [string](Read-Host "Deploy $Ref to https://ams.istore-tech.cn/ now? [y/N]")
+        $answer = [string](Read-Host "Deploy $Ref to https://waypost.istore-tech.cn/ now? [y/N]")
         $normalized = $answer.Trim().ToLowerInvariant()
         if ($normalized -ne 'y' -and $normalized -ne 'yes') {
             Write-Host "Aborted (answer: '$answer'), nothing was changed."
@@ -272,5 +272,5 @@ if ($deployExit -ne 0) {
     Write-Warn2 "The remote deploy step exited $deployExit. A pre-flight failure (above) means nothing was changed; a health-gate failure means the previous image has already been restored. Either way, read the output above and /srv/waypost/backups/deploy.log."
     exit $deployExit
 }
-Write-Host "==> $Ref is live at https://ams.istore-tech.cn/ (recorded as a DEV deploy, not a release)" -ForegroundColor Green
+Write-Host "==> $Ref is live at https://waypost.istore-tech.cn/ (recorded as a DEV deploy, not a release)" -ForegroundColor Green
 Write-Host '    To make it a release, tag it instead: see docs/RELEASE_PROCEDURE.md §5-§6.'
