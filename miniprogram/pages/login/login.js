@@ -1,18 +1,16 @@
-// Login / first-launch binding. Three entry points:
+// Login / first-launch binding. Two entry points:
 //   - email + password (TOTP code when the account has 2FA enabled)
 //   - phone number via WeChat getPhoneNumber (passwordless)
-//   - invite code -> lookup -> confirm English name -> password -> bind
 // A WeChat account already bound to a user is logged in silently on launch.
 const auth = require('../../utils/auth');
 
 Page({
   data: {
-    stage: 'loading', // loading | name | pick | confirm | twofa | profile
-    lookupMode: 'email', // email | phone | invite
+    stage: 'loading', // loading | name | twofa | profile
+    lookupMode: 'email', // email | phone
     identifier: '',
     password: '',
     twofaToken: '',
-    matches: [],
     englishName: '',
     username: '',
     profileChineseName: '',
@@ -131,66 +129,11 @@ Page({
     }
   },
 
-  // Resolve the invite code to the engineer's English name.
-  async onLookup() {
-    const value = (this.data.identifier || '').trim();
-    if (!value) {
-      this.setData({ error: '请输入邀请码' });
-      return;
-    }
-    this.setData({ loading: true, error: '' });
-    try {
-      const res = await auth.lookup({ invite_code: value });
-      const matches = (res && res.matches) || [];
-      if (!matches.length) {
-        this.setData({ error: '未找到该邀请码，请联系管理员' });
-        return;
-      }
-      if (matches.length === 1) {
-        this.setData({
-          englishName: matches[0].english_name,
-          username: matches[0].username,
-          stage: 'confirm',
-        });
-      } else {
-        this.setData({ matches, stage: 'pick' });
-      }
-    } catch (err) {
-      this.setData({ error: this.describeError(err, '查询失败，请重试') });
-    } finally {
-      this.setData({ loading: false });
-    }
-  },
-
-  onPickMatch(e) {
-    const m = this.data.matches[e.currentTarget.dataset.index];
-    if (m) {
-      this.setData({ englishName: m.english_name, username: m.username, stage: 'confirm', error: '' });
-    }
-  },
-
   onBackToName() {
     this.setData({ stage: 'name', password: '', error: '' });
   },
 
-  async onInviteBind() {
-    const inviteCode = (this.data.identifier || '').trim();
-    if (!inviteCode) {
-      this.setData({ error: '邀请码已失效，请返回重试' });
-      return;
-    }
-    this.setData({ loading: true, error: '' });
-    try {
-      const res = await auth.bindByInvite(inviteCode);
-      this.handleCredentialResult(res);
-    } catch (err) {
-      this.setData({ error: this.describeError(err, '绑定失败，请重试') });
-    } finally {
-      this.setData({ loading: false });
-    }
-  },
-
-  // Invite-code accounts are created with no contact details, so collect the
+  // Phone-created accounts have no contact details yet, so collect the
   // Chinese name and the WeChat-attested phone once before entering the list.
   afterAuth(user) {
     if (auth.needsProfile(user)) {

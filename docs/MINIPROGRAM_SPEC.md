@@ -69,8 +69,8 @@ login lookup key) and `User.service_cities` (M2M to `ServiceCity` — `name_en` 
 
 ## 5. Authentication
 
-The login screen offers exactly three entry points — **email**, **phone number** and
-**invite code** — plus silent automatic login when the WeChat openid is already bound.
+The login screen offers exactly two entry points — **email** and **phone number** — plus
+silent automatic login when the WeChat openid is already bound.
 
 - Silent login: `POST /api/v1/auth/wechat/login/` `{code}` →
   `{bound, access, refresh, user}`. `bound:false` routes the client to the login screen;
@@ -80,10 +80,8 @@ The login screen offers exactly three entry points — **email**, **phone number
 - Phone: WeChat `getPhoneNumber` (`open-type="getPhoneNumber"`) yields an attested
   phone number → `POST /api/v1/auth/wechat/phone-login/` `{code, phone_code}` —
   passwordless, requires the number to match exactly one active staff `User`.
-- Invite code: `POST /api/v1/auth/wechat/lookup/` `{invite_code}` →
-  `{found, matches:[{username, english_name, chinese_name, phone_number, email, has_invite_code}]}`,
-  then `POST /api/v1/auth/wechat/bind/` `{code, username, password}` binds the openid and
-  returns `{access, refresh, user}`.
+- Lookup: `POST /api/v1/auth/wechat/lookup/` `{chinese_name|phone|wechat_id|email|query}` →
+  `{found, matches:[{username, english_name, chinese_name, phone_number, email}]}`.
 - Two-factor: any path that answers `{two_factor_required: true}` is completed with
   `POST /api/v1/auth/wechat/2fa/` `{code, token}` (TOTP or backup code) using a fresh
   `wx.login` code.
@@ -98,7 +96,7 @@ The login screen offers exactly three entry points — **email**, **phone number
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| POST | `/auth/wechat/lookup/` | Resolve a Chinese name → English name for bind confirmation |
+| POST | `/auth/wechat/lookup/` | Resolve a Chinese name / phone / email to matching accounts |
 | GET | `/inspections/` | Inspections assigned to the caller |
 | GET | `/inspections/{id}/` | Detail incl. `devices` + `issues` (offline payload) |
 | PATCH | `/inspections/{id}/` | Store-level fields (times, wifi, rating, counts) |

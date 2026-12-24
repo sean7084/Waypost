@@ -66,10 +66,10 @@ All endpoints require `IsAuthenticated`.
 The mini program authenticates via WeChat `jscode2session` and receives SimpleJWT
 access/refresh tokens (see `docs/MINIPROGRAM_SPEC.md` and ADR-0011):
 
-- `POST /api/v1/auth/wechat/lookup/` `{invite_code|chinese_name|phone|wechat_id|email|query}` —
-  resolves a field engineer to `{found, matches:[...]}` for the invite-code confirmation step.
-- `POST /api/v1/auth/wechat/bind/` `{code, username, password}` — invite-code flow: binds
-  the WeChat openid to a staff `User` and returns `{access, refresh, user}`.
+- `POST /api/v1/auth/wechat/lookup/` `{chinese_name|phone|wechat_id|email|query}` —
+  resolves a field engineer to `{found, matches:[...]}`.
+- `POST /api/v1/auth/wechat/bind/` `{code, username, password}` — binds the WeChat openid
+  to a staff `User` and returns `{access, refresh, user}`.
 - `POST /api/v1/auth/wechat/email-login/` `{code, email, password, token?}` — email + password
   (+ TOTP when 2FA is enabled). 409 when the email is shared by several accounts.
 - `POST /api/v1/auth/wechat/phone-login/` `{code, phone_code}` — passwordless: the WeChat

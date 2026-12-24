@@ -11,7 +11,7 @@ from .views import (
     AssetViewSet, AssetAssignmentViewSet, AssetMaintenanceViewSet
 )
 from .views_auth import (
-    WeChatBindView, WeChatEmailLoginView, WeChatInviteBindView, WeChatLoginView,
+    WeChatBindView, WeChatEmailLoginView, WeChatLoginView,
     WeChatLookupView, WeChatPhoneLoginView, WeChatProfileCompleteView,
     WeChatTwoFactorView,
 )
@@ -44,7 +44,6 @@ urlpatterns = [
     # WeChat mini-program authentication (JWT access/refresh)
     path('auth/wechat/lookup/', WeChatLookupView.as_view(), name='wechat-lookup'),
     path('auth/wechat/bind/', WeChatBindView.as_view(), name='wechat-bind'),
-    path('auth/wechat/invite-bind/', WeChatInviteBindView.as_view(), name='wechat-invite-bind'),
     path('auth/wechat/login/', WeChatLoginView.as_view(), name='wechat-login'),
     path('auth/wechat/email-login/', WeChatEmailLoginView.as_view(), name='wechat-email-login'),
     path('auth/wechat/phone-login/', WeChatPhoneLoginView.as_view(), name='wechat-phone-login'),
