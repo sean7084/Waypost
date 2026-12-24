@@ -8709,12 +8709,12 @@ msgstr "泓问客户"
 msgid "Tags"
 msgstr "标签"
 
-msgid ""
-"Labels that change how a client is treated, e.g. mark it a Hongwen customer."
-msgstr "用于改变客户处理方式的标签，例如标记为泓问客户。"
+msgid "Hongwen module"
+msgstr "泓问模块"
 
-msgid "Marks how this client is treated, e.g. served by the Hongwen helpdesk."
-msgstr "标记该客户的处理方式，例如由泓问服务台服务。"
+msgid ""
+"Only marks whether this company belongs to the Hongwen helpdesk module."
+msgstr "仅用于确认该公司是否属于泓问服务台模块。"
 
 msgid ""
 "Grouping parent (e.g. Kering for its sub-brand clients); empty = top level"

@@ -355,3 +355,38 @@ class BlackScreenBreakTests(_TriageMixin, TestCase):
             user=self.user, session_id='tmp_branch_session', user_text='go', quick_value='go')
         self.assertIsNotNone(turn)
         self.assertIn('4008383636', turn.reply_text)
+
+
+class GroupPlaybookScopeTests(_TriageMixin, TestCase):
+    def _reparent_to_group(self):
+        group = Company.objects.create(name='Kering', code='KERING', tags=[Company.HONGWEN_CUSTOMER])
+        self.customer.parent_company = group
+        self.customer.save(update_fields=['parent_company'])
+        TriagePlaybook.objects.update(customer_id=group.id)
+        return group
+
+    def test_sub_brand_inherits_group_playbook(self):
+        group = self._reparent_to_group()
+        result = engine.match_playbook(query='设备上不了网', customer_id=self.customer.id)
+        self.assertIsNotNone(result)
+        self.assertEqual(result[0].slug, 'no-internet')
+        self.assertEqual(result[0].customer_id, group.id)
+
+    def test_group_itself_matches_its_playbook(self):
+        group = self._reparent_to_group()
+        self.assertIsNotNone(engine.match_playbook(query='设备上不了网', customer_id=group.id))
+
+    def test_unrelated_company_does_not_match_group_playbook(self):
+        self._reparent_to_group()
+        other = Company.objects.create(name='Other', code='OTHER', tags=[Company.HONGWEN_CUSTOMER])
+        self.assertIsNone(engine.match_playbook(query='设备上不了网', customer_id=other.id))
+
+    def test_global_playbook_still_visible(self):
+        self._reparent_to_group()
+        TriagePlaybook.objects.create(
+            slug='printer-global', title_zh='打印机', symptom_summary_zh='打印机连不上',
+            embedding=triage_vector('打印机'), is_active=True, customer=None,
+        )
+        result = engine.match_playbook(query='打印机连不上', customer_id=self.customer.id)
+        self.assertIsNotNone(result)
+        self.assertEqual(result[0].slug, 'printer-global')

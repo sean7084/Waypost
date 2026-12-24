@@ -164,7 +164,7 @@ class Company(models.Model):
         default=list,
         blank=True,
         verbose_name=_('Tags'),
-        help_text=_('Labels that change how a client is treated, e.g. mark it a Hongwen customer.')
+        help_text=_('Only marks whether this company belongs to the Hongwen helpdesk module.')
     )
 
     # Asset numbering settings
@@ -218,6 +218,26 @@ class Company(models.Model):
                 Company.objects.filter(parent_company_id=current).values_list('pk', flat=True)
             )
         return seen
+
+    def get_ancestor_ids(self):
+        """Return the ids of this company and all ancestor groups (upward only),
+        for read scoping: a sub-brand inherits its group's Hongwen KB/playbooks."""
+        seen, current = set(), self.pk
+        while current is not None and current not in seen:
+            seen.add(current)
+            current = Company.objects.filter(pk=current).values_list('parent_company_id', flat=True).first()
+        return seen
+
+    @classmethod
+    def kb_scope_ids(cls, customer_id):
+        """Hongwen read scope: the company plus its ancestor groups (upward only).
+        None means global-only; an unknown id falls back to exact match."""
+        if customer_id is None:
+            return None
+        company = cls.objects.filter(pk=customer_id).first()
+        if company is None:
+            return {customer_id}
+        return company.get_ancestor_ids()
 
     @property
     def is_hongwen_customer(self):

@@ -70,8 +70,8 @@ class CompanyForm(forms.ModelForm):
         required=False,
         choices=Company.TAG_CHOICES,
         widget=forms.CheckboxSelectMultiple(attrs={'class': 'form-check-input'}),
-        label=_('Tags'),
-        help_text=_('Marks how this client is treated, e.g. served by the Hongwen helpdesk.'),
+        label=_('Hongwen module'),
+        help_text=_('Only marks whether this company belongs to the Hongwen helpdesk module.'),
     )
 
     def __init__(self, *args, **kwargs):

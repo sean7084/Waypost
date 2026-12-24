@@ -9,8 +9,9 @@ Rewrite of helpdesk/backend/app/kb/vector_store.py. The helpdesk used a pgvector
   that is deferred performance debt (the KB is small enough for a seq scan).
 * SQLite (dev/test): a Python brute-force cosine over the customer-scoped chunks.
 
-Customer scoping matches the helpdesk: a customer sees its own documents PLUS
-global (NULL-customer) ones; no customer sees only global. Embeddings are padded
+Customer scoping: a customer sees its own documents, its ancestor groups'
+documents (upward only), PLUS global (NULL-customer) ones; no customer sees
+only global. Embeddings are padded
 or truncated to 1536 dims on both ingestion and query so a provider swap stays
 aligned with the stored schema.
 """
@@ -23,6 +24,7 @@ from typing import Any, Dict, List, Optional
 from django.db import connection
 from django.db.models import Q
 
+from companies.models import Company
 from hongwen.models import KBChunk, KBDocument
 from hongwen.services.llm.model_selector import select_primary_embed_ref
 from hongwen.services.llm.provider_router import embed_text
@@ -79,9 +81,9 @@ def embed_query(query: str) -> List[float]:
     return embed_texts([query])[0]
 
 
-def _customer_scope(customer_id: Optional[int]) -> Q:
-    if customer_id is not None:
-        return Q(document__customer_id=customer_id) | Q(document__customer_id__isnull=True)
+def _customer_scope(scope_ids) -> Q:
+    if scope_ids is not None:
+        return Q(document__customer_id__in=scope_ids) | Q(document__customer_id__isnull=True)
     return Q(document__customer_id__isnull=True)
 
 
@@ -103,14 +105,14 @@ def _row_to_entry(source: str, snippet: str, score: float, page_or_section: str,
     }
 
 
-def _search_postgres(q_vec: List[float], customer_id: Optional[int], top_k: int) -> List[Dict[str, Any]]:
+def _search_postgres(q_vec: List[float], scope_ids, top_k: int) -> List[Dict[str, Any]]:
     chunk_table = KBChunk._meta.db_table
     doc_table = KBDocument._meta.db_table
     q_literal = _to_vector_literal(q_vec)
 
-    if customer_id is not None:
-        customer_filter = f'JOIN {doc_table} d ON c.document_id = d.id WHERE (d.customer_id = %s OR d.customer_id IS NULL)'
-        params: List[Any] = [q_literal, customer_id, q_literal, top_k]
+    if scope_ids is not None:
+        customer_filter = f'JOIN {doc_table} d ON c.document_id = d.id WHERE (d.customer_id = ANY(%s) OR d.customer_id IS NULL)'
+        params: List[Any] = [q_literal, sorted(scope_ids), q_literal, top_k]
     else:
         customer_filter = f'JOIN {doc_table} d ON c.document_id = d.id WHERE d.customer_id IS NULL'
         params = [q_literal, q_literal, top_k]
@@ -137,8 +139,8 @@ def _search_postgres(q_vec: List[float], customer_id: Optional[int], top_k: int)
     ]
 
 
-def _search_sqlite(q_vec: List[float], customer_id: Optional[int], top_k: int) -> List[Dict[str, Any]]:
-    chunks = KBChunk.objects.filter(_customer_scope(customer_id)).select_related('document')
+def _search_sqlite(q_vec: List[float], scope_ids, top_k: int) -> List[Dict[str, Any]]:
+    chunks = KBChunk.objects.filter(_customer_scope(scope_ids)).select_related('document')
     ranked: List[Dict[str, Any]] = []
     for chunk in chunks.iterator():
         embedding = chunk.embedding or []
@@ -156,6 +158,7 @@ def search_kb(*, query: str, customer_id: Optional[int] = None, top_k: int = 5) 
         return []
 
     q_vec = embed_query(query)
+    scope_ids = Company.kb_scope_ids(customer_id)
     if connection.vendor == 'postgresql':
-        return _search_postgres(q_vec, customer_id, top_k)
-    return _search_sqlite(q_vec, customer_id, top_k)
+        return _search_postgres(q_vec, scope_ids, top_k)
+    return _search_sqlite(q_vec, scope_ids, top_k)

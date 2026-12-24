@@ -46,3 +46,11 @@ class CompanyTagsTests(TestCase):
         c.refresh_from_db()
         self.assertFalse(c.is_hongwen_customer)
         self.assertNotIn(c, Company.hongwen_customers())
+
+    def test_tags_field_copy_states_hongwen_membership_only(self):
+        field = CompanyForm().fields['tags_input']
+        self.assertEqual(str(field.label), 'Hongwen module')
+        self.assertEqual(
+            str(field.help_text),
+            'Only marks whether this company belongs to the Hongwen helpdesk module.',
+        )
