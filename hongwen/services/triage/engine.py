@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from django.db import connection
 from django.db.models import Q
 
+from companies.models import Company
 from hongwen.models import TriageAsset, TriagePlaybook, TriageSession, TriageStep
 from hongwen.services.kb.vector_store import _to_vector_literal, cosine_similarity, embed_query
 from hongwen.services.llm.model_selector import select_backup_text_ref, select_primary_text_ref
@@ -82,20 +83,22 @@ def _chat_json(messages: List[Dict[str, Any]], *, temperature: float = 0.0) -> D
         return {}
 
 
-def _active_playbooks(*, customer_id: Optional[int]) -> List[TriagePlaybook]:
+def _active_playbooks(*, customer_id: Optional[int], customer_ids=None) -> List[TriagePlaybook]:
+    if customer_ids is None:
+        customer_ids = Company.kb_scope_ids(customer_id)
     query = TriagePlaybook.objects.filter(is_active=True)
-    if customer_id is not None:
-        query = query.filter(Q(customer_id=customer_id) | Q(customer_id__isnull=True))
+    if customer_ids is not None:
+        query = query.filter(Q(customer_id__in=customer_ids) | Q(customer_id__isnull=True))
     else:
         query = query.filter(customer_id__isnull=True)
     return list(query.order_by('id'))
 
 
-def _match_postgres(vec_literal: str, customer_id: Optional[int], threshold: float) -> Optional[Tuple[TriagePlaybook, float]]:
+def _match_postgres(vec_literal: str, customer_ids, threshold: float) -> Optional[Tuple[TriagePlaybook, float]]:
     table = TriagePlaybook._meta.db_table
-    if customer_id is not None:
-        customer_filter = '(p.customer_id = %s OR p.customer_id IS NULL)'
-        params: List[Any] = [vec_literal, customer_id, vec_literal]
+    if customer_ids is not None:
+        customer_filter = '(p.customer_id = ANY(%s) OR p.customer_id IS NULL)'
+        params: List[Any] = [vec_literal, sorted(customer_ids), vec_literal]
     else:
         customer_filter = 'p.customer_id IS NULL'
         params = [vec_literal, vec_literal]
@@ -120,9 +123,9 @@ def _match_postgres(vec_literal: str, customer_id: Optional[int], threshold: flo
     return (playbook, score) if playbook else None
 
 
-def _match_python(query_vec: List[float], customer_id: Optional[int], threshold: float) -> Optional[Tuple[TriagePlaybook, float]]:
+def _match_python(query_vec: List[float], customer_ids, threshold: float) -> Optional[Tuple[TriagePlaybook, float]]:
     best: Optional[Tuple[TriagePlaybook, float]] = None
-    for playbook in _active_playbooks(customer_id=customer_id):
+    for playbook in _active_playbooks(customer_id=None, customer_ids=customer_ids):
         if not playbook.embedding:
             continue
         score = cosine_similarity(query_vec, playbook.embedding)
@@ -133,11 +136,13 @@ def _match_python(query_vec: List[float], customer_id: Optional[int], threshold:
     return best
 
 
-def match_playbook(*, query: str, customer_id: Optional[int] = None, threshold: float = MATCH_THRESHOLD) -> Optional[Tuple[TriagePlaybook, float]]:
+def match_playbook(*, query: str, customer_id: Optional[int] = None, threshold: float = MATCH_THRESHOLD, customer_ids=None) -> Optional[Tuple[TriagePlaybook, float]]:
     """Vector pre-filter: closest active playbook above threshold, else None."""
     if not (query or '').strip():
         return None
-    if not _active_playbooks(customer_id=customer_id):
+    if customer_ids is None:
+        customer_ids = Company.kb_scope_ids(customer_id)
+    if not _active_playbooks(customer_id=None, customer_ids=customer_ids):
         return None
     try:
         query_vec = embed_query(query)
@@ -145,13 +150,15 @@ def match_playbook(*, query: str, customer_id: Optional[int] = None, threshold: 
         return None
 
     if connection.vendor == 'postgresql':
-        return _match_postgres(_to_vector_literal(query_vec), customer_id, threshold)
-    return _match_python(query_vec, customer_id, threshold)
+        return _match_postgres(_to_vector_literal(query_vec), customer_ids, threshold)
+    return _match_python(query_vec, customer_ids, threshold)
 
 
-def classify_intake(*, query: str, customer_id: Optional[int] = None) -> Dict[str, str]:
+def classify_intake(*, query: str, customer_id: Optional[int] = None, customer_ids=None) -> Dict[str, str]:
     """LLM gatekeeper: confirm a troubleshooting request and detect the device."""
-    playbooks = _active_playbooks(customer_id=customer_id)
+    if customer_ids is None:
+        customer_ids = Company.kb_scope_ids(customer_id)
+    playbooks = _active_playbooks(customer_id=None, customer_ids=customer_ids)
     if not playbooks:
         return {'playbook_slug': '', 'device': ''}
 
@@ -178,10 +185,12 @@ def classify_intake(*, query: str, customer_id: Optional[int] = None) -> Dict[st
     return {'playbook_slug': slug, 'device': device}
 
 
-def _resolve_playbook(*, slug: str, customer_id: Optional[int]) -> Optional[TriagePlaybook]:
+def _resolve_playbook(*, slug: str, customer_id: Optional[int], customer_ids=None) -> Optional[TriagePlaybook]:
     if not slug:
         return None
-    for playbook in _active_playbooks(customer_id=customer_id):
+    if customer_ids is None:
+        customer_ids = Company.kb_scope_ids(customer_id)
+    for playbook in _active_playbooks(customer_id=None, customer_ids=customer_ids):
         if playbook.slug == slug:
             return playbook
     return None
@@ -376,15 +385,16 @@ def start_or_advance(*, user, session_id: str, user_text: str, quick_value: Opti
         return _advance(session=session, user_text=user_text, quick_value=quick_value)
 
     customer_id = _customer_id(user)
-    candidate = match_playbook(query=user_text, customer_id=customer_id)
+    customer_ids = Company.kb_scope_ids(customer_id)
+    candidate = match_playbook(query=user_text, customer_id=customer_id, customer_ids=customer_ids)
     if not candidate:
         return None
 
-    classification = classify_intake(query=user_text, customer_id=customer_id)
+    classification = classify_intake(query=user_text, customer_id=customer_id, customer_ids=customer_ids)
     slug = classification.get('playbook_slug') or ''
     device = classification.get('device') or ''
 
-    playbook = _resolve_playbook(slug=slug, customer_id=customer_id)
+    playbook = _resolve_playbook(slug=slug, customer_id=customer_id, customer_ids=customer_ids)
     if not playbook:
         return None
 

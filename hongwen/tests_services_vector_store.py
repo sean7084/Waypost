@@ -113,6 +113,56 @@ class SearchPostgresTests(_KbDataMixin, TestCase):
         self.assertEqual(sources, {'global.pdf', 'acme.pdf'})
 
 
+class _GroupKbDataMixin(_KbDataMixin):
+    def setUp(self):
+        super().setUp()
+        self.group = Company.objects.create(name='Kering', code='KERING', tags=[Company.HONGWEN_CUSTOMER])
+        self.customer_a.parent_company = self.group
+        self.customer_a.save(update_fields=['parent_company'])
+        self.doc_group = KBDocument.objects.create(
+            path='group.pdf', source_type='pdf', content_hash='hg', customer=self.group)
+        self._chunk(self.doc_group, 0, 'kering group printer policy', 'page_4')
+
+
+class GroupSearchSqliteTests(_GroupKbDataMixin, TestCase):
+    def test_sub_brand_sees_group_plus_own_plus_global(self):
+        with mock.patch.object(vector_store, 'embed_text', side_effect=_fake_embed_text):
+            results = vector_store.search_kb(query='printer paper jam', customer_id=self.customer_a.id, top_k=10)
+        sources = {r['source'] for r in results}
+        self.assertEqual(sources, {'global.pdf', 'acme.pdf', 'group.pdf'})
+        self.assertNotIn('globex.pdf', sources)
+
+    def test_group_does_not_see_sub_brand_docs(self):
+        with mock.patch.object(vector_store, 'embed_text', side_effect=_fake_embed_text):
+            results = vector_store.search_kb(query='printer paper jam', customer_id=self.group.id, top_k=10)
+        sources = {r['source'] for r in results}
+        self.assertEqual(sources, {'global.pdf', 'group.pdf'})
+        self.assertNotIn('acme.pdf', sources)
+
+    def test_unrelated_customer_still_isolated(self):
+        with mock.patch.object(vector_store, 'embed_text', side_effect=_fake_embed_text):
+            results = vector_store.search_kb(query='printer paper jam', customer_id=self.customer_b.id, top_k=10)
+        sources = {r['source'] for r in results}
+        self.assertEqual(sources, {'global.pdf', 'globex.pdf'})
+
+
+@skipUnless(connection.vendor == 'postgresql', 'pgvector raw-SQL path requires PostgreSQL')
+class GroupSearchPostgresTests(_GroupKbDataMixin, TestCase):
+    def test_pg_sub_brand_inherits_group_docs(self):
+        with mock.patch.object(vector_store, 'embed_text', side_effect=_fake_embed_text):
+            results = vector_store.search_kb(query='printer paper jam', customer_id=self.customer_a.id, top_k=10)
+        sources = {r['source'] for r in results}
+        self.assertEqual(sources, {'global.pdf', 'acme.pdf', 'group.pdf'})
+        self.assertNotIn('globex.pdf', sources)
+
+    def test_pg_group_does_not_see_sub_brand_docs(self):
+        with mock.patch.object(vector_store, 'embed_text', side_effect=_fake_embed_text):
+            results = vector_store.search_kb(query='printer paper jam', customer_id=self.group.id, top_k=10)
+        sources = {r['source'] for r in results}
+        self.assertEqual(sources, {'global.pdf', 'group.pdf'})
+        self.assertNotIn('acme.pdf', sources)
+
+
 class IngestTests(TestCase):
     def setUp(self):
         self.kb_root = tempfile.mkdtemp(prefix='hongwen-ingest-kb-')

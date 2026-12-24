@@ -23,3 +23,30 @@ class GroupHierarchyTests(TestCase):
         form = CompanyForm()
         self.assertFalse(form.fields['parent_company'].required)
         self.assertEqual(form.fields['parent_company'].empty_label, 'Top level (no group)')
+
+    def test_get_ancestors_upward_only(self):
+        g = Company.objects.create(name='G3', code='G3')
+        a = Company.objects.create(name='A3', code='A3', parent_company=g)
+        b = Company.objects.create(name='B3', code='B3', parent_company=a)
+        self.assertEqual(b.get_ancestor_ids(), {b.pk, a.pk, g.pk})
+        self.assertEqual(a.get_ancestor_ids(), {a.pk, g.pk})
+        self.assertEqual(g.get_ancestor_ids(), {g.pk})
+
+    def test_group_scope_excludes_children(self):
+        g = Company.objects.create(name='G4', code='G4')
+        Company.objects.create(name='S4', code='S4', parent_company=g)
+        self.assertEqual(Company.kb_scope_ids(g.pk), {g.pk})
+
+    def test_get_ancestors_terminates_on_cycle(self):
+        a = Company.objects.create(name='CA', code='CA')
+        b = Company.objects.create(name='CB', code='CB', parent_company=a)
+        Company.objects.filter(pk=a.pk).update(parent_company_id=b.pk)
+        a.refresh_from_db()
+        self.assertEqual(a.get_ancestor_ids(), {a.pk, b.pk})
+
+    def test_kb_scope_ids_none_missing_and_sub_brand(self):
+        g = Company.objects.create(name='G5', code='G5')
+        sub = Company.objects.create(name='S5', code='S5', parent_company=g)
+        self.assertIsNone(Company.kb_scope_ids(None))
+        self.assertEqual(Company.kb_scope_ids(999999), {999999})
+        self.assertEqual(Company.kb_scope_ids(sub.pk), {sub.pk, g.pk})
