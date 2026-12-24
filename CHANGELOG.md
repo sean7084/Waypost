@@ -1,5 +1,17 @@
 # Waypost - Changelog
 
+## Release Notes v0.13.3
+
+**Version:** 0.13.3
+**Release Date:** December 24, 2026
+**Focus:** relevance gate calibrated on re-embedded production chunks — ratio 0.9 of the top hit (previously top − 0.10) and applied to the 0.20 floor, so a 黑屏 query no longer keeps the low-scoring ZKACCESS manual. No migrations (PATCH).
+
+---
+
+### Delivered Scope
+
+- `orchestrator`: `KB_DISPLAY_SCORE_RATIO = 0.9`, `cutoff = max(0.20, top × 0.9)`. Real-chunk calibration after the `qwen3-vl-embedding` re-embed: 黑屏 top 0.559 vs ZKACCESS 0.486 (cutoff 0.503); fused image query (设备故障 + 黑屏照片) top 0.570 vs 0.475 (cutoff 0.513).
+
 ## Release Notes v0.13.2
 
 **Version:** 0.13.2
