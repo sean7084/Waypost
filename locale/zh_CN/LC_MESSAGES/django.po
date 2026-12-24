@@ -9198,7 +9198,10 @@ msgid "No matching sessions."
 msgstr "没有匹配的会话。"
 
 msgid "Type to filter users"
-msgstr "输入以筛选用户"
+msgstr "输入手机号或姓名筛选用户"
+
+msgid "Voice message (no transcript)"
+msgstr "语音消息（暂无文字转写）"
 
 msgid "No matching users"
 msgstr "没有匹配的用户"

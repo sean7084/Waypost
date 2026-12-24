@@ -29,6 +29,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from accounts.models import WeChatIdentity
@@ -286,6 +287,8 @@ def _frontend_audio_content(payload: Any, upload_lookup: Dict[str, UploadFile]) 
     if duration_seconds > 0:
         result['duration'] = duration_seconds
     transcription = _message_payload_text(content)
+    if not transcription and upload is not None:
+        transcription = str(getattr(upload, 'transcription', '') or '').strip()
     if transcription:
         result['transcription'] = transcription
     return result
@@ -411,18 +414,52 @@ def _normalize_meta_attachments(meta: Dict[str, Any]) -> Dict[str, Any]:
     return {**meta, 'attachments': normalized}
 
 
-def serialize_page_chat_history(messages: List[Message]) -> List[Dict[str, Any]]:
+def serialize_page_chat_history(messages: List[Message], *, user=None) -> List[Dict[str, Any]]:
+    """Text rows for the admin console; voice turns carry a playable content block.
+
+    The console renders audio with <audio> + transcription, so audio rows mirror
+    the mini program's frontend shape except filePath points at the staff media
+    route (the customer /api/uploads route rejects profile-less staff accounts).
+    """
+    upload_lookup = _build_upload_lookup(user, messages) if user is not None else {}
     history: List[Dict[str, Any]] = []
     for message in messages:
         parsed = _deserialize_message_content(message)
         meta = parsed.get('meta', {}) if isinstance(parsed, dict) and isinstance(parsed.get('meta'), dict) else {}
-        history.append({
+        entry = {
             'id': str(message.id),
             'role': message.role,
             'text': _history_summary_text(message),
             'meta': _normalize_meta_attachments(meta),
-        })
+        }
+        audio_content = _page_audio_content(message, upload_lookup)
+        if audio_content:
+            entry['type'] = 'audio'
+            entry['content'] = audio_content
+        history.append(entry)
     return history
+
+
+def _page_audio_content(message: Message, upload_lookup: Dict[str, UploadFile]) -> Optional[Dict[str, Any]]:
+    if str(message.role or '') != 'user':
+        return None
+    payload = _message_payload(message)
+    if not isinstance(payload, dict):
+        return None
+    normalized_type = str(message.type or 'text')
+    if normalized_type == 'audio':
+        audio_fid = str(payload.get('audio_file_id') or payload.get('file_id') or '').strip()
+    elif normalized_type == 'mixed' and payload.get('audio_file_id'):
+        audio_fid = str(payload.get('audio_file_id') or '').strip()
+    else:
+        return None
+    if not audio_fid or audio_fid not in upload_lookup:
+        return None
+    content = _frontend_audio_content(payload, upload_lookup)
+    content['file_id'] = audio_fid
+    content['filePath'] = reverse('hongwen:admin_media', kwargs={'file_id': audio_fid})
+    content['playable'] = True
+    return content
 
 
 def serialize_frontend_chat_history(user, messages: List[Message]) -> List[Dict[str, Any]]:
@@ -561,7 +598,7 @@ def list_chat_session_summaries(user, *, current_session_id: str = '', limit: in
 def serialize_chat_session_state(user, session: ChatSession, *, restored: bool) -> Dict[str, Any]:
     session_id = str(session.session_id or '')
     messages = load_session_messages(user, session_id)
-    page_history = serialize_page_chat_history(messages)
+    page_history = serialize_page_chat_history(messages, user=user)
     frontend_history = serialize_frontend_chat_history(user, messages)
 
     greeting = next(
@@ -699,7 +736,11 @@ def run_triage_turn(user, *, session_id: str, payload: Dict[str, Any], user_inpu
         return None
     quick_value = extract_quick_value(payload)
     if not quick_value and has_media(payload):
-        return advance_with_media(user=user, session_id=session_id, payload=payload)
+        media_turn = advance_with_media(user=user, session_id=session_id, payload=payload)
+        if media_turn is not None:
+            return media_turn
+        # Media with no in-progress round: fall through to intake so a voice
+        # note carrying a transcript can still start a playbook.
     return start_or_advance(
         user=user, session_id=session_id, user_text=user_input_text, quick_value=quick_value,
     )

@@ -21,7 +21,7 @@ Page({
     loading: false,
     navigating: false,
     loggedOut: false,
-    loginPrompt: '登录后可使用完整问答服务。',
+    loginPrompt: '手机号登录后可使用完整问答服务。',
     statusError: '',
     scopeTitle: samples.SCOPE_TITLE,
     scopeSub: samples.SCOPE_SUB,
@@ -74,7 +74,7 @@ Page({
     }
   },
 
-  // Second, voluntary login option: the native phone-number authorization.
+  // The visible login entry: the native phone-number authorization.
   // Identity is still the WeChat openid - /auth/get-phone is Bearer-authenticated,
   // so the wx.login leg has to run first and the phone number is attached to the
   // account it creates. Refusing creates no session at all and keeps the visitor
@@ -85,7 +85,7 @@ Page({
       const denied = String(detail.errMsg || '').indexOf('deny') >= 0;
       this.setData({
         loading: false,
-        statusError: denied ? '已取消手机号授权，可改用微信登录。' : '手机号授权失败，可改用微信登录。',
+        statusError: denied ? '已取消手机号授权，可重新点击「手机号登录」。' : '手机号授权失败，可重新点击「手机号登录」。',
       });
       return;
     }

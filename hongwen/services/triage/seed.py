@@ -169,7 +169,7 @@ PLAYBOOKS: List[Dict[str, Any]] = [
             },
             {
                 'step_index': 9, 'kind': 'escalate', 'device_scope': None,
-                'prompt_zh': '已经帮你记录本次排查结果。如果还没恢复，请联系 IT / 人工同事进一步处理（说明设备类型、已试过的步骤和现在的现象）。',
+                'prompt_zh': '已经帮你记录本次排查结果。如果仍未恢复，请拨打4008383636联系人工客服进一步处理（说明设备类型、已试过的步骤和现在的现象）。',
                 'expected_result_zh': '', 'asset': None,
                 'quick_replies': [{'label_zh': '重新开始', 'value': 'restart'}],
                 'branch_map': {'restart': 0, 'default': 9},
@@ -177,6 +177,107 @@ PLAYBOOKS: List[Dict[str, Any]] = [
             {
                 'step_index': 10, 'kind': 'end', 'device_scope': None,
                 'prompt_zh': '很好，网络应该已经恢复了。如果之后又出问题，随时回来按步骤再排查一次。',
+                'expected_result_zh': '', 'asset': None,
+                'quick_replies': [{'label_zh': '重新开始', 'value': 'restart'}],
+                'branch_map': {'restart': 0, 'default': 10},
+            },
+        ],
+    },
+    {
+        'slug': 'black-screen',
+        'title_zh': '黑屏 / 无显示 / 开不了机',
+        'symptom_summary_zh': (
+            '设备黑屏、屏幕不亮或没有显示：电脑显示器黑屏、主机开机没画面、'
+            '手机或平板黑屏、收银机 / 收银电脑黑屏、唤醒后黑屏、'
+            '开机只听到声音或风扇在转但屏幕不亮'
+        ),
+        'category': 'display',
+        'steps': [
+            {
+                'step_index': 0, 'kind': 'intake_device',
+                'prompt_zh': '先确认一下：黑屏的是哪种设备？',
+                'device_scope': None, 'expected_result_zh': '', 'asset': None,
+                'quick_replies': [
+                    {'label_zh': 'Windows 电脑 / 显示器', 'value': 'windows'},
+                    {'label_zh': '手机 / 平板', 'value': 'mobile'},
+                    {'label_zh': '其他设备', 'value': 'other'},
+                ],
+                'branch_map': {'windows': 1, 'mobile': 4, 'other': 7, 'default': 7},
+            },
+            {
+                'step_index': 1, 'kind': 'check', 'device_scope': 'windows',
+                'prompt_zh': '看一下电脑和显示器的电源：显示器电源灯亮不亮？主机（或收银电脑）的电源灯 / 风扇有没有反应？',
+                'expected_result_zh': '能判断出是没通电、主机没启动，还是主机在运行但屏幕不亮',
+                'asset': None,
+                'quick_replies': [
+                    {'label_zh': '主机在运行，屏幕不亮', 'value': 'host_on'},
+                    {'label_zh': '完全没通电 / 没反应', 'value': 'no_power'},
+                ],
+                'branch_map': {'host_on': 2, 'no_power': 3, 'default': 2},
+            },
+            {
+                'step_index': 2, 'kind': 'check', 'device_scope': 'windows',
+                'prompt_zh': '检查显示器连接线（HDMI / VGA / DP）：两端插紧了吗？如果有条件，换一根线或换一个显示器接口再试。',
+                'expected_result_zh': '线缆插紧或更换后屏幕出现画面',
+                'asset': None,
+                'quick_replies': [
+                    {'label_zh': '有画面了', 'value': 'solved'},
+                    {'label_zh': '还是黑屏', 'value': 'unsolved'},
+                ],
+                'branch_map': {'solved': 10, 'unsolved': 8, 'default': 8},
+            },
+            {
+                'step_index': 3, 'kind': 'solution', 'device_scope': 'windows',
+                'prompt_zh': (
+                    '按顺序试一下：\n'
+                    '1）确认插座有电（换一个插座试）；\n'
+                    '2）把显示器 / 主机的电源线两端重新插紧；\n'
+                    '3）按住主机电源键 10 秒强制关机，再重新开机。'
+                ),
+                'expected_result_zh': '', 'asset': None,
+                'quick_replies': [
+                    {'label_zh': '有画面了', 'value': 'solved'},
+                    {'label_zh': '还是黑屏', 'value': 'unsolved'},
+                ],
+                'branch_map': {'solved': 10, 'unsolved': 8, 'default': 8},
+            },
+            {
+                'step_index': 4, 'kind': 'check', 'device_scope': 'mobile',
+                'prompt_zh': '先把手机 / 平板充上电等 10 分钟，然后强制重启：安卓长按电源键 10 秒以上；iPhone 按一下音量上、再按一下音量下，然后长按电源键直到出现苹果标志。',
+                'expected_result_zh': '强制重启后屏幕亮起',
+                'asset': None,
+                'quick_replies': [
+                    {'label_zh': '屏幕亮了', 'value': 'solved'},
+                    {'label_zh': '还是黑屏', 'value': 'unsolved'},
+                ],
+                'branch_map': {'solved': 10, 'unsolved': 8, 'default': 8},
+            },
+            {
+                'step_index': 7, 'kind': 'check', 'device_scope': None,
+                'prompt_zh': (
+                    '先按通用方法检查：\n'
+                    '1）设备是否接通电源 / 电量是否耗尽；\n'
+                    '2）电源线和显示线两端重新插紧；\n'
+                    '3）断电等 30 秒后重新开机。'
+                ),
+                'expected_result_zh': '重新通电开机后屏幕亮起',
+                'asset': None,
+                'quick_replies': [
+                    {'label_zh': '屏幕亮了', 'value': 'solved'},
+                    {'label_zh': '还是黑屏', 'value': 'unsolved'},
+                ],
+                'branch_map': {'solved': 10, 'unsolved': 8, 'default': 8},
+            },
+            {
+                'step_index': 8, 'kind': 'escalate', 'device_scope': None,
+                'prompt_zh': '已经帮你记录本次排查结果。如果仍未恢复，请拨打4008383636联系人工客服进一步处理（说明设备类型、已试过的步骤和现在的现象）。',
+                'expected_result_zh': '', 'asset': None,
+                'quick_replies': [{'label_zh': '重新开始', 'value': 'restart'}],
+                'branch_map': {'restart': 0, 'default': 8},
+            },
+            {
+                'step_index': 10, 'kind': 'end', 'device_scope': None,
+                'prompt_zh': '很好，屏幕已经恢复显示了。如果之后又出现黑屏，随时回来按步骤再排查一次。',
                 'expected_result_zh': '', 'asset': None,
                 'quick_replies': [{'label_zh': '重新开始', 'value': 'restart'}],
                 'branch_map': {'restart': 0, 'default': 10},

@@ -21,6 +21,8 @@ urlpatterns = [
     path('chatbot/regenerate/stream/', views.HongwenChatRegenerateStreamView.as_view(), name='chat_regenerate_stream'),
     path('chatbot/sessions/<str:session_id>/rename/', views.HongwenChatSessionRenameView.as_view(), name='chat_session_rename'),
     path('chatbot/sessions/<str:session_id>/delete/', views.HongwenChatSessionDeleteView.as_view(), name='chat_session_delete'),
+    # Staff-gated media stream for the console's voice playback (<audio src>).
+    path('media/<str:file_id>/', views.HongwenAdminMediaView.as_view(), name='admin_media'),
 
 
     # Customer users (HongwenProfile list / create / permission edit / tv bump / delete)

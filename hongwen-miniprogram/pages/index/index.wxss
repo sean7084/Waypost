@@ -79,9 +79,9 @@
   font-size: var(--wp-font-size-base);
 }
 
-/* Two voluntary login options, side by side and level. flex:1 beats the button
-   UA's auto side margins and .btn-block's width, so both halves stay equal even
-   on a 320pt screen. */
+/* Single voluntary login entry (phone-number authorization). flex:1 beats the
+   button UA's auto side margins and .btn-block's width, so it fills the row
+   even on a 320pt screen. */
 .login-actions {
   display: flex;
   gap: var(--wp-space-3);

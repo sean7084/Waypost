@@ -943,11 +943,23 @@ class AdminCrossUserChatTests(TestCase):
         response = self.client.get(reverse('hongwen:chatbot'), {'user_id': '00000000-0000-0000-0000-000000000000'})
         self.assertEqual(response.status_code, 404)
 
-    def test_picker_default_option_is_the_current_user(self):
+    def test_picker_defaults_empty_and_keeps_own_sessions(self):
+        from hongwen.services import admin_chat
+        admin_chat.create_admin_session(self.admin)
         response = self.client.get(reverse('hongwen:chatbot'))
         html = response.content.decode('utf-8')
-        self.assertIn('value="me"', html)
-        self.assertIn(self.admin.get_full_name_display(), html)
+        self.assertNotIn('value="me"', html)
+        self.assertTrue(response.context['is_own_console'])
+        # An empty selection still observes the actor's own sessions.
+        self.assertEqual(response.context['target_user'], self.admin)
+        self.assertContains(response, self.admin.get_full_name_display())
+
+    def test_picker_option_text_includes_mobile(self):
+        profile = HongwenProfile.objects.get(user=self.customer)
+        profile.mobile = '13800138000'
+        profile.save(update_fields=['mobile'])
+        response = self.client.get(reverse('hongwen:chatbot'))
+        self.assertContains(response, '13800138000')
 
     def test_picker_excludes_the_actor(self):
         from hongwen.services import admin_chat
@@ -1174,3 +1186,56 @@ class UserResetTests(TestCase):
         response = self.client.get(self._url())
         self.assertEqual(response.status_code, 302)
         self.assertRedirects(response, reverse('dashboard:dashboard'))
+
+
+class AdminVoiceMessageTests(TestCase):
+    """Console plays customer voice notes via the staff media route + shows the transcript."""
+
+    def setUp(self):
+        self.admin = _superadmin()
+        self.client.force_login(self.admin)
+        self.tmp_root = tempfile.mkdtemp(prefix='hongwen-test-voice-')
+        ov = override_settings(HONGWEN_PRIVATE_MEDIA_ROOT=self.tmp_root)
+        ov.enable()
+        self.addCleanup(ov.disable)
+        self.customer, self.profile = _customer_user(username='wx_voice')
+        ChatSession.objects.create(user=self.customer, session_id='sess_voice1')
+        self.upload = store_upload_bytes(
+            user=self.customer, filename='voice.mp3', data=b'AUDIO', file_type='audio',
+            mime_type='audio/mpeg', duration_seconds=5,
+        )
+        self.upload.transcription = '我的电脑黑屏了'
+        self.upload.save(update_fields=['transcription'])
+        Message.objects.create(
+            user=self.customer, session_id='sess_voice1', role='user', type='audio',
+            content=json.dumps({
+                'type': 'audio',
+                'content': {'audio_file_id': self.upload.file_id},
+                'session_id': 'sess_voice1',
+            }),
+        )
+
+    def test_console_history_row_carries_playable_audio_and_transcript(self):
+        response = self.client.get(reverse('hongwen:chatbot'), {'user_id': self.customer.pk})
+        self.assertEqual(response.status_code, 200)
+        rows = response.context['chat_history']
+        audio_rows = [r for r in rows if r.get('type') == 'audio']
+        self.assertEqual(len(audio_rows), 1)
+        content = audio_rows[0]['content']
+        self.assertTrue(content['playable'])
+        self.assertEqual(content['filePath'], reverse('hongwen:admin_media', kwargs={'file_id': self.upload.file_id}))
+        self.assertEqual(content['duration'], 5)
+        self.assertEqual(content['transcription'], '我的电脑黑屏了')
+        self.assertContains(response, 'wq-audio')
+
+    def test_staff_media_route_streams_audio_and_is_admin_gated(self):
+        url = reverse('hongwen:admin_media', kwargs={'file_id': self.upload.file_id})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(b''.join(response.streaming_content), b'AUDIO')
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(_plain('voice_plain'))
+        denied = self.client.get(url)
+        self.assertEqual(denied.status_code, 302)
+        self.assertEqual(denied.url, reverse('dashboard:dashboard'))

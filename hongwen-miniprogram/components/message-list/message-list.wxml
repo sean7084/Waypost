@@ -51,10 +51,13 @@
               <text class="audio-label">{{playingAudioId === item.id ? '停止播放' : '播放语音'}}</text>
               <text wx:if="{{item.content.duration > 0}}" class="audio-duration">{{item.content.duration}}s</text>
             </view>
-            <text wx:elif="{{item.content.transcription || item.content.transcript}}" class="text">
+            <text wx:if="{{item.content.transcription || item.content.transcript}}" class="text audio-transcript">
               {{item.content.transcription || item.content.transcript}}
             </text>
-            <text wx:else class="text text-muted">
+            <text
+              wx:if="{{!(item.content.filePath && item.content.playable !== false && !brokenAudioMap[item.id]) && !(item.content.transcription || item.content.transcript)}}"
+              class="text text-muted"
+            >
               {{item.content.duration > 0 ? '语音消息 (' + item.content.duration + 's)' : '语音消息'}}
             </text>
           </block>

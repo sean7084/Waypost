@@ -279,7 +279,8 @@ class ApiContractTests(SimpleTestCase):
     def test_uploads_are_multipart_name_file_with_a_type_field(self):
         api_source = _read(API_JS)
         request_source = _read(REQUEST_JS)
-        self.assertIn(".uploadFile('/files/upload', filePath, 'file', { type })", api_source)
+        self.assertIn(".uploadFile('/files/upload', filePath, 'file', formData)", api_source)
+        self.assertIn("if (duration) formData.duration = String(duration)", api_source)
         self.assertIn("request.uploadFile('/transcribe', filePath, 'file', {})", api_source)
         self.assertIn("wx.uploadFile", request_source)
         self.assertIn("JSON.parse(res.data)", request_source, "uploadFile answers with a JSON string body")
@@ -418,6 +419,28 @@ class CompressionTests(SimpleTestCase):
         self.assertIn("'拍照/拍摄视频'", source)
         self.assertIn("'从相册选择照片/视频'", source)
         self.assertNotIn("从相册选择图片", source)
+
+    def test_login_entry_is_phone_only(self):
+        wxml = _read(INDEX_WXML)
+        self.assertNotIn("微信登录", wxml)
+        self.assertIn("phone-login-btn", wxml)
+        self.assertIn("getPhoneNumber", wxml)
+        # The silent wx.login leg stays: the phone flow and auto-enter use doLogin.
+        source = _read(CLIENT_DIR / "pages" / "index" / "index.js")
+        self.assertIn("async doLogin()", source)
+        self.assertIn("可重新点击「手机号登录」", source)
+        self.assertNotIn("可改用微信登录", source)
+
+    def test_audio_bubble_shows_playback_and_transcript_together(self):
+        wxml = _read(CLIENT_DIR / "components" / "message-list" / "message-list.wxml")
+        audio_block = wxml.split("item.type === 'audio'")[1].split("</block>")[0]
+        # The play row and the transcript are independent wx:if siblings now.
+        self.assertIn("audio-transcript", audio_block)
+        self.assertNotIn('wx:elif="{{item.content.transcription', audio_block)
+        source = _read(CHAT_JS)
+        self.assertIn("content: { filePath, duration, playable: true }", source)
+        self.assertIn("api.uploadFileOnly({ type: 'audio', filePath, duration })", source)
+        self.assertIn("if (transcript) content.text = transcript", source)
 
 
 class CiScriptTests(SimpleTestCase):

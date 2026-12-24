@@ -15,6 +15,7 @@ const api = require('../../utils/api');
 const auth = require('../../utils/auth');
 const request = require('../../utils/request');
 const audio = require('../../utils/audio');
+const image = require('../../utils/image');
 const headerMetrics = require('../../utils/header-metrics');
 
 // With navigationStyle:custom the page starts at y=0, so the header must be
@@ -895,10 +896,10 @@ Page({
       id: nextId(),
       role: 'user',
       type: 'audio',
-      content: { filePath, duration, playable: false },
+      content: { filePath, duration, playable: true },
     };
     this.appendMessage(userMsg);
-    await this.sendAudio(filePath, userMsg.id);
+    await this.sendAudio(filePath, userMsg.id, duration);
   },
 
   async onSendMedia(e) {
@@ -908,37 +909,49 @@ Page({
     const previewPath = payload.previewPath || filePath;
     const textDraft = String(payload.textDraft || '').trim();
     const mediaType = payload.mediaType === 'video' ? 'video' : 'image';
+    const messageId = nextId();
 
     this.appendMessage({
-      id: nextId(),
+      id: messageId,
       role: 'user',
       type: mediaType,
       content: { filePath, previewPath },
     });
 
-    await this.uploadMediaAsPending(filePath, previewPath, mediaType);
-    if (!this.data.pendingMediaFileId) return;
+    // Show the chip and hint immediately: image compression, the upload RTT and
+    // synchronous image moderation take ~0.5-1s and must not delay the hint.
+    this.setData({ pendingMediaPreviewPath: previewPath, pendingMediaType: mediaType });
+    if (!textDraft) {
+      toast(mediaType === 'video' ? '视频已附加，追加语音/文字或直接发送' : '图片已附加，请发送文字或语音一起提交');
+    }
 
+    const uploaded = await this.uploadMediaAsPending(filePath, previewPath, mediaType);
+    if (!uploaded) {
+      this.clearPendingMedia();
+      this.removeMessage(messageId);
+      return;
+    }
     if (textDraft) {
       await this.callMixedBackend({ text: textDraft, ...this.pendingAttachmentFields() });
-    } else {
-      toast(mediaType === 'video' ? '视频已附加，追加语音/文字或直接发送' : '图片已附加，请发送文字或语音一起提交');
     }
   },
 
   async uploadMediaAsPending(filePath, previewPath = '', mediaType = 'image') {
-    if (!this.requireCustomer()) return;
+    if (!this.requireCustomer()) return null;
     this.setData({ sending: true });
     this.syncMessageUi();
     try {
-      const uploaded = await api.uploadFileOnly({ type: mediaType, filePath });
+      const uploadPath = mediaType === 'image' ? await image.compressAndSave(filePath) : filePath;
+      const uploaded = await api.uploadFileOnly({ type: mediaType, filePath: uploadPath });
       this.setData({
         pendingMediaFileId: uploaded.file_id,
         pendingMediaPreviewPath: previewPath || filePath,
         pendingMediaType: mediaType,
       });
+      return uploaded;
     } catch (_e) {
       toast(mediaType === 'video' ? '视频上传失败' : '图片上传失败');
+      return null;
     } finally {
       this.setData({ sending: false });
       this.syncMessageUi();
@@ -964,39 +977,25 @@ Page({
     }
   },
 
-  async sendAudio(filePath, messageId = '') {
+  async sendAudio(filePath, messageId = '', duration = 0) {
     if (!this.requireCustomer()) return;
     this.setData({ sending: true });
     this.syncMessageUi();
     try {
       const transcript = await this.transcribeVoiceMessage(filePath);
-      if (transcript) {
-        if (messageId) this.setAudioTranscript(messageId, transcript);
-        if (this.data.pendingMediaFileId) {
-          await this.callMixedBackend({
-            text: transcript,
-            ...this.pendingAttachmentFields(),
-            autoSpeakReply: true,
-          });
-        } else {
-          await this.streamReply({ type: 'text', content: { text: transcript }, autoSpeakReply: true });
-        }
-        return;
-      }
-
-      const uploaded = await api.uploadFileOnly({ type: 'audio', filePath });
+      if (transcript && messageId) this.setAudioTranscript(messageId, transcript);
+      const uploaded = await api.uploadFileOnly({ type: 'audio', filePath, duration });
       if (this.data.pendingMediaFileId) {
         await this.callMixedBackend({
+          ...(transcript ? { text: transcript } : {}),
           audioFileId: uploaded.file_id,
           ...this.pendingAttachmentFields(),
           autoSpeakReply: true,
         });
       } else {
-        await this.streamReply({
-          type: 'audio',
-          content: { audio_file_id: uploaded.file_id },
-          autoSpeakReply: true,
-        });
+        const content = { audio_file_id: uploaded.file_id };
+        if (transcript) content.text = transcript;
+        await this.streamReply({ type: 'audio', content, autoSpeakReply: true });
       }
     } catch (e) {
       toast((e && e.message) || '语音发送失败');

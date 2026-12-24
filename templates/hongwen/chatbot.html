@@ -63,6 +63,16 @@
     .wq-inline-image {
         margin-top: var(--wp-space-2);
     }
+    .wq-audio {
+        display: block;
+        width: 100%;
+        max-width: 360px;
+    }
+    .wq-audio-transcript {
+        margin-top: var(--wp-space-1);
+        font-size: var(--wp-font-size-sm);
+        white-space: pre-wrap;
+    }
     .wq-quick-replies {
         display: flex;
         flex-wrap: wrap;
@@ -131,9 +141,9 @@
                 <div class="card-body">
                     <h2 class="h6 mb-3">{% trans "Sessions" %}</h2>
                     <select id="wq-user-picker" class="form-select form-select-sm mb-3" aria-label="{% trans 'User' %}">
-                        <option value="me" {% if is_own_console %}selected{% endif %}>{{ staff_display }}</option>
+                        <option value="" {% if is_own_console %}selected{% endif %}></option>
                         {% for u in user_options %}
-                        <option value="{{ u.pk }}" {% if u == target_user and not is_own_console %}selected{% endif %}>{{ u.get_full_name_display }} ({{ u.username }})</option>
+                        <option value="{{ u.pk }}" {% if u == target_user and not is_own_console %}selected{% endif %}>{{ u.get_full_name_display }} ({{ u.username }}){% if u.hongwen_profile.mobile %} · {{ u.hongwen_profile.mobile }}{% endif %}</option>
                         {% endfor %}
                     </select>
                     <form method="get" class="d-flex gap-2 mb-3">
@@ -275,7 +285,8 @@
         sessionActionFailed: "{% trans 'Session action failed.' %}",
         noMetadata: "{% trans 'No metadata yet.' %}",
         pickerPlaceholder: "{% trans 'Type to filter users' %}",
-        pickerNoResults: "{% trans 'No matching users' %}"
+        pickerNoResults: "{% trans 'No matching users' %}",
+        audioNoTranscript: "{% trans 'Voice message (no transcript)' %}"
     };
 
     var stream = document.getElementById('wq-chat-stream');
@@ -361,8 +372,27 @@
         });
     }
 
-    function updateMessageElement(element, text, meta) {
+    function updateMessageElement(element, text, meta, audio) {
         var body = element.querySelector('.wq-msg-body');
+        if (audio && audio.filePath) {
+            element.querySelectorAll('.wq-attachment-grid, .wq-msg-sources, .wq-quick-replies, .wq-assistant-actions, .wq-audio, .wq-audio-transcript').forEach(function (node) {
+                node.remove();
+            });
+            body.innerHTML = '';
+            var player = document.createElement('audio');
+            player.className = 'wq-audio';
+            player.controls = true;
+            player.preload = 'none';
+            player.src = String(audio.filePath);
+            element.appendChild(player);
+            var transcriptText = String(audio.transcription || '').trim();
+            var transcript = document.createElement('div');
+            transcript.className = 'wq-audio-transcript' + (transcriptText ? '' : ' text-muted');
+            transcript.textContent = transcriptText || MSG.audioNoTranscript;
+            element.appendChild(transcript);
+            scrollDown();
+            return;
+        }
         var attachments = element.classList.contains('wq-msg-assistant') ? imageAttachments(meta) : [];
         body.innerHTML = renderText(text, attachments.length > 0);
 
@@ -429,18 +459,18 @@
         scrollDown();
     }
 
-    function buildMessageElement(role, text, meta) {
+    function buildMessageElement(role, text, meta, audio) {
         var element = document.createElement('div');
         element.className = 'wq-msg ' + (role === 'user' ? 'wq-msg-user' : 'wq-msg-assistant');
         var body = document.createElement('div');
         body.className = 'wq-msg-body';
         element.appendChild(body);
-        updateMessageElement(element, text, meta);
+        updateMessageElement(element, text, meta, audio);
         return element;
     }
 
-    function appendMessage(role, text, meta) {
-        var element = buildMessageElement(role, text, meta);
+    function appendMessage(role, text, meta, audio) {
+        var element = buildMessageElement(role, text, meta, audio);
         stream.appendChild(element);
         scrollDown();
         return element;
@@ -703,7 +733,8 @@
         var role = item && item.role === 'user' ? 'user' : 'assistant';
         var text = item && item.text != null ? String(item.text) : '';
         var meta = item && item.meta && typeof item.meta === 'object' ? item.meta : null;
-        var element = appendMessage(role, text, meta);
+        var audio = item && item.type === 'audio' && item.content && typeof item.content === 'object' ? item.content : null;
+        var element = appendMessage(role, text, meta, audio);
         if (role === 'assistant' && hasUserMessages) {
             setLatestAssistant(element, meta);
         }
@@ -718,7 +749,8 @@
         // A clear/backspace is not a selection: TomSelect re-dispatches a native `change`
         // when an item is removed, which used to reload the page mid-typing.
         var go = function (value) {
-            if (!value) { return; }
+            // Empty (cleared) falls back to the actor's own console.
+            if (!value) { window.location.assign(CHAT_BASE); return; }
             window.location.assign(CHAT_BASE + '?user_id=' + encodeURIComponent(value));
         };
         if (window.TomSelect) {

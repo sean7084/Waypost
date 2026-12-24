@@ -1,7 +1,7 @@
-// Item 9 - image upload: mock chooseMedia (album) + real compress/save through
-// utils/image.pickPhotos + real wx.uploadFile to /files/upload, assert
-// pendingMediaFileId and <=15MB, then submit it with text as a mixed turn.
-// Album/camera popups are MANUAL.
+// Item 9 - image upload: mock chooseMedia (album) + pickMedia (raw path),
+// real compressAndSave pipeline, instant pending chip before the upload
+// resolves, real wx.uploadFile to /files/upload, then submit with text as a
+// mixed turn. Album/camera popups are MANUAL.
 const lib = require('./lib');
 const fs = require('fs');
 const path = require('path');
@@ -31,26 +31,36 @@ module.exports = {
     }, b64);
     lib.assert(local.size > 0 && local.size <= 15 * 1024 * 1024, `source image within 15MB cap (${local.size} bytes)`);
 
-    // Mock chooseMedia (album); compression/save run for real via utils/image.
+    // Mock chooseMedia (album); pickMedia returns the raw path, image
+    // compression now runs inside the page's upload step (after the hint).
     await mini.mockWxMethod(
       'chooseMedia',
       `function(){ return { tempFiles: [{ tempFilePath: ${JSON.stringify(local.path)}, size: ${local.size}, fileType: 'image' }], errMsg: 'chooseMedia:ok' }; }`
     );
     const picked = await mini.evaluate(async () => {
       const image = require('utils/image');
-      const result = await image.pickMedia({ sourceType: ['album'] });
-      const fsm = wx.getFileSystemManager();
-      return { ...result, size: fsm.statSync(result.filePath).size };
+      return image.pickMedia({ sourceType: ['album'] });
     });
     await mini.restoreWxMethod('chooseMedia');
     lib.assert(picked.mediaType === 'image', `pickMedia classified the JPEG as image (got ${picked.mediaType})`);
-    lib.assert(picked.filePath, 'pickMedia returned a compressed/saved path');
-    lib.assert(picked.size > 0 && picked.size <= 15 * 1024 * 1024, `compressed image <=15MB (${picked.size} bytes)`);
-    notes.push(`chooseMedia(album mock) -> real compressImage/saveFile -> ${picked.filePath} (${picked.size} bytes <=15MB)`);
+    lib.assert(picked.filePath, 'pickMedia returned a path');
 
-    // Real uploadFile through the page handler -> pendingMediaFileId.
-    await lib.callPageMethod(mini, 'onSendMedia', { detail: { filePath: picked.filePath, previewPath: picked.previewPath || picked.filePath, textDraft: '' } });
-    await lib.waitForData(chat, (d) => Boolean(d.pendingMediaFileId), { timeout: 60000, label: 'upload -> pendingMediaFileId' });
+    // The real compression pipeline still runs and keeps the upload under 15MB.
+    const compressed = await mini.evaluate(async (src) => {
+      const image = require('utils/image');
+      const p = await image.compressAndSave(src);
+      const fsm = wx.getFileSystemManager();
+      return { path: p, size: fsm.statSync(p).size };
+    }, picked.filePath);
+    lib.assert(compressed.size > 0 && compressed.size <= 15 * 1024 * 1024, `compressed image <=15MB (${compressed.size} bytes)`);
+    notes.push(`pickMedia(raw) + real compressImage/saveFile -> ${compressed.path} (${compressed.size} bytes <=15MB)`);
+
+    // Instant hint: the chip appears before compression + upload resolve.
+    lib.firePageMethod(mini, 'onSendMedia', { detail: { filePath: picked.filePath, previewPath: picked.previewPath || picked.filePath, textDraft: '' } });
+    const early = await lib.waitForData(chat, (d) => (d.pendingMediaPreviewPath ? d : null), { timeout: 5000, interval: 30, label: 'instant chip' });
+    lib.assert(early.pendingMediaFileId === '', 'chip rendered before the upload resolved (fileId still empty)');
+    notes.push('instant chip: pendingMediaPreviewPath set while pendingMediaFileId is still empty');
+    await lib.waitForData(chat, (d) => Boolean(d.pendingMediaFileId) && d.sending === false, { timeout: 60000, label: 'upload -> pendingMediaFileId' });
     const pendingId = await chat.data('pendingMediaFileId');
     const pendingType = await chat.data('pendingMediaType');
     lib.assert(pendingType === 'image', `pendingMediaType=image (got ${pendingType})`);
