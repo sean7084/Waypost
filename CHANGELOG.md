@@ -1,5 +1,22 @@
 # Waypost - Changelog
 
+## Release Notes v0.13.1
+
+**Version:** 0.13.1
+**Release Date:** December 24, 2026
+**Focus:** retire ams.istore-tech.cn - the deploy public gate defaults to waypost, the nginx site points at the single-SAN waypost certificate lineage, and the docs match the post-retirement host. No migrations (PATCH).
+
+---
+
+### Delivered Scope (ams retirement, host-facing)
+
+- `docker/bin/ci-deploy.sh`: `PUBLIC_HEALTH_URL` / `PUBLIC_LOGIN_URL` defaults and the FAILED_EDGE hint now use `waypost.istore-tech.cn` (the ams default would fail every tag deploy once its A record is deleted). The host runner must be reinstalled (`reinstall_runner=true`) - the drift gate compares `docker/bin/*.sh` by sha256.
+- `docker/nginx/waypost.conf`: `ssl_certificate*` -> `/etc/letsencrypt/live/waypost.istore-tech.cn/` (new single-SAN HTTP-01 lineage); header comments rewritten for the post-helpdesk host (`bare-ip` owns `default_server`); the non-existent DNS-01 `istore-ams` comment replaced with how to actually use the DNS-01 fallback. Installed by hand.
+- Docs: `DEPLOYMENT.md` (2.1, 2.4, 2.6, 2.10, 2.14, 2.15 + a final-state box on the cutover runbook), `OPERATIONS_RUNBOOK.md` (incl. replacing the wrong "give waypost default_server" step with the bare-ip catch-all that was actually installed), `BACKUP_RESTORE.md` (cert-check HOST), `.env.example`, `settings.py` comment, `deploy-dev-to-ecs.ps1` prompt/banner.
+- Host ops performed in the same window (records: ops KB `instance/operations.md`, `account/dns.md`): new certbot lineage + nginx reload; host `.env` drops ams from `DJANGO_ALLOWED_HOSTS` / `DJANGO_CSRF_TRUSTED_ORIGINS` and adds `PUBLIC_API_BASE_URL=https://waypost.istore-tech.cn` (missing before, which made every `/api/v1/hongwen/transcribe` return 502); `waypost-cert-check.sh` HOST -> waypost; DNS: deleted the ams A record and the two leftover `_acme-challenge.{admin,api}.helpdesk` TXT records; `certbot delete --cert-name ams.istore-tech.cn`; removed the unused `sites-available/waypost-acme`.
+
+---
+
 ## Release Notes v0.13.0
 
 **Version:** 0.13.0

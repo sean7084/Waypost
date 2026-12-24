@@ -136,7 +136,10 @@ so each script sets its own `PATH`, `XDG_RUNTIME_DIR` and `DOCKER_HOST`.
 *served* (`openssl s_client … | openssl x509 -checkend 2592000`) rather than a
 file under `/etc/letsencrypt`: that directory is root-only and the deploy account
 has no sudo, and the served-certificate check also catches Nginx presenting the
-wrong certificate.
+wrong certificate. Its `HOST` is `waypost.istore-tech.cn` (it was
+`ams.istore-tech.cn` until the 2026-12-24 retirement; left unchanged it would WARN
+daily once ams stopped resolving). The script lives only on the host — it is not
+in the repo and the runner drift gate does not cover it.
 
 The container image itself is **not** backed up: it is reproducible from a git
 tag plus `docker/Dockerfile`. What is not reproducible is the database, the two
