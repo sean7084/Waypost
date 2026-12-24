@@ -44,7 +44,8 @@ def stub_embed_texts(texts: List[str]) -> List[List[float]]:
 _TRIAGE_DIM = 1536
 _NETWORK_KEYWORDS = ['网', '网络', '上网', '联网', '断网', 'wi-fi', 'wifi', '无线', 'internet']
 _PRINTER_KEYWORDS = ['打印', 'printer', '收银', 'aio']
-_TOPIC_DIMS = {'network': 1, 'printer': 2}
+_BLACK_SCREEN_KEYWORDS = ['黑屏', '屏幕不亮', '无显示', '没显示', '没有显示', '没画面', '开不了机', 'black screen']
+_TOPIC_DIMS = {'network': 1, 'printer': 2, 'black_screen': 3}
 
 
 def triage_vector(value: str) -> List[float]:
@@ -60,6 +61,8 @@ def triage_vector(value: str) -> List[float]:
         vec[_TOPIC_DIMS['network']] += 1.0
     if any(keyword in lowered for keyword in _PRINTER_KEYWORDS):
         vec[_TOPIC_DIMS['printer']] += 1.0
+    if any(keyword in lowered for keyword in _BLACK_SCREEN_KEYWORDS):
+        vec[_TOPIC_DIMS['black_screen']] += 1.0
     chars = [character for character in lowered if not character.isspace()]
     for index in range(len(chars) - 1):
         bigram = chars[index] + chars[index + 1]
@@ -110,7 +113,11 @@ def triage_chat_completion(*, messages: List[Dict[str, Any]], model: str = '',
     prompt = str(messages[-1].get('content') or '') if messages else ''
     if '可选排障场景' in prompt:
         query = prompt.split('用户这句话：')[-1].lower()
-        slug = 'no-internet' if any(keyword in query for keyword in _NETWORK_KEYWORDS) else ''
+        slug = ''
+        if any(keyword in query for keyword in _BLACK_SCREEN_KEYWORDS):
+            slug = 'black-screen'
+        elif any(keyword in query for keyword in _NETWORK_KEYWORDS):
+            slug = 'no-internet'
         device = ''
         if any(token in query for token in ('ipad', 'iphone', 'ios', '苹果')):
             device = 'ios'

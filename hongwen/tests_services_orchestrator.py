@@ -296,6 +296,27 @@ class OrchestratorMultimodalTests(_CustomerMixin, TestCase):
         parts = prep.user_message['content']
         self.assertTrue(any(p.get('type') == 'input_audio' for p in parts))
 
+    def test_audio_with_transcript_text_skips_server_asr(self):
+        upload = store_upload_bytes(user=self.user, filename='voice.mp3', data=b'ID3fake', file_type='audio', mime_type='audio/mpeg')
+        message = self._message(type='audio', content={'audio_file_id': upload.file_id, 'text': '我的电脑黑屏了'})
+        with mock.patch.object(orchestrator, 'transcribe_audio_with_fallback') as asr, \
+             mock.patch.object(orchestrator, 'search_kb', return_value=[]):
+            prep = orchestrator.prepare_reply_generation(user=self.user, new_message=message, session_id='sess-1')
+        asr.assert_not_called()
+        parts = prep.user_message['content']
+        self.assertTrue(any('我的电脑黑屏了' in str(p.get('text', '')) for p in parts))
+        self.assertFalse(any(p.get('type') == 'input_audio' for p in parts))
+
+    def test_raw_audio_transcript_persisted_on_upload(self):
+        upload = store_upload_bytes(user=self.user, filename='voice.mp3', data=b'ID3fake', file_type='audio', mime_type='audio/mpeg')
+        message = self._message(type='audio', content={'audio_file_id': upload.file_id})
+        with mock.patch.object(orchestrator, 'transcribe_audio_with_fallback',
+                               return_value={'text': '这里黑屏了', 'model_used': 'test/asr'}), \
+             mock.patch.object(orchestrator, 'search_kb', return_value=[]):
+            orchestrator.prepare_reply_generation(user=self.user, new_message=message, session_id='sess-1')
+        upload.refresh_from_db()
+        self.assertEqual(upload.transcription, '这里黑屏了')
+
     def test_temp_files_cleaned_up(self):
         upload = store_upload_bytes(user=self.user, filename='shot.png', data=self._png_bytes(), file_type='image', mime_type='image/png')
         message = self._message(type='image', content={'file_id': upload.file_id})

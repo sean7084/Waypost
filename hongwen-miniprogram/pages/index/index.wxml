@@ -40,11 +40,10 @@
         <text class="muted">{{loginPrompt}}</text>
         <text wx:if="{{statusError}}" class="error-text">{{statusError}}</text>
         <view class="login-actions">
-          <button class="btn login-btn" size="block" hover-class="btn-hover" bindtap="doLogin">微信登录</button>
           <button
-            class="btn btn-secondary phone-login-btn"
+            class="btn phone-login-btn"
             size="block"
-            hover-class="btn-secondary-hover"
+            hover-class="btn-hover"
             open-type="getPhoneNumber"
             bindgetphonenumber="onPhoneLogin"
           >手机号登录</button>

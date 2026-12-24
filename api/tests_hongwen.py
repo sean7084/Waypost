@@ -710,6 +710,16 @@ class FileUploadTests(_PrivateMediaMixin, _CustomerAPIMixin, TestCase):
         self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(res.data['type'], 'audio')
 
+    def test_upload_audio_stores_duration(self):
+        res = self.client.post(
+            _UPLOAD_URL,
+            {'file': _upload_file('voice.mp3', b'audio', 'audio/mpeg'), 'type': 'audio', 'duration': '7'},
+            format='multipart',
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        upload = UploadFile.objects.get(file_id=res.data['file_id'])
+        self.assertEqual(upload.duration_seconds, 7)
+
     def test_upload_video_accepted(self):
         # Video moderation is deferred by operator decision (2026-12-19): the clip is stored
         # (file_type='video') for a later moderation pass; the models are already moderated.
@@ -1051,6 +1061,26 @@ class HistoryExpansionTests(_PrivateMediaMixin, _CustomerAPIMixin, TestCase):
         self.assertEqual(rows[2]['content']['transcription'], '看这个')
         self.assertEqual(rows[3]['id'], f'{message.id}:text')
         self.assertEqual(rows[3]['content'], '看这个')
+
+    def test_audio_history_uses_upload_transcription_fallback(self):
+        audio = store_upload_bytes(
+            user=self.user, filename='voice.mp3', data=b'aud', file_type='audio', mime_type='audio/mpeg',
+        )
+        audio.transcription = '服务端转写文字'
+        audio.save(update_fields=['transcription'])
+        ChatSession.objects.create(session_id='sess_aud', user=self.user)
+        Message.objects.create(
+            user=self.user, session_id='sess_aud', role='user', type='audio',
+            content=json.dumps({
+                'type': 'audio', 'content': {'audio_file_id': audio.file_id}, 'session_id': 'sess_aud',
+            }),
+        )
+        res = self.client.get(_BOOTSTRAP_URL, {'session_id': 'sess_aud'})
+        self.assertEqual(res.status_code, 200)
+        rows = [r for r in res.data['messages'] if r.get('type') == 'audio']
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['content']['transcription'], '服务端转写文字')
+        self.assertTrue(rows[0]['content']['playable'])
 
     def test_image_without_upload_falls_back_to_text(self):
         ChatSession.objects.create(session_id='sess_img', user=self.user)

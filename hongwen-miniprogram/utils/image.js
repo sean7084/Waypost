@@ -64,7 +64,8 @@ async function compressAndSave(tempFilePath) {
 
 // Pick one photo or video (camera or album picker decides what it offers).
 // Resolves { mediaType, filePath, previewPath } and rejects on cancel.
-// Photos are compressed and saved; videos pass through with the WeChat thumb.
+// Videos pass through with the WeChat thumb; photos are compressed later by
+// the caller (chat.js) so the "attached" hint can show before compression.
 // Keep pages/components on this helper, never on wx.chooseMedia.
 async function pickMedia({ sourceType = ['album', 'camera'] } = {}) {
   const res = await chooseMedia({
@@ -81,8 +82,7 @@ async function pickMedia({ sourceType = ['album', 'camera'] } = {}) {
   if (isVideo) {
     return { mediaType: 'video', filePath: file.tempFilePath, previewPath: file.thumbTempFilePath || '' };
   }
-  const filePath = await compressAndSave(file.tempFilePath);
-  return { mediaType: 'image', filePath, previewPath: filePath };
+  return { mediaType: 'image', filePath: file.tempFilePath, previewPath: file.tempFilePath };
 }
 
 module.exports = { pickMedia, compressAndSave, MAX_LONG_EDGE, QUALITY };

@@ -167,6 +167,16 @@ describe('endpoint contract', () => {
     expect(m.calls.uploadFile[1].formData).toEqual({ type: 'audio' });
   });
 
+  it('forwards the recorder duration for audio uploads', async () => {
+    const m = use({
+      uploadResponses: [
+        { statusCode: 200, data: JSON.stringify({ file_id: 'f3', type: 'audio' }) },
+      ],
+    });
+    await api.uploadFileOnly({ type: 'audio', filePath: 'wxfile://tmp/a.mp3', duration: 7 });
+    expect(m.calls.uploadFile[0].formData).toEqual({ type: 'audio', duration: '7' });
+  });
+
   it('uploads a video with type=video', async () => {
     const m = use({
       uploadResponses: [

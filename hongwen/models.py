@@ -211,6 +211,7 @@ class UploadFile(models.Model):
     original_filename = models.CharField(max_length=512, verbose_name=_('Original Filename'))
     mime_type = models.CharField(max_length=128, default='application/octet-stream', verbose_name=_('MIME Type'))
     duration_seconds = models.IntegerField(null=True, blank=True, verbose_name=_('Duration (seconds)'))
+    transcription = models.TextField(blank=True, default='', verbose_name=_('Transcription'))
     created_at = models.DateTimeField(auto_now_add=True, verbose_name=_('Created At'))
 
     class Meta:

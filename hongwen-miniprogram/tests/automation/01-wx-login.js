@@ -10,7 +10,7 @@ const lib = require('./lib');
 module.exports = {
   id: 1,
   key: '01-wx-login',
-  title: '首页可浏览 + 自愿登录 (wx.login)',
+  title: '首页可浏览 + 自愿手机号登录',
   mode: 'auto',
   async run(mini) {
     const evidence = [];
@@ -25,15 +25,13 @@ module.exports = {
     const scopeText = await scope.text();
     lib.assert(scopeText.includes('仅限内部员工可使用'), `internal-use wording (got "${scopeText}")`);
 
-    const loginBtn = await index.$('.login-btn');
-    lib.assert(loginBtn, 'voluntary login button rendered');
-    const loginLabel = await loginBtn.text();
-    lib.assert(loginLabel.includes('微信登录'), `login button label (got "${loginLabel}")`);
-
-    // Second voluntary option: the native phone-number authorization. Refusing
-    // it must leave the visitor exactly where they were, with no session.
+    // The only visible login entry is the native phone-number authorization;
+    // the separate 微信登录 button and the two-button row are gone.
+    lib.assert(!(await index.$('.login-btn')), 'no separate WeChat login button');
     const phoneBtn = await index.$('.phone-login-btn');
     lib.assert(phoneBtn, 'phone login button rendered');
+    const phoneLabel = await phoneBtn.text();
+    lib.assert(phoneLabel.includes('手机号登录'), `phone button label (got "${phoneLabel}")`);
     const phoneOpenType = await phoneBtn.attribute('open-type');
     lib.assert(phoneOpenType === 'getPhoneNumber', `phone button open-type=getPhoneNumber (got ${phoneOpenType})`);
     await lib.callPageMethod(mini, 'onPhoneLogin', { detail: { errMsg: 'getPhoneNumber:fail user deny' } });
@@ -41,7 +39,7 @@ module.exports = {
     lib.assert(!(await lib.storageSnapshot(mini)).auth_token, 'refusing phone login creates no session');
     lib.assert((await lib.currentPagePath(mini)) === 'pages/index/index', 'refusing phone login stays on the homepage');
     const denyNotice = await (await index.$('.error-text')).text();
-    lib.assert(denyNotice.includes('可改用微信登录'), `refusal offers the other option (got "${denyNotice}")`);
+    lib.assert(denyNotice.includes('可重新点击「手机号登录」'), `refusal points back at the phone button (got "${denyNotice}")`);
 
     // No auto-login, no request: the page must still be here after a pause.
     await lib.sleep(1500);
@@ -49,9 +47,10 @@ module.exports = {
     const snap = await lib.storageSnapshot(mini);
     lib.assert(!snap.auth_token, 'no token issued before the visitor taps login');
     evidence.push(await lib.shot(mini, '01-guest-home'));
-    notes.push(`guest: stays on pages/index/index, notice "${scopeText.trim()}", button "${loginLabel.trim()}", no token stored`);
+    notes.push(`guest: stays on pages/index/index, notice "${scopeText.trim()}", button "${phoneLabel.trim()}", no token stored`);
 
-    // Login is silent wx.login: no profile authorization anywhere on the path.
+    // Login runs the silent wx.login leg (the phone flow calls it internally):
+    // no profile authorization anywhere on the path.
     await lib.installProfileSpy(mini);
     await lib.callPageMethod(mini, 'doLogin');
     const chat = await lib.waitFor(

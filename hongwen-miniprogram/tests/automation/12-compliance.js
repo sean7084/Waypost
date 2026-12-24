@@ -30,38 +30,20 @@ module.exports = {
     const homeAi = await (await index.$('.home-ai-notice')).text();
     lib.assert(homeAi.includes('AI 生成'), `homepage AI notice (got "${homeAi}")`);
 
-    // Login is a button, not a gate: browsing alone must neither create a
-    // session nor send the visitor anywhere.
-    const loginBtn = await index.$('.login-btn');
-    lib.assert(loginBtn, 'login is offered as a button on the homepage');
-    lib.assert(!(await lib.storageSnapshot(mini)).auth_token, 'browsing the homepage creates no session');
-
-    // The two voluntary login options are one row of equal controls.
+    // Login is a single voluntary button (phone-number authorization), not a
+    // gate: browsing alone must neither create a session nor send the visitor anywhere.
+    lib.assert(!(await index.$('.login-btn')), 'no separate WeChat login button');
     const phoneBtn = await index.$('.phone-login-btn');
-    lib.assert(phoneBtn, 'phone login offered as a second option');
-    const wechatSize = await loginBtn.size();
+    lib.assert(phoneBtn, 'phone login offered as the only entry');
     const phoneSize = await phoneBtn.size();
-    lib.assert(
-      Math.abs(parseFloat(wechatSize.height) - parseFloat(phoneSize.height)) <= 1,
-      `login buttons are the same height (got ${wechatSize.height} vs ${phoneSize.height})`
-    );
-    lib.assert(
-      Math.abs(parseFloat(wechatSize.width) - parseFloat(phoneSize.width)) <= 1,
-      `login buttons are the same width (got ${wechatSize.width} vs ${phoneSize.width})`
-    );
     const row = await index.$('.login-actions');
-    lib.assert(row, 'login options share one row');
+    lib.assert(row, 'login action row rendered');
     const rowWidth = parseFloat((await row.size()).width);
     lib.assert(
-      parseFloat(wechatSize.width) > rowWidth * 0.4 && parseFloat(phoneSize.width) > rowWidth * 0.4,
-      `both buttons fill the row (got ${wechatSize.width} and ${phoneSize.width} of ${rowWidth})`
+      parseFloat(phoneSize.width) > rowWidth * 0.8,
+      `phone button fills the row (got ${phoneSize.width} of ${rowWidth})`
     );
-    const wechatOffset = await loginBtn.offset();
-    const phoneOffset = await phoneBtn.offset();
-    lib.assert(
-      Math.abs(Number(wechatOffset.top) - Number(phoneOffset.top)) <= 1,
-      `login buttons sit on the same line (got ${wechatOffset.top} vs ${phoneOffset.top})`
-    );
+    lib.assert(!(await lib.storageSnapshot(mini)).auth_token, 'browsing the homepage creates no session');
 
     // Browsing must not raise any authorization or confirmation dialog.
     await mini.mockWxMethod(

@@ -202,12 +202,14 @@ function sendMixedMessage({ text, imageFileIds, audioFileId, sessionId }) {
 
 // --- uploads / voice --------------------------------------------------------
 
-function uploadFileOnly({ type, filePath }) {
+function uploadFileOnly({ type, filePath, duration }) {
   if (!UPLOAD_TYPES.includes(type)) {
     return Promise.reject(new Error(`不支持的上传类型: ${type}`));
   }
+  const formData = { type };
+  if (duration) formData.duration = String(duration);
   return request
-    .uploadFile('/files/upload', filePath, 'file', { type })
+    .uploadFile('/files/upload', filePath, 'file', formData)
     .then((data) => {
       if (!data || !data.file_id) throw new Error('Upload succeeded without file_id');
       return data;

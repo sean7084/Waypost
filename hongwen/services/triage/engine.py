@@ -348,7 +348,7 @@ def _advance(*, session: TriageSession, user_text: str, quick_value: Optional[st
         session.status = 'resolved'
         session.save()
         return TriageTurn(
-            reply_text='已经帮你记录本次排查结果。如果仍未恢复，请联系 IT/人工同事进一步处理。',
+            reply_text='已经帮你记录本次排查结果。如果仍未恢复，请拨打4008383636联系人工客服进一步处理。',
             meta={
                 'used_knowledge_base': False, 'knowledge_sources': [], 'attachments': [],
                 'image_paths': [], 'quick_replies': [],

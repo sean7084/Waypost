@@ -350,6 +350,28 @@ its image healthcheck is disabled on purpose.
 - **Rollback note:** `ci-deploy.sh` stops `kb_worker` before reverting; documents
   that were `pending` then stay 0-chunk under the old synchronous code.
 
+## 11. Hongwen triage playbooks & global KB content (post-deploy)
+
+Playbook content and generic KB documents live in the database, not in the
+image — deploys do NOT re-seed them (the seed embeds symptom summaries with the
+configured provider, so it cannot run inside a migration). After a deploy that
+changes `hongwen/services/triage/seed.py` or `template_files/hongwen/kb_sources/`:
+
+```bash
+docker compose exec -T app python manage.py seed_hongwen_triage      # upsert playbooks + re-embed symptoms
+docker compose exec -T app python manage.py seed_hongwen_global_kb   # copy bundled .txt into kb_sources + ingest as GLOBAL
+```
+
+- `seed_hongwen_triage` rebuilds every shipped playbook's steps (step indices
+  stay stable for unchanged steps; in-flight sessions are unaffected in practice).
+- `seed_hongwen_global_kb` copies only the bundled `.txt` files and ingests just
+  those at `customer_id=None` — operator files under `kb_sources/` keep their
+  own scope. Re-running it is idempotent (unchanged content is skipped).
+- Documents are indexed by `kb_worker` asynchronously; check progress with
+  `docker compose exec -T app python manage.py index_kb --once` or the KB page.
+- The escalation text change ships as a normal data migration
+  (`hongwen/0012_hotline_escalation_text`), so it needs no manual step.
+
 ## Related
 
 - [`DEPLOYMENT.md`](DEPLOYMENT.md) — install, configuration, the detailed failure sections

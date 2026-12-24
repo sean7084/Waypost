@@ -1,6 +1,6 @@
 {
   "name": "hongwen-miniprogram",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "private": true,
   "description": "泓问 (Hongwen) - native WeChat mini program client for the Waypost backend",
   "scripts": {

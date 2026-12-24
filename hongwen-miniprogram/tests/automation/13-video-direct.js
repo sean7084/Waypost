@@ -35,7 +35,7 @@ module.exports = {
     }, b64);
     lib.assert(local.size > 0 && local.size <= 15 * 1024 * 1024, `source video within 15MB cap (${local.size} bytes)`);
 
-    // Mock chooseMedia (album) for a video; pickVideo runs for real through utils/image.
+    // Mock chooseMedia (album) for a video; pickMedia runs for real through utils/image.
     await mini.mockWxMethod(
       'chooseMedia',
       `function(){ return { tempFiles: [{ tempFilePath: ${JSON.stringify(local.path)}, size: ${local.size}, fileType: 'video', thumbTempFilePath: '' }], errMsg: 'chooseMedia:ok' }; }`

@@ -15,6 +15,10 @@ media/
 # Hongwen private uploads / TTS / KB attachments and KB source documents (dev defaults).
 private_media/
 kb_sources/
+# Repo-bundled generic KB documents (seed_hongwen_global_kb) live in the versioned
+# hongwen template subtree and must not be swallowed by the bare kb_sources/ rule.
+!template_files/hongwen/kb_sources/
+!template_files/hongwen/kb_sources/**
 *.mo
 .claude/
 .mcp.json

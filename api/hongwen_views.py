@@ -379,9 +379,16 @@ class HongwenFileUploadView(HongwenAPIView):
             logger.info('Accepted video upload from user %s for deferred moderation', request.user.id)
 
         original_filename = os.path.basename(uploaded.name or '') or f'{file_type}-attachment'
+        duration_seconds = None
+        if file_type == 'audio':
+            try:
+                duration_seconds = int(float(request.data.get('duration') or 0)) or None
+            except (TypeError, ValueError):
+                duration_seconds = None
         stored = store_upload_bytes(
             user=request.user, filename=original_filename, data=data, file_type=file_type,
             mime_type=uploaded.content_type or 'application/octet-stream',
+            duration_seconds=duration_seconds,
         )
         return Response({
             'file_id': stored.file_id,

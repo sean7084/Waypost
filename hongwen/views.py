@@ -65,7 +65,9 @@ from hongwen.services.kb import ingest
 from hongwen.services.kb.paths import ensure_sources_root, resolve_stored_path
 from hongwen.services.llm import probe
 from hongwen.services.llm.provider_keys import SOURCE_DATABASE, resolve_credential
-from hongwen.services.utils.file_store import delete_file_if_exists, kb_document_display_name
+from hongwen.services.utils.file_store import (
+    delete_file_if_exists, kb_document_display_name, open_upload, upload_exists,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -406,6 +408,31 @@ class HongwenKBDocumentDownloadView(HongwenAdminMixin, View):
         return response
 
 
+class HongwenAdminMediaView(HongwenAdminMixin, View):
+    """GET: stream a customer upload's blob to the staff console (voice playback).
+
+    The customer /api/uploads route is JWT + HongwenProfile gated and rejects
+    staff accounts, so the console plays audio through this admin-gated route.
+    """
+
+    def get(self, request, file_id):
+        upload = UploadFile.objects.filter(file_id=str(file_id or '').strip()).first()
+        if upload is None:
+            raise Http404('File not found')
+        name = str(upload.file.name or '').strip()
+        relative = name[len('hongwen/'):] if name.startswith('hongwen/') else name
+        if not relative or not upload_exists(relative):
+            raise Http404('File not found')
+        try:
+            handle = open_upload(relative)
+        except (FileNotFoundError, ValueError, OSError):
+            raise Http404('File not found')
+        media_type = str(upload.mime_type or mimetypes.guess_type(relative)[0] or 'application/octet-stream')
+        response = FileResponse(handle, content_type=media_type)
+        response['Content-Disposition'] = f"inline; filename*=UTF-8''{quote(os.path.basename(relative))}"
+        return response
+
+
 class HongwenKBDocumentReplaceView(HongwenAdminMixin, View):
     """POST multipart: row-level replacement, reusing the shared ingest logic."""
 
@@ -539,7 +566,8 @@ class HongwenChatbotView(HongwenAdminMixin, TemplateView):
             'search': search,
             'composer_session_id': state['session_id'] if target == request.user else own_session,
             'user_options': User.objects.filter(hongwen_chat_sessions__isnull=False)
-                            .exclude(pk=request.user.pk).distinct().order_by('username'),
+                            .exclude(pk=request.user.pk).select_related('hongwen_profile')
+                            .distinct().order_by('username'),
         })
         return self.render_to_response(context)
 

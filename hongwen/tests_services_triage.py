@@ -57,7 +57,7 @@ class _TriageMixin:
 class SeedTests(_TriageMixin, TestCase):
     def test_seed_loads_assets_playbook_and_steps(self):
         self.assertEqual(TriageAsset.objects.count(), len(seed.ASSETS))
-        playbook = TriagePlaybook.objects.get()
+        playbook = TriagePlaybook.objects.get(slug='no-internet')
         self.assertEqual(playbook.slug, 'no-internet')
         self.assertTrue(playbook.is_active)
         self.assertIsNotNone(playbook.embedding)
@@ -65,6 +65,9 @@ class SeedTests(_TriageMixin, TestCase):
         asset = TriageAsset.objects.get(asset_key='ios_wifi_settings')
         self.assertGreater(asset.width, 0)
         self.assertGreater(asset.height, 0)
+        black_screen = TriagePlaybook.objects.get(slug='black-screen')
+        self.assertIsNotNone(black_screen.embedding)
+        self.assertIsNone(black_screen.customer_id)
 
     def test_seed_materializes_screenshots_to_storage(self):
         for entry in seed.ASSETS:
@@ -72,7 +75,7 @@ class SeedTests(_TriageMixin, TestCase):
 
     def test_reseed_is_idempotent(self):
         seed.seed(customer_id=None)
-        self.assertEqual(TriagePlaybook.objects.count(), 1)
+        self.assertEqual(TriagePlaybook.objects.count(), len(seed.PLAYBOOKS))
         self.assertEqual(TriageAsset.objects.count(), len(seed.ASSETS))
 
 
@@ -120,6 +123,7 @@ class EngineFlowTests(_TriageMixin, TestCase):
         self.assertEqual(kinds, ['check', 'solution', 'escalate'])
         self.assertEqual(session.status, 'resolved')
         self.assertEqual([r['value'] for r in turn.quick_replies], ['restart'])
+        self.assertIn('4008383636', turn.reply_text)
 
     def test_answers_and_position_persisted(self):
         session_id, _ = self._start(text='Windows 电脑上不了网')
@@ -288,3 +292,66 @@ class MediaAnswerTests(_TriageMixin, TestCase):
             {'type': 'mixed', 'content': {'image_file_ids': ['a'], 'audio_file_id': 'b'}}))
         self.assertFalse(media.has_media({'type': 'text', 'content': {'text': 'hi'}}))
         self.assertFalse(media.has_media({'type': 'mixed', 'content': {'text': 'only text'}}))
+
+
+class BlackScreenBreakTests(_TriageMixin, TestCase):
+    def test_black_screen_playbook_asks_device_first(self):
+        playbook = TriagePlaybook.objects.get(slug='black-screen')
+        step0 = TriageStep.objects.get(playbook=playbook, step_index=0)
+        self.assertEqual(step0.kind, 'intake_device')
+        self.assertEqual([r['value'] for r in step0.quick_replies_json], ['windows', 'mobile', 'other'])
+        # Unknown / other answers go to a device-agnostic generic check, never the printer branch.
+        self.assertEqual(step0.branch_map_json['default'], 7)
+        generic = TriageStep.objects.get(playbook=playbook, step_index=7)
+        self.assertIsNone(generic.device_scope)
+
+    def test_black_screen_starts_and_escalates_with_hotline(self):
+        session_id, turn = self._start(text='店里的收银机黑屏了')
+        self.assertIsNotNone(turn)
+        triage = turn.meta['triage']
+        self.assertEqual(triage['playbook_slug'], 'black-screen')
+        self.assertEqual(triage['kind'], 'intake_device')
+        turn = self._answer(session_id, 'windows')
+        self.assertEqual(turn.meta['triage']['kind'], 'check')
+        self.assertEqual(turn.meta['triage']['step_index'], 1)
+        turn = self._answer(session_id, 'host_on')
+        self.assertEqual(turn.meta['triage']['step_index'], 2)
+        turn = self._answer(session_id, 'unsolved')
+        self.assertEqual(turn.meta['triage']['kind'], 'escalate')
+        self.assertIn('4008383636', turn.reply_text)
+
+    def test_black_screen_other_device_uses_generic_branch(self):
+        session_id, _ = self._start(text='黑屏了')
+        turn = self._answer(session_id, 'other')
+        self.assertEqual(turn.meta['triage']['playbook_slug'], 'black-screen')
+        self.assertEqual(turn.meta['triage']['step_index'], 7)
+        self.assertEqual(turn.meta['triage']['kind'], 'check')
+
+    def test_media_turn_without_round_falls_through_to_intake(self):
+        from hongwen.services import chat
+        payload = {'type': 'audio', 'content': {'audio_file_id': 'aud1', 'text': '我的电脑黑屏了'}}
+        turn = chat.run_triage_turn(
+            user=self.user, session_id=f'triage_{uuid.uuid4().hex[:8]}',
+            payload=payload, user_input_text='我的电脑黑屏了')
+        self.assertIsNotNone(turn)
+        self.assertEqual(turn.meta['triage']['playbook_slug'], 'black-screen')
+        self.assertEqual(turn.meta['triage']['kind'], 'intake_device')
+
+    def test_defensive_fallback_uses_hotline(self):
+        playbook = TriagePlaybook.objects.create(
+            slug='tmp-branch', title_zh='临时', symptom_summary_zh='临时',
+            customer_id=None, is_active=True, embedding=[0.0] * 16,
+        )
+        TriageStep.objects.create(
+            playbook=playbook, step_index=0, kind='check', prompt_zh='继续？',
+            quick_replies_json=[{'label_zh': '是', 'value': 'go'}],
+            branch_map_json={'go': 99, 'default': 0},
+        )
+        TriageSession.objects.create(
+            user=self.user, session_id='tmp_branch_session', playbook=playbook,
+            current_step_index=0, answers_json={}, status='in_progress',
+        )
+        turn = engine.start_or_advance(
+            user=self.user, session_id='tmp_branch_session', user_text='go', quick_value='go')
+        self.assertIsNotNone(turn)
+        self.assertIn('4008383636', turn.reply_text)

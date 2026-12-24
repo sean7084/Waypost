@@ -351,6 +351,13 @@ def _extract_latest_user_input_for_kb_and_llm(
         return latest_input, str(latest_input['text']), True, False, False, False
 
     if message_type == 'audio':
+        text_val = str(message_content.get('text') or '').strip()
+        if text_val:
+            # The client's ASR transcript rides along with the persisted audio;
+            # treating it as text keeps the old transcript-turn behaviour (no
+            # duplicate server ASR, no raw-audio modality).
+            latest_input['text'] = text_val
+            return latest_input, text_val, True, False, False, False
         file_id = message_content.get('file_id') or message_content.get('audio_file_id')
         audio_paths = _materialize_uploads(user, [file_id] if file_id else [], temp_files)
         latest_input['audio'] = {'file_path': audio_paths[0] if audio_paths else ''}
@@ -381,8 +388,12 @@ def _extract_latest_user_input_for_kb_and_llm(
         audio_file_id = message_content.get('audio_file_id')
         audio_paths = _materialize_uploads(user, [audio_file_id] if audio_file_id else [], temp_files)
         if audio_paths:
-            has_audio = True
             latest_input['audio'] = {'file_path': audio_paths[0]}
+            # With a transcript in text the audio is not a modality on its own
+            # (same as the old text-only voice turn); without one the server
+            # transcribes the raw voice note and persists the transcript.
+            if not has_text:
+                has_audio = True
 
         video_file_ids = message_content.get('video_file_ids') or []
         video_paths = _materialize_uploads(user, list(video_file_ids), temp_files)
@@ -521,6 +532,11 @@ def prepare_reply_generation(*, user, new_message: Message, session_id: Optional
 
         if transcript:
             kb_query_text = ' '.join(part for part in [kb_query_text, transcript] if part).strip()
+            # Persist the ASR text on the upload row so history can show the
+            # transcription for voice notes that were stored without payload text.
+            audio_fid = str(message_content.get('audio_file_id') or message_content.get('file_id') or '').strip()
+            if audio_fid:
+                UploadFile.objects.filter(user=user, file_id=audio_fid).update(transcription=transcript)
 
         knowledge_base_candidates, kb_unavailable = _search_knowledge_base(
             query=kb_query_text or '', customer_id=_customer_id(user), top_k=40,
