@@ -361,6 +361,7 @@ changes `hongwen/services/triage/seed.py` or `template_files/hongwen/kb_sources/
 ```bash
 docker compose exec -T app python manage.py seed_hongwen_triage      # upsert playbooks + re-embed symptoms
 docker compose exec -T app python manage.py seed_hongwen_global_kb   # copy bundled .txt into kb_sources + ingest as GLOBAL
+docker compose exec -T app python manage.py backfill_hongwen_transcripts  # ASR-fill empty UploadFile.transcription (old voice notes)
 ```
 
 - `seed_hongwen_triage` rebuilds every shipped playbook's steps (step indices

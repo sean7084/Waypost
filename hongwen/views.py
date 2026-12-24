@@ -434,6 +434,30 @@ class HongwenAdminMediaView(HongwenAdminMixin, View):
         return response
 
 
+class HongwenAdminMediaPathView(HongwenAdminMixin, View):
+    """GET: stream a stored attachment by relative path to the staff console.
+
+    Covers KB page renders (kb_assets/), triage screenshots (triage_assets/) and
+    other stored blobs with no UploadFile lookup - the customer /api/uploads
+    route rejects profile-less staff accounts.
+    """
+
+    def get(self, request, relative_path):
+        clean = str(relative_path or '').strip().replace('\\', '/')
+        if not clean or clean.startswith('/') or '..' in clean.split('/'):
+            raise Http404('File not found')
+        if not upload_exists(clean):
+            raise Http404('File not found')
+        try:
+            handle = open_upload(clean)
+        except (FileNotFoundError, ValueError, OSError):
+            raise Http404('File not found')
+        media_type = mimetypes.guess_type(clean)[0] or 'application/octet-stream'
+        response = FileResponse(handle, content_type=media_type)
+        response['Content-Disposition'] = f"inline; filename*=UTF-8''{quote(os.path.basename(clean))}"
+        return response
+
+
 class HongwenKBDocumentReplaceView(HongwenAdminMixin, View):
     """POST multipart: row-level replacement, reusing the shared ingest logic."""
 
