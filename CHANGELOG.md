@@ -1,5 +1,29 @@
 # Waypost - Changelog
 
+## Release Notes v0.13.2
+
+**Version:** 0.13.2
+**Release Date:** December 24, 2026
+**Focus:** Hongwen multimodal retrieval on `qwen3-vl-embedding` (image → KB search, relative relevance gate) and temporary manual phone-number login for the staff mini program. No migrations (PATCH).
+
+---
+
+### Delivered Scope
+
+#### Hongwen multimodal retrieval (qwen3-vl-embedding)
+- DashScope client `embed_multimodal` (native multimodal-embedding endpoint; `input.contents` text/image, `parameters.dimension=1536`, `enable_fusion`); `provider_router.embed_contents`; `model_selector.is_multimodal_embed_model`.
+- `vector_store`: text embedding routes through the multimodal endpoint when the primary embed model is a VL model; new `embed_contents` / `embed_image` / `search_kb_by_vector` (`search_kb` delegates to it).
+- `orchestrator`: image turns build the KB query vector from the image itself (fused with user text when present), so a black-screen photo retrieves black-screen docs even when the text is generic; falls back to the text query on embed failure. The relevance gate is relative to the best hit (`cutoff = max(0.20, top − 0.10)`) and filters the LLM context, `knowledge_sources` and related-screenshot attachments together.
+- Management command `reembed_hongwen_kb` re-queues every KB document in place (customer scope preserved) for re-embedding after an embed-model switch.
+- Runbook §11a documents the host `template_files` bind-mount sync (`prompt_packs` / `kb_sources` overlay the image copy); §11b documents the embedding-model switch + re-embed procedure.
+
+#### Staff mini-program login (temporary)
+- Staff mini program phone login and profile completion accept a manually typed phone number (WeChat `getPhoneNumber` is unavailable until enterprise certification; revert after certification). Backend deploys before the MP is uploaded.
+
+### Migration Files Added
+
+- None (PATCH).
+
 ## Release Notes v0.13.1
 
 **Version:** 0.13.1
