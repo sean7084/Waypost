@@ -58,11 +58,14 @@ from hongwen.services.utils.video_utils import encode_video_as_base64
 logger = logging.getLogger(__name__)
 
 # Display relevance gate: keep passages whose base cosine score is within
-# KB_DISPLAY_SCORE_MARGIN of the best hit, with an absolute floor for image /
-# fused queries whose cross-modal scores sit lower (measured ~0.3-0.7).
+# KB_DISPLAY_SCORE_RATIO of the best hit, with an absolute floor for image /
+# fused queries whose cross-modal scores sit lower. Real-chunk calibration on
+# prod: 黑屏 top 0.559 vs ZKACCESS 0.486, fused image query top 0.570 vs 0.475
+# -> ratio 0.9 (cutoffs 0.503 / 0.513) excludes the low outlier while keeping
+# close genuinely-relevant passages.
 # `relevant_kb` feeds the sources list, related screenshots AND the LLM context.
 KB_DISPLAY_SCORE_FLOOR = 0.20
-KB_DISPLAY_SCORE_MARGIN = 0.10
+KB_DISPLAY_SCORE_RATIO = 0.9
 
 
 @dataclass
@@ -592,7 +595,7 @@ def prepare_reply_generation(*, user, new_message: Message, session_id: Optional
             ) if (kb_query_text or has_images) else ([], False)
         knowledge_base = _rerank_knowledge_base(kb_query_text or '', knowledge_base_candidates, limit=5)
         top_score = max((float(entry.get('score') or 0.0) for entry in knowledge_base), default=0.0)
-        cutoff = max(KB_DISPLAY_SCORE_FLOOR, top_score - KB_DISPLAY_SCORE_MARGIN)
+        cutoff = max(KB_DISPLAY_SCORE_FLOOR, top_score * KB_DISPLAY_SCORE_RATIO)
         relevant_kb = [entry for entry in knowledge_base if float(entry.get('score') or 0.0) >= cutoff]
         kb_attachments = _build_kb_attachments(relevant_kb)
 
