@@ -1137,10 +1137,13 @@ sudo certbot renew --cert-name ams.istore-tech.cn --dry-run
 # then point ssl_certificate* at /etc/letsencrypt/live/waypost.istore-tech.cn/,
 # nginx -t, reload, verify by SNI, and only then:
 #   sudo certbot delete --cert-name ams.istore-tech.cn
-# Validate renewals per lineage, never globally: a separate dead lineage
-# (admin.backend.istore-tech.cn, expired 2026-08-23) keeps the global
-# `certbot renew --dry-run` red on this host.
-#   sudo certbot renew --dry-run --cert-name waypost.istore-tech.cn
+# Validate renewals per lineage: `certbot renew --dry-run --no-random-sleep-on-renew
+# --cert-name waypost.istore-tech.cn` (without --no-random-sleep-on-renew a
+# non-interactive renew sleeps a random few minutes and looks hung). The dead
+# admin.backend.istore-tech.cn lineage (expired 2026-08-23) that used to keep the
+# global `certbot renew --dry-run` red was deleted on 2026-12-24, so the global
+# dry-run is green again - a per-lineage dry-run is still the precise check.
+#   sudo certbot renew --dry-run --no-random-sleep-on-renew --cert-name waypost.istore-tech.cn
 ```
 
 | Observation | Expected | Conclusion |
