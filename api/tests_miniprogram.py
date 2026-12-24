@@ -18,8 +18,6 @@ from companies.models import Company, Location
 from inspections.models import InspectionDevice, InspectionIssue, InspectionPhoto, StoreInspection
 from tests.storage import IsolatedMediaTestCase, png_bytes
 
-from .views_auth import WeChatPhoneError
-
 User = get_user_model()
 
 _FAKE_SESSION = {'openid': 'openid-123', 'unionid': 'union-1', 'session_key': 'secret-not-stored'}
@@ -188,45 +186,48 @@ class WeChatPhoneLoginTests(TestCase):
             username='sean', password='pw', phone_number='13800138000',
         )
 
-    @mock.patch('api.views_auth._fetch_phone_number', return_value='13800138000')
     @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
-    def test_phone_login_matches_user_and_issues_tokens(self, _c, _p):
+    def test_phone_login_matches_user_and_issues_tokens(self, _c):
         res = self.client.post('/api/v1/auth/wechat/phone-login/', {
-            'code': 'wx-code', 'phone_code': 'phone-code',
+            'code': 'wx-code', 'phone': '13800138000',
         }, format='json')
         self.assertEqual(res.status_code, 200, res.content)
         self.assertIn('access', res.data)
         self.assertTrue(WeChatIdentity.objects.filter(
             appid='test-appid', openid='openid-123', user=self.user).exists())
 
-    @mock.patch('api.views_auth._fetch_phone_number', return_value='13999999999')
     @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
-    def test_phone_login_no_matching_user(self, _c, _p):
+    def test_phone_login_no_matching_user(self, _c):
         res = self.client.post('/api/v1/auth/wechat/phone-login/', {
-            'code': 'wx-code', 'phone_code': 'phone-code',
+            'code': 'wx-code', 'phone': '13999999999',
         }, format='json')
         self.assertEqual(res.status_code, 404)
 
-    @mock.patch('api.views_auth._fetch_phone_number', return_value='13800138000')
     @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
-    def test_phone_login_multiple_matching_users_is_409(self, _c, _p):
+    def test_phone_login_multiple_matching_users_is_409(self, _c):
         User.objects.create_user(username='other', password='pw', phone_number='+8613800138000')
         res = self.client.post('/api/v1/auth/wechat/phone-login/', {
-            'code': 'wx-code', 'phone_code': 'phone-code',
+            'code': 'wx-code', 'phone': '13800138000',
         }, format='json')
         self.assertEqual(res.status_code, 409)
 
-    @mock.patch('api.views_auth._fetch_phone_number', return_value='13800138000')
     @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
-    def test_phone_login_2fa_user_gets_challenge(self, _c, _p):
+    def test_phone_login_2fa_user_gets_challenge(self, _c):
         self.user.two_factor_enabled = True
         self.user.save(update_fields=['two_factor_enabled'])
         res = self.client.post('/api/v1/auth/wechat/phone-login/', {
-            'code': 'wx-code', 'phone_code': 'phone-code',
+            'code': 'wx-code', 'phone': '13800138000',
         }, format='json')
         self.assertEqual(res.status_code, 200, res.content)
         self.assertTrue(res.data['two_factor_required'])
         self.assertNotIn('access', res.data)
+
+    @mock.patch('api.views_auth.code2session', return_value=_FAKE_SESSION)
+    def test_phone_login_requires_phone(self, _c):
+        res = self.client.post('/api/v1/auth/wechat/phone-login/', {
+            'code': 'wx-code',
+        }, format='json')
+        self.assertEqual(res.status_code, 400)
 
 
 @override_settings(WECHAT_MINI_APPID='test-appid', WECHAT_MINI_APPSECRET='test-secret')
@@ -270,21 +271,17 @@ class WeChatProfileCompleteTests(TestCase):
         self.user = User.objects.create_user(username='fe_profile', password=None)
         self.client.force_authenticate(self.user)
 
-    @mock.patch('api.views_auth._fetch_phone_number', return_value='13800138000')
-    def test_profile_complete_stores_name_and_attested_phone(self, _p):
+    def test_profile_complete_stores_name_and_phone(self):
         res = self.client.post('/api/v1/auth/wechat/profile/', {
-            'chinese_name': '王五', 'phone_code': 'phone-code',
+            'chinese_name': '王五', 'phone': '13800138000',
         }, format='json')
         self.assertEqual(res.status_code, 200, res.content)
         self.user.refresh_from_db()
         self.assertEqual(self.user.chinese_name, '王五')
         self.assertEqual(self.user.phone_number, '13800138000')
 
-    @mock.patch('api.views_auth._fetch_phone_number', side_effect=WeChatPhoneError('bad phone code'))
-    def test_profile_complete_rejects_bad_phone_code(self, _p):
-        res = self.client.post('/api/v1/auth/wechat/profile/', {
-            'chinese_name': '王五', 'phone_code': 'bad',
-        }, format='json')
+    def test_profile_complete_requires_a_field(self):
+        res = self.client.post('/api/v1/auth/wechat/profile/', {}, format='json')
         self.assertEqual(res.status_code, 400)
         self.user.refresh_from_db()
         self.assertEqual(self.user.phone_number, '')
