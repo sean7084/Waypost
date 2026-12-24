@@ -592,6 +592,15 @@ config takes the other application down with it.
    sudo ln -s /etc/nginx/sites-available/waypost /etc/nginx/sites-enabled/waypost
    sudo nginx -t && sudo systemctl reload nginx
    ```
+
+   CI never installs or reloads this file. Any change under `docker/nginx/` —
+   for example the KB-specific 200m cap on the two multipart KB routes
+   (`/…/hongwen/kb/upload/` and `/…/hongwen/kb/documents/<id>/replace/`), while
+   every other route keeps the 20m global cap — takes effect only after the
+   manual install + `nginx -t` + reload above. Keep that 200m in sync with
+   `HONGWEN_KB_MAX_UPLOAD_MB` in `waypost/settings.py`
+   (`tests/test_nginx_conf.py` guards both).
+
 3. **Prove the other application still works** — this is a shared Nginx:
    ```bash
    curl -s -o /dev/null -w '%{http_code}\n' https://ams.istore-tech.cn/healthz/

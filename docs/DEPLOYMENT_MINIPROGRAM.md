@@ -126,7 +126,10 @@ HTTP 400 (`api/inspection_views.py::_reject_oversized_uploads`), and Nginx
         add_header Content-Disposition 'attachment';   # force download for xlsx/zip
     }
 
-    # API proxy — cap multipart upload bodies (photos/signatures)
+    # API proxy. In the shipped docker/nginx/waypost.conf the 20m cap sits at
+    # SERVER scope (every location inherits it), and only the two KB multipart
+    # routes have their own 200m regex location — photos/signatures still land
+    # under the 20m global cap.
     location / {
         client_max_body_size 20m;      # >= a few compressed photos per request
         proxy_pass http://127.0.0.1:8000;
@@ -311,7 +314,7 @@ backend-affecting changes in `CHANGELOG.md`.
 | Client `request:fail url not in domain list` | Host not whitelisted | Add host to `request`/`uploadFile`/`downloadFile` (Step 3) |
 | `jscode2session` 40029/40163 | Wrong AppSecret or reused `code` | Confirm AppSecret; each `wx.login` code is single-use |
 | Report/photo URL 404 in production | `/media/` not served | Check the Nginx `location /media/` alias (Step 4) |
-| Upload 413 | Body over Nginx cap | Raise `client_max_body_size` (Step 4) |
+| Upload 413 | Body over Nginx cap (20m global; the two KB multipart routes have their own 200m location) | Raise `client_max_body_size` in the matching location (Step 4); the KB limit is `HONGWEN_KB_MAX_UPLOAD_MB` |
 | Engineer sees no inspections | Not assigned / wrong role | Set `StoreInspection.engineer` + `inspection_engineer` role (Step 6) |
 | Bind screen shows 未找到该中文名 | `chinese_name` not set on the account | Set `User.chinese_name` in admin (Step 6) |
 | CI `preview` job skips | Secrets not set | Add `WECHAT_MINI_APPID` + `WECHAT_CI_PRIVATE_KEY` (Step 8) |

@@ -69,6 +69,7 @@
                             <input type="file" id="kb-files" name="files" class="form-control"
                                    accept=".pdf,.docx,.doc,.pptx,.ppt,.txt" multiple required>
                             <div class="form-text">{% trans "Supported formats: PDF, DOCX, DOC, PPTX, PPT, TXT." %}</div>
+                            <div class="form-text">{% blocktrans with limit=kb_max_upload_mb %}Maximum total upload size: {{ limit }} MB per request.{% endblocktrans %}</div>
                         </div>
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary" id="kb-upload-btn">
@@ -144,6 +145,8 @@
 
     var KB_BASE = "{% url 'hongwen:kb_documents' %}";
     var KB_UPLOAD_URL = "{% url 'hongwen:kb_upload' %}";
+    var MAX_UPLOAD_MB = {{ kb_max_upload_mb }};
+    var MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
     var MSG = {
         uploading: "{% trans 'Uploading documents...' %}",
         uploadFailed: "{% trans 'Upload failed.' %}",
@@ -174,6 +177,7 @@
         reindex: "{% trans 'Re-index' %}",
         reindexing: "{% trans 'Re-indexing...' %}",
         reindexFailed: "{% trans 'Could not re-index the document.' %}",
+        uploadTooLarge: "{% blocktrans with limit=kb_max_upload_mb %}Selected files exceed the {{ limit }} MB upload limit.{% endblocktrans %}",
         stillIndexing: "{% trans 'This document is still being indexed.' %}"
     };
 
@@ -477,6 +481,12 @@
     uploadForm.addEventListener('submit', async function (event) {
         event.preventDefault();
         if (!fileInput.files || !fileInput.files.length) { return; }
+        var totalBytes = 0;
+        Array.prototype.forEach.call(fileInput.files, function (file) { totalBytes += file.size; });
+        if (totalBytes > MAX_UPLOAD_BYTES) {
+            showStatus('danger', MSG.uploadTooLarge);
+            return;
+        }
         showStatus('warning', MSG.uploading);
         setUploading(true);
         var formData = new FormData();
@@ -543,6 +553,12 @@
     replaceInput.addEventListener('change', async function () {
         var file = replaceInput.files && replaceInput.files[0];
         if (!file || !replaceTargetId) { return; }
+        if (file.size > MAX_UPLOAD_BYTES) {
+            showStatus('danger', MSG.uploadTooLarge);
+            replaceInput.value = '';
+            replaceTargetId = null;
+            return;
+        }
         showStatus('warning', MSG.replacing);
         try { await replaceDocument(replaceTargetId, file); }
         catch (error) { showStatus('danger', error.message || MSG.replaceFailed); }

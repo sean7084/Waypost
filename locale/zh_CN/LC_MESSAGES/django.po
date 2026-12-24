@@ -9544,3 +9544,12 @@ msgstr "全部 %(count)s 个文档已加入索引队列。"
 
 msgid "%(success)s queued, %(failure)s failed."
 msgstr "已入队 %(success)s 个，失败 %(failure)s 个。"
+
+msgid "Maximum total upload size: %(limit)s MB per request."
+msgstr "每次请求的上传总大小上限：%(limit)s MB。"
+
+msgid "Selected files exceed the %(limit)s MB upload limit."
+msgstr "所选文件超过 %(limit)s MB 的上传上限。"
+
+msgid "Uploaded files exceed the %(limit)s MB limit."
+msgstr "上传文件超过 %(limit)s MB 的上限。"
