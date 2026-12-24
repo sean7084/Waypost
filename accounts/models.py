@@ -3,7 +3,6 @@ Models for Waypost - Accounts App.
 This module defines the custom user model and related authentication models.
 """
 
-import secrets
 import uuid
 
 from django.conf import settings
@@ -131,14 +130,6 @@ class User(AbstractUser):
         db_index=True,
         verbose_name=_('WeChat ID'),
         help_text=_('WeChat account id used to look up field engineers.'),
-    )
-    invite_code = models.CharField(
-        max_length=16,
-        unique=True,
-        null=True,
-        blank=True,
-        verbose_name=_('Invite Code'),
-        help_text=_('One-time invite id offered to a field engineer on first mini-program use.'),
     )
     fe_rating = models.PositiveSmallIntegerField(
         null=True,
@@ -290,22 +281,12 @@ class User(AbstractUser):
     def save(self, *args, **kwargs):
         self.language_preference = self.normalize_language_code(self.language_preference)
         self.employee_id = self.normalize_employee_id(self.employee_id)
-        self._ensure_invite_code()
         result = super().save(*args, **kwargs)
         pending_role_codes = getattr(self, '_pending_admin_role_codes', None)
         if pending_role_codes is not None:
             self.set_admin_roles(pending_role_codes)
             delattr(self, '_pending_admin_role_codes')
         return result
-
-    def _ensure_invite_code(self):
-        """Auto-generate a first-login invite code for field engineers."""
-        if self.invite_code:
-            return
-        pending = getattr(self, '_pending_admin_role_codes', None)
-        codes = set(pending) if pending is not None else set(self.get_admin_role_codes())
-        if self.AdminRole.INSPECTION_ENGINEER in codes:
-            self.invite_code = secrets.token_urlsafe(8)
 
     @classmethod
     def order_admin_role_codes(cls, role_codes):
@@ -360,12 +341,6 @@ class User(AbstractUser):
             return
         roles = AdminRole.objects.filter(code__in=normalized_codes)
         self.roles.set(roles)
-        # Roles are only known after the M2M is set, so a user promoted to field
-        # engineer post-creation still needs its first-login invite code.
-        before = self.invite_code
-        self._ensure_invite_code()
-        if self.invite_code != before:
-            self.save(update_fields=['invite_code'])
 
     def get_admin_role_display(self):
         return self.admin_role_label(self.admin_role)

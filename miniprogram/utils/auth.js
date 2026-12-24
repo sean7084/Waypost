@@ -1,5 +1,5 @@
 // Authentication: WeChat seamless login + first-launch binding to a staff account.
-// Login options on the login page: email + password, WeChat getPhoneNumber, invite code.
+// Login options on the login page: email + password, WeChat getPhoneNumber.
 const request = require('./request');
 
 const USER_KEY = 'mp_user';
@@ -61,15 +61,6 @@ async function seamlessLogin() {
   return data.user;
 }
 
-// Resolve a field engineer identifier (invite code) for the confirmation step.
-async function lookup(payload) {
-  return request.request('/auth/wechat/lookup/', {
-    method: 'POST',
-    data: payload,
-    auth: false,
-  });
-}
-
 // Email + password (+ TOTP when enabled) login.
 async function loginByEmail(email, password) {
   const code = await wxLoginCode();
@@ -87,18 +78,6 @@ async function loginByPhone(phoneCode) {
   const data = await request.request('/auth/wechat/phone-login/', {
     method: 'POST',
     data: { code, phone_code: phoneCode },
-    auth: false,
-  });
-  return absorbAuthResult(data);
-}
-
-// First launch: bind the openid from a single-use invite code (no password).
-// Returns {user} or a two-factor challenge; the code is consumed server-side.
-async function bindByInvite(inviteCode) {
-  const code = await wxLoginCode();
-  const data = await request.request('/auth/wechat/invite-bind/', {
-    method: 'POST',
-    data: { code, invite_code: inviteCode },
     auth: false,
   });
   return absorbAuthResult(data);
@@ -124,8 +103,8 @@ async function ensureSession() {
   return seamlessLogin();
 }
 
-// An account created from an invite code has no contact details yet, so the
-// client collects them once after binding.
+// A phone-created account has no contact details yet, so the client collects
+// them once after binding.
 function needsProfile(user) {
   if (!user) return false;
   return !(user.chinese_name || '').trim() || !(user.phone_number || '').trim();
@@ -140,6 +119,6 @@ async function completeProfile(payload) {
 }
 
 module.exports = {
-  getUser, setUser, clearSession, seamlessLogin, lookup, loginByEmail, loginByPhone,
-  bindByInvite, submitTwoFactor, ensureSession, needsProfile, completeProfile,
+  getUser, setUser, clearSession, seamlessLogin, loginByEmail, loginByPhone,
+  submitTwoFactor, ensureSession, needsProfile, completeProfile,
 };

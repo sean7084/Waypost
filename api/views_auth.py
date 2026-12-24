@@ -9,7 +9,7 @@ Flow (see docs/ARCHITECTURAL_DECISION_RECORDS.md):
 - Phone: a WeChat getPhoneNumber code yields an attested phone number, which must
   match exactly one active staff User; that user is logged in passwordless.
 - Bind: first launch identifies a field engineer by Chinese name / phone / WeChat
-  id / invite code, then username/password binds the openid.
+  id, then username/password binds the openid.
 - Two-factor: any path that minted a challenge ({'two_factor_required': True})
   completes via /auth/wechat/2fa/ with a fresh wx.login code and a TOTP or backup
   token.
@@ -93,12 +93,12 @@ def _complete_login(openid, unionid, user, token=''):
     }, 200
 
 
-def resolve_field_engineers(*, chinese_name='', phone='', wechat_id='', invite_code='',
+def resolve_field_engineers(*, chinese_name='', phone='', wechat_id='',
                             email='', query=''):
     """Return active Users matching any provided field-engineer identifier.
 
-    Supports lookup by Chinese name, phone number, WeChat id, invite code or
-    email. ``query`` is a convenience that tries the same fields at once.
+    Supports lookup by Chinese name, phone number, WeChat id or email.
+    ``query`` is a convenience that tries the same fields at once.
     """
     filters = Q()
     if chinese_name:
@@ -107,8 +107,6 @@ def resolve_field_engineers(*, chinese_name='', phone='', wechat_id='', invite_c
         filters |= Q(phone_number=phone)
     if wechat_id:
         filters |= Q(wechat_id__iexact=wechat_id)
-    if invite_code:
-        filters |= Q(invite_code__iexact=invite_code)
     if email:
         filters |= Q(email__iexact=email)
     if query:
@@ -116,7 +114,6 @@ def resolve_field_engineers(*, chinese_name='', phone='', wechat_id='', invite_c
             Q(chinese_name__iexact=query)
             | Q(phone_number=query)
             | Q(wechat_id__iexact=query)
-            | Q(invite_code__iexact=query)
             | Q(email__iexact=query)
         )
     if not filters:
@@ -128,9 +125,9 @@ class WeChatLookupView(APIView):
     """Resolve a field engineer to matching account(s) for login confirmation.
 
     Unauthenticated. The mini program bind screen calls this after the engineer
-    supplies a Chinese name, phone number, WeChat id, invite code or email,
-    then shows the English name to confirm before the password step. Returns
-    all active matches so the client can disambiguate.
+    supplies a Chinese name, phone number, WeChat id or email, then shows the
+    English name to confirm before the password step. Returns all active
+    matches so the client can disambiguate.
     """
 
     permission_classes = [AllowAny]
@@ -140,15 +137,14 @@ class WeChatLookupView(APIView):
         chinese_name = (request.data.get('chinese_name') or '').strip()
         phone = (request.data.get('phone') or request.data.get('phone_number') or '').strip()
         wechat_id = (request.data.get('wechat_id') or '').strip()
-        invite_code = (request.data.get('invite_code') or '').strip()
         email = (request.data.get('email') or '').strip()
         query = (request.data.get('query') or '').strip()
-        if not (chinese_name or phone or wechat_id or invite_code or email or query):
+        if not (chinese_name or phone or wechat_id or email or query):
             return Response({'error': 'A lookup identifier is required.'}, status=400)
 
         users = resolve_field_engineers(
             chinese_name=chinese_name, phone=phone, wechat_id=wechat_id,
-            invite_code=invite_code, email=email, query=query,
+            email=email, query=query,
         )
         matches = [
             {
@@ -157,7 +153,6 @@ class WeChatLookupView(APIView):
                 'chinese_name': u.chinese_name,
                 'phone_number': u.phone_number,
                 'email': u.email,
-                'has_invite_code': bool(u.invite_code),
             }
             for u in users
         ]
@@ -167,7 +162,7 @@ class WeChatLookupView(APIView):
 class WeChatProfileCompleteView(APIView):
     """One-time self-service profile completion for a freshly bound engineer.
 
-    A field engineer created from an invite code has no contact details yet, so
+    A field engineer created from a phone number has no contact details yet, so
     the mini program collects Chinese name / phone / WeChat id on first login.
     Only blank fields are written: admin-maintained values are never overwritten
     by the client, which makes the call safely repeatable.
@@ -240,40 +235,6 @@ class WeChatBindView(APIView):
         return Response(payload, status=status_code)
 
 
-class WeChatInviteBindView(APIView):
-    """Passwordless first-login binding via a single-use invite code."""
-
-    permission_classes = [AllowAny]
-    authentication_classes = []
-
-    def post(self, request):
-        code = request.data.get('code')
-        invite_code = (request.data.get('invite_code') or '').strip()
-        if not (code and invite_code):
-            return Response({'error': 'code and invite_code are required.'}, status=400)
-
-        matches = list(User.objects.filter(invite_code__iexact=invite_code, is_active=True))
-        if not matches:
-            return Response({'error': 'This invite code is no longer valid.'}, status=404)
-        if len(matches) > 1:
-            return Response({'error': 'This invite code matches several accounts.'}, status=409)
-        user = matches[0]
-
-        try:
-            session = code2session(code)
-        except WeChatAuthError as exc:
-            return Response({'error': str(exc)}, status=400)
-
-        payload, status_code = _complete_login(
-            session['openid'], session.get('unionid', ''), user,
-        )
-        if status_code == 200 and payload.get('access'):
-            # Single-use: consume only once tokens were actually issued.
-            user.invite_code = None
-            user.save(update_fields=['invite_code', 'updated_at'])
-        return Response(payload, status=status_code)
-
-
 class WeChatEmailLoginView(APIView):
     """Email + password (+ TOTP when enabled) login for the staff mini program."""
 
@@ -295,7 +256,7 @@ class WeChatEmailLoginView(APIView):
             return Response({'error': 'Invalid credentials.'}, status=401)
         if len(candidates) > 1:
             return Response(
-                {'error': 'This email is shared by several accounts; use the invite code.'},
+                {'error': 'This email is shared by several accounts; contact your administrator.'},
                 status=409,
             )
         user = candidates[0]
@@ -387,7 +348,7 @@ class WeChatPhoneLoginView(APIView):
             )
         if len(matches) > 1:
             return Response(
-                {'error': 'Several accounts share this phone number; please use email login.'},
+                {'error': 'Several accounts share this phone number; contact your administrator.'},
                 status=409,
             )
 

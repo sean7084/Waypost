@@ -1,5 +1,15 @@
 # Waypost - Changelog
 
+## Unreleased
+
+**Pending release — MINOR, adds a migration.** Remove the invite-code mechanism (Web + mini program, drops `User.invite_code`), simplify field-engineer assignment to Chinese name / phone lookup with create-on-miss, and polish the inspection detail page.
+
+- Field-engineer assignment matches only active field engineers by Chinese name or phone (normalised, so `138 0000 0000` and `13800000000` match) and creates the engineer on miss with a collision-safe `fe_…` username. The roster picker's `engineer_id` is a UUIDField (was IntegerField, so every roster pick failed validation). Web and API share `inspections/services/engineer_assign.py`.
+- Invite codes removed everywhere: `accounts.User.invite_code` dropped (`accounts/0035_remove_user_invite_code`), the generation hook on `save()`/`set_admin_roles()` removed, `WeChatInviteBindView` + `/auth/wechat/invite-bind/` deleted, lookup no longer accepts `invite_code` or returns `has_invite_code`, the "use the invite code" email-login 409 now points at the administrator, and the invite blocks are gone from the user list/detail/create/edit and inspection detail pages. The mini program (`miniprogram/`) loses the invite tab/flow and the `lookup`/`bindByInvite` helpers — email login, phone (`getPhoneNumber`), silent openid, 2FA and profile completion remain.
+- Inspection detail: an unassigned inspection shows `未分配` instead of `已分配 -`; the device column control is renamed to `自定义视图`; the sticky table header no longer paints over that dropdown (`thead.sticky-top` z-index lowered to `--wp-z-raised`).
+
+---
+
 ## Release Notes v0.12.3
 
 **Version:** 0.12.3

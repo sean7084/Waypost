@@ -310,7 +310,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 - Mobile-responsive Bootstrap 5 design
 - Asset list customization (column visibility, filtering)
 - **Store Inspection Module** - New `inspections` app: batches, stores, devices, Wi-Fi weak points, sign-off logs, AM/PM slot scheduling, field-engineer assignment, review and bundle export. Replaces the legacy `audit` module, which is retired and deleted
-- **WeChat Mini Program** - Offline-first client for store inspections against a dedicated REST API with WeChat JWT auth, plus field-audit tooling, email/phone/invite login (silent openid auto-login, 2FA) and blind count
+- **WeChat Mini Program** - Offline-first client for store inspections against a dedicated REST API with WeChat JWT auth, plus field-audit tooling, email/phone login (silent openid auto-login, 2FA) and blind count
 - **Delivery Label Printing** - `printers` app: printer config (ZPL/EPL/TSPL), delivery Print Labels modal, per-printer test page, and a windowless auto-start local tray agent (committed exe) that writes raw TCP to warehouse printers
 - **Hongwen (泓问) Customer Helpdesk** - The standalone FastAPI helpdesk merged into Waypost as the `hongwen` app: native WeChat mini program (`hongwen-miniprogram/`), RAG knowledge-base chat with synchronous SSE streaming, guided troubleshooting triage, voice transcription/TTS, image upload, and staff admin pages under `/hongwen/`. Split identity (`accounts.User` + appid-scoped `WeChatIdentity` + `HongwenProfile`), customer API under `/api/v1/hongwen/`, pgvector embeddings, idempotent legacy data import (`import_helpdesk`)
 - **Waypost Rebrand** - Renamed from HengJi AMS across the UI, docs and templates; conda replaced by `.venv`; new navbar/login logo and favicon
@@ -383,7 +383,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 - **Hongwen Console Observation** - A Hongwen administrator can browse any user's conversations through a searchable picker, with rename and delete; sending still resolves against the caller, so an admin cannot write into a customer's history or learning profile
 - **Inspections Scheduling Calendar** - The month view renders as Mon-Fri columns against week-of-month rows, keeping the full AM/PM store lists and drag-to-reschedule, with weekends and any leading partial week collected in an overflow strip
 - **Inspection List Columns** - Store address and location contact are available, chosen per user and stored server-side so the layout follows the account rather than the browser
-- **Field-Engineer Roster Assign** - Assignment type-aheads the active engineer roster, creates a missing engineer on Enter and immediately reveals the invite code needed for mini-program login; a typed phone number is stored as a phone number rather than invented as a name
+- **Field-Engineer Roster Assign** - Assignment type-aheads the active engineer roster and matches by Chinese name or phone number, creating a missing engineer on the spot; a typed phone number is stored as a phone number rather than invented as a name
 - **Inspection Comments** - The assigned engineer and managers can post notes on an inspection; authors delete their own, managers delete any, and the thread is scoped to inspections the requester can already see
 
 #### Database Schema
