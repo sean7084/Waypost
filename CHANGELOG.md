@@ -1,12 +1,45 @@
 # Waypost - Changelog
 
-## Unreleased
+## Release Notes v0.13.0
 
-**Pending release — MINOR, adds a migration.** Remove the invite-code mechanism (Web + mini program, drops `User.invite_code`), simplify field-engineer assignment to Chinese name / phone lookup with create-on-miss, and polish the inspection detail page.
+**Version:** 0.13.0
+**Release Date:** December 24, 2026
+**Focus:** inspection & asset visibility + field-engineer identity - phone/name engineer assignment, inspection photos on the asset page and device table, invite codes removed (drops `User.invite_code`), and Hongwen follow-ups (parent-group KB/playbook inheritance, console media parity, phone-only login, voice transcripts, black-screen triage). MINOR because the release adds migrations (`accounts/0035`, `companies/0021`, `hongwen/0011`, `hongwen/0012`).
 
-- Field-engineer assignment matches only active field engineers by Chinese name or phone (normalised, so `138 0000 0000` and `13800000000` match) and creates the engineer on miss with a collision-safe `fe_…` username. The roster picker's `engineer_id` is a UUIDField (was IntegerField, so every roster pick failed validation). Web and API share `inspections/services/engineer_assign.py`.
-- Invite codes removed everywhere: `accounts.User.invite_code` dropped (`accounts/0035_remove_user_invite_code`), the generation hook on `save()`/`set_admin_roles()` removed, `WeChatInviteBindView` + `/auth/wechat/invite-bind/` deleted, lookup no longer accepts `invite_code` or returns `has_invite_code`, the "use the invite code" email-login 409 now points at the administrator, and the invite blocks are gone from the user list/detail/create/edit and inspection detail pages. The mini program (`miniprogram/`) loses the invite tab/flow and the `lookup`/`bindByInvite` helpers — email login, phone (`getPhoneNumber`), silent openid, 2FA and profile completion remain.
-- Inspection detail: an unassigned inspection shows `未分配` instead of `已分配 -`; the device column control is renamed to `自定义视图`; the sticky table header no longer paints over that dropdown (`thead.sticky-top` z-index lowered to `--wp-z-raised`).
+---
+
+### Highlights
+
+1. **Field-engineer assignment by name or phone; invite codes gone.** The assign control matches active engineers by Chinese name or phone (both sides normalised) and creates the engineer on miss with a collision-safe username. `User.invite_code` and every invite surface (web, API, mini program) are removed; engineers sign in with email or the WeChat-attested phone.
+2. **Inspection photos where the work happens.** The device table gains a toggleable Photos column (overall/serial thumbnails) and the asset detail page shows the latest inspection's photos.
+3. **Hongwen KB and console parity.** Sub-brand customers inherit parent-group KB documents and playbooks; the staff console expands user media turns and serves media through a staff-gated route; a KB display relevance floor (0.35) hides weak passages from sources/screenshots; old voice notes can be back-filled with transcripts.
+4. **Mini program polish.** Phone authorization is the only visible login entry, voice bubbles show transcripts, the attach hint shows immediately, and the black-screen playbook escalates to the hotline.
+
+### Delivered Scope
+
+#### Inspections & assets
+- `inspections/services/engineer_assign.py`: name/phone resolution + create-on-miss (shared by the web view and the API `assign-fe`); phone normalised via `utils/phone.py`; roster labels include the Chinese name; `EngineerAssignForm.engineer_id` is now a `UUIDField` (was `IntegerField`, so roster picks failed validation).
+- Invite codes removed end to end: `User.invite_code` dropped, `_ensure_invite_code` hooks removed, `WeChatInviteBindView` and `/api/v1/auth/wechat/invite-bind/` deleted, `lookup` no longer accepts/returns invite data, and the invite blocks removed from the user list/detail/create/edit and inspection detail pages. `miniprogram/` drops the invite tab/flow and the `lookup`/`bindByInvite` helpers.
+- Inspection detail: unassigned reads `未分配` instead of `已分配 -`; the device column control is renamed to `自定义视图`; the sticky table header no longer paints over that dropdown.
+- Inspection photos: toggleable Photos column on `inspection_detail`; `asset_detail` shows the latest inspection photos (overall / serial / asset-ID placeholder).
+
+#### Hongwen
+- Sub-brand KB/playbook inheritance via `Company.get_ancestor_ids()/kb_scope_ids()` in `vector_store` and the triage engine (SQLite and PostgreSQL); admin ingest boundaries stay exact-match.
+- Console media parity: user turns expanded (image/video/audio/text), staff-gated media path route, inline markdown images and attachment cards use it; new `backfill_hongwen_transcripts` command.
+- KB display relevance floor `KB_DISPLAY_SCORE_FLOOR=0.35` for sources / related screenshots.
+- Mini program: phone-only visible login, attach hint immediately, voice bubbles play and show the transcript, voice notes always persisted, black-screen global playbook + bundled KB seeds (`seed_hongwen_triage`, `seed_hongwen_global_kb`), escalation fallback gives the hotline.
+
+### Migration Files Added
+
+1. `accounts/migrations/0035_remove_user_invite_code.py` - **one-way door**: drops a column, rollback needs a DB restore.
+2. `companies/migrations/0021_alter_company_tags.py`
+3. `hongwen/migrations/0011_uploadfile_transcription.py`
+4. `hongwen/migrations/0012_hotline_escalation_text.py`
+
+### Validation
+
+- CI on the release PR: Django checks + tests, ruff, Docker build, mini-program lint (inspections + Hongwen).
+- Local: full suite with only the known local-env failures (missing `pytesseract`, `.env` ASR/model config); `makemigrations --check` clean.
 
 ---
 
