@@ -304,6 +304,7 @@ class HongwenKBView(HongwenAdminMixin, TemplateView):
         context['customers'] = Company.hongwen_customers()
         context['selected_customer_id'] = customer_id
         context['initial_documents'] = ingest.list_customer_documents(customer_id=customer_id)
+        context['kb_max_upload_mb'] = settings.HONGWEN_KB_MAX_UPLOAD_MB
         return context
 
 
@@ -447,6 +448,9 @@ class HongwenKBDocumentReplaceView(HongwenAdminMixin, View):
         ext = os.path.splitext(uploaded.name or '')[1].lower()
         if ext not in KB_SOURCE_EXTENSIONS:
             return JsonResponse({'detail': str(_('Unsupported file type. Use PDF, DOCX, DOC, PPTX, PPT or TXT.'))}, status=400)
+        limit_mb = settings.HONGWEN_KB_MAX_UPLOAD_MB
+        if uploaded.size > limit_mb * 1024 * 1024:
+            return JsonResponse({'detail': str(_('Uploaded files exceed the %(limit)s MB limit.') % {'limit': limit_mb})}, status=400)
 
         stored_path = _store_kb_source_upload(uploaded)
         try:

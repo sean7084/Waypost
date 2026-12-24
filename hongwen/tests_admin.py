@@ -463,6 +463,34 @@ class KBAdminTests(TestCase):
         self.assertEqual(response.json()['success_count'], 1)
         enqueue.assert_called_once()
 
+    def test_upload_rejects_over_limit_single_file(self):
+        with override_settings(HONGWEN_KB_MAX_UPLOAD_MB=1):
+            response = self._upload(name='big.pdf', content=b'x' * (1024 * 1024 + 1))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('1 MB', response.json()['errors']['files'][0])
+        self.assertFalse(KBDocument.objects.exists())
+        if os.path.isdir(self.kb_dir):
+            self.assertEqual(os.listdir(self.kb_dir), [])
+
+    def test_upload_rejects_over_limit_batch_total(self):
+        half = b'x' * (600 * 1024)
+        data = {
+            'conflict_mode': 'keep_both',
+            'files': [SimpleUploadedFile('a.pdf', half), SimpleUploadedFile('b.pdf', half)],
+        }
+        with override_settings(HONGWEN_KB_MAX_UPLOAD_MB=1):
+            response = self.client.post(reverse('hongwen:kb_upload'), data)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('1 MB', response.json()['errors']['files'][0])
+        self.assertFalse(KBDocument.objects.exists())
+
+    def test_upload_within_limit_is_accepted(self):
+        with override_settings(HONGWEN_KB_MAX_UPLOAD_MB=1), \
+                mock.patch('hongwen.services.kb.ingest.enqueue_document', side_effect=self._fake_enqueue):
+            response = self._upload(name='small.pdf', content=b'x' * (100 * 1024))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['success_count'], 1)
+
     def test_overwrite_mode_replaces_same_name_document(self):
         doc = KBDocument.objects.create(path='old_guide.txt', source_type='txt', content_hash='h', customer_id=None)
         with mock.patch('hongwen.services.kb.ingest.find_customer_document_by_display_name', return_value=doc) as find, \
@@ -540,6 +568,18 @@ class KBAdminTests(TestCase):
         self.assertEqual(response.status_code, 200)
         enqueue.assert_called_once()
 
+    def test_replace_rejects_over_limit_file(self):
+        doc = KBDocument.objects.create(path='old.pdf', source_type='pdf', content_hash='h')
+        with override_settings(HONGWEN_KB_MAX_UPLOAD_MB=1):
+            response = self.client.post(
+                reverse('hongwen:kb_document_replace', args=[doc.pk]),
+                {'file': SimpleUploadedFile('big.pdf', b'x' * (1024 * 1024 + 1))},
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('1 MB', response.json()['detail'])
+        if os.path.isdir(self.kb_dir):
+            self.assertEqual(os.listdir(self.kb_dir), [])
+
     def test_reindex_endpoint_requeues_and_clears_error(self):
         os.makedirs(self.kb_dir, exist_ok=True)
         with open(os.path.join(self.kb_dir, 'guide.txt'), 'wb') as fh:
@@ -590,6 +630,8 @@ class KBAdminTests(TestCase):
         self.assertContains(response, 'POLL_INTERVAL_MS')
         self.assertContains(response, 'accept=".pdf,.docx,.doc,.pptx,.ppt,.txt"')
         self.assertContains(response, 'Supported formats: PDF, DOCX, DOC, PPTX, PPT, TXT.')
+        self.assertContains(response, 'Maximum total upload size: 200 MB per request.')
+        self.assertContains(response, 'MAX_UPLOAD_BYTES')
 
     def test_zh_cn_catalog_lists_pptx_formats(self):
         po_path = os.path.join(
@@ -601,6 +643,23 @@ class KBAdminTests(TestCase):
         self.assertIn('msgid "Supported formats: PDF, DOCX, DOC, PPTX, PPT, TXT."', catalog)
         self.assertIn('msgstr "支持格式：PDF、DOCX、DOC、PPTX、PPT、TXT。"', catalog)
         self.assertIn('msgid "Unsupported file type: %(name)s. Use PDF, DOCX, DOC, PPTX, PPT or TXT."', catalog)
+        self.assertIn('msgid "Maximum total upload size: %(limit)s MB per request."', catalog)
+        self.assertIn('msgstr "每次请求的上传总大小上限：%(limit)s MB。"', catalog)
+        self.assertIn('msgid "Uploaded files exceed the %(limit)s MB limit."', catalog)
+
+    def test_english_kb_page_renders_upload_limit_messages(self):
+        response = self.client.get(reverse('hongwen:file_upload'))
+        self.assertContains(response, 'Selected files exceed the 200 MB upload limit.')
+        self.assertContains(response, 'Maximum total upload size: 200 MB per request.')
+
+    def test_zh_kb_page_renders_upload_limit_messages_in_chinese(self):
+        with translation.override('zh-cn'):
+            if gettext('Upload failed.') == 'Upload failed.':
+                self.skipTest('zh-cn catalog not compiled (run compile_translations.py)')
+            response = self.client.get(reverse('hongwen:file_upload'))
+            content = response.content.decode('utf-8')
+        self.assertIn('每次请求的上传总大小上限：200 MB。', content)
+        self.assertIn('所选文件超过 200 MB 的上传上限。', content)
 
     def test_non_admin_upload_denied(self):
         self.client.force_login(_plain('kbintruder'))

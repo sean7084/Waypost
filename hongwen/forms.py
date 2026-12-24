@@ -9,6 +9,7 @@ kept as a proper noun in the translations).
 import os
 
 from django import forms
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 
@@ -217,6 +218,7 @@ class KBUploadForm(forms.Form):
         uploads = self.files.getlist('files')
         if not uploads:
             raise forms.ValidationError(_('Please choose at least one document.'))
+        total_bytes = 0
         for upload in uploads:
             ext = os.path.splitext(upload.name or '')[1].lower()
             if ext not in KB_SOURCE_EXTENSIONS:
@@ -224,6 +226,12 @@ class KBUploadForm(forms.Form):
                     _('Unsupported file type: %(name)s. Use PDF, DOCX, DOC, PPTX, PPT or TXT.')
                     % {'name': upload.name},
                 )
+            total_bytes += upload.size
+        limit_mb = settings.HONGWEN_KB_MAX_UPLOAD_MB
+        if total_bytes > limit_mb * 1024 * 1024:
+            raise forms.ValidationError(
+                _('Uploaded files exceed the %(limit)s MB limit.') % {'limit': limit_mb},
+            )
         return uploads
 
 

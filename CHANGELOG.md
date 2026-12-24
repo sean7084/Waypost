@@ -1,5 +1,23 @@
 # Waypost - Changelog
 
+## Release Notes v0.12.3
+
+**Version:** 0.12.3
+**Release Date:** December 23, 2026
+**Focus:** KB upload 413 - the two KB multipart routes get their own 200m nginx body cap (everything else keeps 20m), the KB page states the limit and pre-checks the selection client-side, and the form/replace view reject oversized uploads server-side; no migrations (PATCH).
+
+---
+
+### Delivered Scope (KB upload size limit)
+
+- `docker/nginx/waypost.conf`: new regex location `^/[a-z-]+/hongwen/kb/(upload|documents/\d+/replace)/$` with `client_max_body_size 200m` (repeats the full proxy_set_header block; request buffering stays on). The server-scope 20m stays the default for every other route. **Installed by hand** - CI never reloads nginx.
+- `waypost/settings.py`: `HONGWEN_KB_MAX_UPLOAD_MB = 200`, the single source of truth the KB page, the client pre-check and the server validation read; `tests/test_nginx_conf.py` asserts it matches the nginx location and that the global cap stays 20m with no `default_server`/`http2`.
+- `KBUploadForm.clean_files` sums the selected files and rejects over-limit batches; the replace view rejects an oversized single file with 400 JSON.
+- KB page: shows "Maximum total upload size: 200 MB per request.", pre-checks the selection client-side (upload batch total and replace single file) and shows a localized message instead of an nginx 413.
+- zh-cn catalog entries for the three new strings.
+
+---
+
 ## Release Notes v0.12.2
 
 **Version:** 0.12.2
