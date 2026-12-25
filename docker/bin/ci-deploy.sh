@@ -640,10 +640,10 @@ fi
 
 # --- 4. build and start -----------------------------------------------------
 export TAG SHA GIT_SHA="$SHA"
-# --pull re-pulls the base image, so a deploy can pick up a newer
-# python:3.12-slim-bookworm (Debian security fixes) with no code change. That is
-# deliberate: the health gate below plus the rollback alias are what make it
-# safe. For a byte-for-byte reproducible rebuild, pin BASE_IMAGE to a digest.
+# The base image is pinned to python:3.12.16-slim-bookworm in docker/Dockerfile, so
+# --pull no longer drifts the Python patch release between deploys (the image is
+# rebuilt and Debian packages still update via the build-time apt-get update).
+# For a byte-for-byte reproducible rebuild, pin BASE_IMAGE to a digest.
 docker compose build --pull app || fail "image build failed"
 docker compose up -d || fail "'docker compose up -d' failed"
 

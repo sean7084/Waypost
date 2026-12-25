@@ -1,7 +1,7 @@
 # Waypost
 
 [![Django](https://img.shields.io/badge/Django-5.2.3-green.svg)](https://www.djangoproject.com/)
-[![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.12.16-blue.svg)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-Proprietary-red.svg)]()
 
 Waypost (驿) is a store IT operations platform built with Django. It carries a request the whole way: mailbox RFQ intake and AI classification through quotation, purchase, delivery and invoice dispatch, plus onsite store device inspections captured on a WeChat mini program and rendered back into the client's report format. Multi-language (English/Chinese), 2FA, multi-company scoping, full audit trail.
@@ -136,13 +136,19 @@ component rules and CI-enforced guardrails live in
 
 ### Prerequisites
 
-- Python 3.11+
+- Python 3.12.16
 - Django 5.2.8
 
 ### 1. Create and Activate a Virtual Environment
 
+Python **3.12.16** is pinned for dev, CI and prod (`.python-version`, the workflows'
+`setup-python`, and `docker/Dockerfile`'s `BASE_IMAGE`). Python 3.12 is security-only
+upstream, so the official Windows installer stops at 3.12.10 — on Windows use `uv`
+to get exactly 3.12.16:
+
 ```bash
-python -m venv .venv
+uv python install 3.12.16
+uv venv --python 3.12.16 .venv
 # Windows (PowerShell)
 .venv\Scripts\Activate.ps1
 # macOS / Linux
@@ -152,7 +158,9 @@ source .venv/bin/activate
 ### 2. Install Dependencies
 
 ```bash
-pip install -r requirements.txt
+uv pip install -r requirements.txt   # venv created with uv (it does not seed pip)
+# or, for a pip-seeded venv (`python -m venv` / `uv venv --seed`):
+# pip install -r requirements.txt
 ```
 
 ### 3. Run Database Migrations
@@ -274,6 +282,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 
 | Version | Date | Focus |
 |---------|------|-------|
+| v0.13.4 | December 2026 | Pin Python 3.12.16 across dev, CI and prod: setup-python 3.12.16 in the workflows, `python:3.12.16-slim-bookworm` Docker base, `.python-version`, README uses `uv venv --python 3.12.16` |
 | v0.13.3 | December 2026 | Relevance gate calibrated on re-embedded chunks: ratio 0.9 of the top hit (cutoff 0.503 for 黑屏) so low-scoring ZKACCESS passages are dropped from sources/screenshots and the LLM context |
 | v0.13.2 | December 2026 | Hongwen multimodal retrieval on qwen3-vl-embedding (image→KB search fusing the photo with text; relative relevance gate hides low-score sources/screenshots) and temporary manual phone-number login for the staff mini program |
 | v0.13.1 | December 2026 | Retire ams.istore-tech.cn: deploy public gate defaults to waypost, nginx serves the single-SAN waypost certificate lineage, host .env drops ams and sets PUBLIC_API_BASE_URL (fixes 502 on voice transcription) |
@@ -297,7 +306,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 | v0.4.0 | November 2026 | Hongwen (泓问) customer helpdesk merged into Waypost — native WeChat mini program, RAG chat with SSE, guided triage, staff admin; ams→waypost domain cutover |
 | v0.3.0 | November 2026 | Quotation Excel import with per-line review and rollback, RFQ LLM spend metering/cap, gated OSS media backend, deploy checkpoint + runner-drift hardening, debug-only security guards |
 
-### Current Status (v0.13.3)
+### Current Status (v0.13.4)
 
 #### Fully Operational Features
 

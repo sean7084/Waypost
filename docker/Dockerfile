@@ -29,7 +29,7 @@
 # "directory looks like nobody:nogroup" failure documented for the Helpdesk
 # stack. See docs/DEPLOYMENT.md.
 
-ARG BASE_IMAGE=python:3.12-slim-bookworm
+ARG BASE_IMAGE=python:3.12.16-slim-bookworm
 
 # ---------------------------------------------------------------------------
 # base: apt mirror configuration shared by both stages.

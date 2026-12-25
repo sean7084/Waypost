@@ -28,7 +28,7 @@ cryptography==50.0.1  # Fernet field encryption for stored mailbox/SMTP credenti
 # pytesseract OCRs KB screenshots (needs the tesseract-ocr system binary);
 # websockets drives the DashScope / Volcengine streaming TTS protocols (sync client).
 # PyMuPDF is bumped from the helpdesk's 1.24.9 to 1.27.2.2 for cp310-abi3 wheels
-# that install on both the py3.12 production image and py3.14 dev boxes;
+# that install on both the py3.12.16 production image and the py3.12.16 dev venv;
 # pytesseract 0.3.13 likewise drops the pkgutil.find_loader import removed in 3.14.
 PyMuPDF==1.27.2.2
 python-docx==1.1.2
