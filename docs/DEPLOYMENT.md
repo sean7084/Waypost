@@ -74,7 +74,7 @@ install. Local SQLite needs no rename - `db.sqlite3` is path-independent.
 - **Memory**: Minimum 4GB RAM (8GB recommended)
 - **CPU**: 2+ cores
 - **Storage**: 20GB+ SSD space
-- **Python**: 3.11+ (Ubuntu 24.04 ships 3.12; Django 5.2.8 — see `requirements.txt`)
+- **Python**: 3.12.16, pinned identically in dev, CI and prod (Ubuntu 24.04's stock `python3.12` is 3.12.3; the app image is `python:3.12.16-slim-bookworm`; Django 5.2.8 — see `requirements.txt`)
 - **Database**: PostgreSQL 14+ (production). SQLite remains the zero-config default for local development.
 - **Cache**: Redis 6+ (production, via `django-redis`). Local development falls back to an in-memory cache.
 - **Web Server**: Nginx (serves `/static/` and `/media/` directly)

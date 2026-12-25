@@ -1,5 +1,23 @@
 # Waypost - Changelog
 
+## Release Notes v0.13.4
+
+**Version:** 0.13.4
+**Release Date:** December 26, 2026
+**Focus:** pin Python to 3.12.16 in dev, CI and prod — the workflows' `setup-python`, the Docker base image and a `.python-version` all name the same patch release. No migrations (PATCH).
+
+---
+
+### Delivered Scope (Python 3.12.16 pin)
+
+- `.github/workflows/backend-ci.yml` (both jobs) and `deploy-ecs.yml` (preflight): `python-version: '3.12'` -> `'3.12.16'`.
+- `docker/Dockerfile`: `ARG BASE_IMAGE=python:3.12.16-slim-bookworm` (was the floating `python:3.12-slim-bookworm`). `ci-deploy.sh`'s `--pull` now re-pulls a pinned patch; Debian packages still update via the build-time `apt-get update`.
+- `.python-version` (new): `3.12.16`. README Quick Start creates the venv with `uv venv --python 3.12.16` — Python 3.12 is security-only upstream, so the official Windows installer stops at 3.12.10 and `uv` is the only way to get exactly 3.12.16 on Windows. The venv created by `uv` has no pip, so install with `uv pip install -r requirements.txt`.
+- Docs: `README.md` (badge, prerequisites, venv steps, version row), `docs/DEPLOYMENT.md` (version statement), `docs/TESTING.md` (`setup-python` 3.12.16), `requirements.txt` comment.
+- Dev aligned alongside this change: the shared `.venv` rebuilt on CPython 3.12.16 (uv-managed), worktrees junction to it.
+
+---
+
 ## Release Notes v0.13.3
 
 **Version:** 0.13.3

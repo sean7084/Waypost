@@ -16,3 +16,6 @@ docker/bin/*.sh text eol=lf
 *.pdf binary
 *.ico binary
 *.key binary
+
+# Python version pin is parsed by uv/pyenv - keep it LF.
+.python-version text eol=lf

@@ -255,7 +255,7 @@ Steps:
 
 1. Service containers: **PostgreSQL 16** and **Redis 7** — mirroring production instead of the
    SQLite / local-memory dev defaults
-2. `actions/setup-python` (3.12) + WeasyPrint system libraries
+2. `actions/setup-python` (3.12.16) + WeasyPrint system libraries
 3. `pip install -r requirements-dev.txt` (pulls in `requirements.txt` plus pytest/coverage)
 4. `python manage.py check`
 5. `python manage.py makemigrations --check --dry-run`
