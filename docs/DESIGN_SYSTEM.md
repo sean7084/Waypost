@@ -36,14 +36,16 @@ are enforced automatically in CI; a pull request that breaks them will not pass.
 All visual values live in **[`static/design/tokens.json`](../static/design/tokens.json)**.
 Nothing else defines colour, spacing, radii, shadows, type or motion.
 
-`scripts/build_design_tokens.py` renders that JSON into two generated files:
+`scripts/build_design_tokens.py` renders that JSON into three generated files:
 
 | Generated file | Consumed by | Selector |
 |---|---|---|
 | `static/css/tokens.css` | Web app | `:root { --wp-*: ... }` |
-| `miniprogram/styles/tokens.wxss` | Mini program (`@import` in `app.wxss`) | `page { --wp-*: ... }` |
+| `miniprogram/styles/tokens.wxss` | Waypost inspection mini program (`@import` in `app.wxss`) | `page { --wp-*: ... }` |
+| `hongwen-miniprogram/styles/tokens.wxss` | Hongwen 泓问 mini program (`@import` in `app.wxss`) | `page { --wp-*: ... }` |
 
-Because both come from the same JSON, the two surfaces are guaranteed identical.
+Because all three come from the same JSON, the web app and both mini programs are
+guaranteed identical.
 
 **Workflow to change any visual value:**
 
@@ -219,14 +221,52 @@ joined buttons, bare siblings or unlabelled icons at the same time:
 
 ## 7. WeChat mini program parity
 
-- `app.wxss` `@import`s `styles/tokens.wxss` and maps every shared class
-  (`.card`, `.btn`, `.tag`, `.row`, `.title`, `.muted`, `.field`, `.input`) onto
+Both WeChat mini programs — the Waypost inspection app (`miniprogram/`) and
+Hongwen 泓问 (`hongwen-miniprogram/`) — consume the SAME token source as the web
+app. `tests/test_design_system.py` and stylelint enforce this for both.
+
+- `app.wxss` `@import`s `styles/tokens.wxss` and maps every shared class onto
   tokens. It must not hardcode colours.
 - `app.json` window colours (`navigationBarBackgroundColor`, `backgroundColor`)
-  must equal the corresponding token values; CI verifies this.
-- The mini program uses **px** (not `rpx`) for token-driven dimensions so it
-  matches the web pixel-for-pixel; layout stays responsive with flexbox and
-  percentage widths.
+  must equal the corresponding token values; CI verifies this for both MPs.
+- **Light theme only**, same as the web app: no dark surfaces; the Hongwen chat
+  composer uses `surface` + `border` like any other card.
+
+### Component mapping (web → mini program)
+
+MP class names stay mobile-friendly; parity comes from identical token usage and
+shared classes in both `app.wxss` files.
+
+| Web (`waypost.css`) | Mini program class | Notes |
+|---|---|---|
+| `.btn-primary` / `.btn-secondary` | `.btn` / `.btn-primary` / `.btn-secondary` | Filled primary by default; secondary = surface + border |
+| `.btn-success` / `.btn-danger` | `.btn-success` / `.btn-danger` | |
+| `.badge` + `.wp-badge--subtle-*` | `.tag` + `.tag-primary/-ok/-warn/-info/-warning` | Subtle bg + strong text; `.tag-warn` is the danger pair |
+| `.alert` (subtle bg + 3px left border) | `.notice` + `.notice-warning/-info` | 3px left border, no full border |
+| `.wp-page-header` | `.page-header` + `__title` / `__desc` / `__actions` | |
+| `.wp-empty` | `.empty` + `__icon` / `__title` | |
+| `.card` | `.card` | Padding `--wp-space-4` (mobile density; web uses `--wp-space-6`) |
+| disabled = neutral-200 fill, opacity 1 | `.btn-disabled` etc. | Never dim a control with `opacity < 1` |
+| `.table`, `.pagination`, `.wp-btn--ghost` | — | No mobile use case; intentionally not ported |
+
+### px, not rpx, for token-driven dimensions
+
+- Token-driven values (control heights, touch targets, font size/weight, radii,
+  spacing, border width) use `var(--wp-*)` — or the token's px value.
+- Fixed component geometry (icons, glyphs, thumbnails) uses px sized to the
+  375pt baseline so it renders the same as the web; layout stays responsive with
+  flexbox and percentage widths (drawer width, list scroll regions).
+
+### Documented exceptions
+
+- Hongwen `pages/chat/chat.wxml` binds dynamic **px** header/capsule geometry
+  from JS (it must track the WeChat capsule button).
+- Hongwen `input-bar` record-meter opacity is a JS-driven audio-level animation,
+  not a disabled state.
+- Native component attributes cannot read CSS variables, so two values are
+  **token-enforced hex literals** checked by CI: `<switch color>` equals
+  `--wp-color-success`, and the Hongwen `message-action-*.svg` fills equal
+  `--wp-color-text-muted`.
 
 ---
 

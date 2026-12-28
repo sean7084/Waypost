@@ -5,6 +5,7 @@
   "description": "泓问 (Hongwen) - native WeChat mini program client for the Waypost backend",
   "scripts": {
     "lint": "eslint .",
+    "lint:style": "stylelint \"**/*.wxss\"",
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "node scripts/ci.js preview",
@@ -17,6 +18,7 @@
     "eslint": "^9.9.0",
     "miniprogram-automator": "^0.13.0",
     "miniprogram-ci": "^2.1.31",
+    "stylelint": "^16.10.0",
     "vitest": "^4.1.9"
   }
 }

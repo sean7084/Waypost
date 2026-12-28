@@ -13,6 +13,9 @@ historical UI regressions from returning:
   * buttons hidden with `opacity: 0`
   * raw hex colours in the shared/core design-system files
 
+Both WeChat mini programs (`miniprogram/` and `hongwen-miniprogram/`) are
+covered; the mini-program checks iterate `MINIPROGRAM_DIRS`.
+
 The checks are intentionally static (read files, regex) so they need no database
 and run in well under a second. Rule 5 (single-row nav) needs a real layout
 engine and lives in the sibling module `tests/test_design_nav_layout.py`
@@ -29,8 +32,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = BASE_DIR / "templates"
 STATIC_CSS_DIR = BASE_DIR / "static" / "css"
 MINIPROGRAM_DIR = BASE_DIR / "miniprogram"
+HONGWEN_MINIPROGRAM_DIR = BASE_DIR / "hongwen-miniprogram"
+MINIPROGRAM_DIRS = [MINIPROGRAM_DIR, HONGWEN_MINIPROGRAM_DIR]
 TOKENS_JSON = BASE_DIR / "static" / "design" / "tokens.json"
-APP_JSON = MINIPROGRAM_DIR / "app.json"
+APP_JSONS = [directory / "app.json" for directory in MINIPROGRAM_DIRS]
 GENERATOR_PATH = BASE_DIR / "scripts" / "build_design_tokens.py"
 
 # Shared/core files must be token-pure (no raw hex colours at all).
@@ -38,10 +43,12 @@ CORE_HEX_FREE_FILES = [
     STATIC_CSS_DIR / "waypost.css",
     TEMPLATES_DIR / "base" / "base.html",
     MINIPROGRAM_DIR / "app.wxss",
+    HONGWEN_MINIPROGRAM_DIR / "app.wxss",
 ]
 CORE_HEX_FREE_GLOBS = [
     (TEMPLATES_DIR / "base" / "partials", "*.html"),
     (MINIPROGRAM_DIR / "components", "*.wxss"),
+    (HONGWEN_MINIPROGRAM_DIR / "components", "*.wxss"),
 ]
 
 # Generated files legitimately contain hex (they ARE the token values).
@@ -105,21 +112,23 @@ class TokenDriftTests(SimpleTestCase):
         )
 
     def test_miniprogram_window_colours_match_tokens(self):
-        """app.json chrome colours must equal the primary/canvas tokens so the
-        mini program visually matches the web app (docs/DESIGN_SYSTEM.md §7)."""
+        """app.json chrome colours must equal the primary/canvas tokens so both
+        mini programs visually match the web app (docs/DESIGN_SYSTEM.md §7)."""
         tokens = json.loads(_read(TOKENS_JSON))
-        app = json.loads(_read(APP_JSON))
-        window = app.get("window", {})
         expected_nav = tokens["color"]["primary"].lower()
         expected_bg = tokens["color"]["bg"].lower()
-        self.assertEqual(
-            window.get("navigationBarBackgroundColor", "").lower(), expected_nav,
-            "app.json navigationBarBackgroundColor must equal the --wp-color-primary token",
-        )
-        self.assertEqual(
-            window.get("backgroundColor", "").lower(), expected_bg,
-            "app.json backgroundColor must equal the --wp-color-bg token",
-        )
+        for app_json in APP_JSONS:
+            rel = app_json.relative_to(BASE_DIR).as_posix()
+            with self.subTest(app=rel):
+                window = json.loads(_read(app_json)).get("window", {})
+                self.assertEqual(
+                    window.get("navigationBarBackgroundColor", "").lower(), expected_nav,
+                    f"{rel}: navigationBarBackgroundColor must equal --wp-color-primary",
+                )
+                self.assertEqual(
+                    window.get("backgroundColor", "").lower(), expected_bg,
+                    f"{rel}: backgroundColor must equal --wp-color-bg",
+                )
 
 
 class TemplateHygieneTests(SimpleTestCase):
@@ -220,12 +229,13 @@ class TemplateHygieneTests(SimpleTestCase):
         for path in _iter_files(TEMPLATES_DIR, "*.html"):
             if OLIVE_RE.search(_read(path)):
                 offenders.append(path.relative_to(BASE_DIR).as_posix())
-        for directory, pattern in ((MINIPROGRAM_DIR, "*.wxss"), (MINIPROGRAM_DIR, "*.wxml")):
-            for path in _iter_files(directory, pattern):
-                if "node_modules" in path.parts:
-                    continue
-                if OLIVE_RE.search(_read(path)):
-                    offenders.append(path.relative_to(BASE_DIR).as_posix())
+        for mp_dir in MINIPROGRAM_DIRS:
+            for pattern in ("*.wxss", "*.wxml"):
+                for path in _iter_files(mp_dir, pattern):
+                    if "node_modules" in path.parts:
+                        continue
+                    if OLIVE_RE.search(_read(path)):
+                        offenders.append(path.relative_to(BASE_DIR).as_posix())
         self.assertEqual(
             offenders, [],
             "Retired olive #4F6228 found (use --wp-color-* tokens): " + ", ".join(offenders),
@@ -271,18 +281,19 @@ class CoreTokenPurityTests(SimpleTestCase):
         )
 
     def test_miniprogram_wxss_uses_tokens_not_hex(self):
-        """Every mini program stylesheet (except the generated tokens.wxss) must
-        use var(--wp-*) tokens rather than raw hex, so the mini program can never
-        drift from the web palette (docs/DESIGN_SYSTEM.md section 7)."""
+        """Every stylesheet of BOTH mini programs (except the generated
+        tokens.wxss) must use var(--wp-*) tokens rather than raw hex, so neither
+        mini program can drift from the web palette (docs/DESIGN_SYSTEM.md §7)."""
         offenders = []
-        for path in _iter_files(MINIPROGRAM_DIR, "*.wxss"):
-            if "node_modules" in path.parts:
-                continue
-            match = HEX_COLOR_RE.search(_read(path))
-            if match:
-                offenders.append(
-                    f"{path.relative_to(BASE_DIR).as_posix()} ({match.group(0)})"
-                )
+        for mp_dir in MINIPROGRAM_DIRS:
+            for path in _iter_files(mp_dir, "*.wxss"):
+                if "node_modules" in path.parts:
+                    continue
+                match = HEX_COLOR_RE.search(_read(path))
+                if match:
+                    offenders.append(
+                        f"{path.relative_to(BASE_DIR).as_posix()} ({match.group(0)})"
+                    )
         self.assertEqual(
             offenders, [],
             "Mini program WXSS must use var(--wp-*) tokens, not raw hex: "
