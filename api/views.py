@@ -194,7 +194,7 @@ class AssetViewSet(viewsets.ModelViewSet):
         filters.SearchFilter,
         filters.OrderingFilter,
     ]
-    search_fields = ['asset_number', 'serial_number', 'barcode', 'description']
+    search_fields = ['asset_number', 'serial_number', 'description']
     ordering_fields = [
         'asset_number', 'created_at', 'updated_at',
         'category__name', 'brand__name', 'status'
@@ -240,11 +240,6 @@ class AssetViewSet(viewsets.ModelViewSet):
         if assigned_to:
             queryset = queryset.filter(assigned_to_id=assigned_to)
 
-        # Filter by barcode (exact match)
-        barcode = self.request.query_params.get('barcode')
-        if barcode:
-            queryset = queryset.filter(barcode=barcode)
-
         # Filter by serial number (exact match)
         serial_number = self.request.query_params.get('serial_number')
         if serial_number:
@@ -253,21 +248,21 @@ class AssetViewSet(viewsets.ModelViewSet):
         return queryset.distinct()
 
     @action(detail=False, methods=['get'])
-    def by_barcode(self, request):
+    def by_asset_number(self, request):
         """
-        Get asset by barcode.
-        GET /api/v1/assets/by_barcode/?barcode=XXX
+        Get asset by asset number (the value encoded in the printed label barcode).
+        GET /api/v1/assets/by_asset_number/?asset_number=XXX
         """
-        barcode = request.query_params.get('barcode')
-        if not barcode:
+        asset_number = request.query_params.get('asset_number')
+        if not asset_number:
             return Response(
-                {'error': 'barcode parameter is required'},
+                {'error': 'asset_number parameter is required'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
         queryset = self.get_queryset()
         try:
-            asset = queryset.get(barcode=barcode)
+            asset = queryset.get(asset_number=asset_number)
             serializer = self.get_serializer(asset)
             return Response(serializer.data)
         except Asset.DoesNotExist:
@@ -377,12 +372,12 @@ class APIDocumentationView(LoginRequiredMixin, TemplateView):
             {
                 'category': 'Assets',
                 'items': [
-                    {'method': 'GET', 'url': '/api/v1/assets/', 'description': 'List all assets with filtering and pagination', 'params': ['status', 'category', 'brand', 'company', 'location', 'barcode', 'search', 'ordering', 'page']},
+                    {'method': 'GET', 'url': '/api/v1/assets/', 'description': 'List all assets with filtering and pagination', 'params': ['status', 'category', 'brand', 'company', 'location', 'search', 'ordering', 'page']},
                     {'method': 'POST', 'url': '/api/v1/assets/', 'description': 'Create a new asset'},
                     {'method': 'GET', 'url': '/api/v1/assets/{id}/', 'description': 'Get asset details by ID'},
                     {'method': 'PUT', 'url': '/api/v1/assets/{id}/', 'description': 'Update an asset'},
                     {'method': 'DELETE', 'url': '/api/v1/assets/{id}/', 'description': 'Delete an asset'},
-                    {'method': 'GET', 'url': '/api/v1/assets/by_barcode/?barcode=XXX', 'description': 'Look up asset by barcode'},
+                    {'method': 'GET', 'url': '/api/v1/assets/by_asset_number/?asset_number=XXX', 'description': 'Look up asset by asset number (label barcode)'},
                     {'method': 'GET', 'url': '/api/v1/assets/{id}/assignments/', 'description': 'Get assignment history for an asset'},
                     {'method': 'GET', 'url': '/api/v1/assets/{id}/maintenance/', 'description': 'Get maintenance history for an asset'},
                 ]

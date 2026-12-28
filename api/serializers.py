@@ -169,10 +169,10 @@ class AssetSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'asset_number', 'description', 'category', 'category_name',
             'brand', 'brand_name', 'model', 'model_name',
-            'serial_number', 'barcode', 'company', 'company_name',
+            'serial_number', 'company', 'company_name',
             'assigned_to', 'assigned_to_name',
-            'location', 'location_name', 'current_location',
-            'status', 'condition', 'purchase_price', 'current_value',
+            'location', 'location_name',
+            'status', 'purchase_price', 'current_value',
             'purchase_date', 'warranty_start_date', 'warranty_end_date',
             'warranty_provider', 'photo', 'notes',
             'created_by', 'created_by_name', 'created_at', 'updated_at',
@@ -196,13 +196,11 @@ class AssetListSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True)
     brand_name = serializers.CharField(source='brand.name', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
-    condition_display = serializers.CharField(source='get_condition_display', read_only=True)
 
     class Meta:
         model = Asset
         fields = [
-            'id', 'asset_number', 'serial_number', 'barcode',
+            'id', 'asset_number', 'serial_number',
             'category_name', 'brand_name', 'status', 'status_display',
-            'condition', 'condition_display', 'company',
-            'assigned_to', 'location'
+            'company', 'assigned_to', 'location'
         ]

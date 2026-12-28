@@ -100,7 +100,6 @@ class Command(BaseCommand):
                 counter += 1
             
             serial_number = f'{manufacturer[:3].upper()}{random.randint(100000, 999999)}'
-            barcode = f'BC{str(counter).zfill(8)}'  # Unique barcode
 
             # Random category and brand
             category = random.choice(categories)
@@ -128,7 +127,6 @@ class Command(BaseCommand):
                     asset_number=asset_number,
                     name=f'{manufacturer} {model}',
                     serial_number=serial_number,
-                    barcode=barcode,
                     category=category,
                     brand=brand,
                     status=status,

@@ -311,15 +311,7 @@ class Asset(models.Model):
         blank=True,
         verbose_name=_('Serial Number')
     )
-    barcode = models.CharField(
-        max_length=255,
-        null=True,
-        blank=True,
-        unique=True,
-        verbose_name=_('Barcode'),
-        help_text=_('Barcode for scanning')
-    )
-    
+
     # Ownership and location
     company = models.ForeignKey(
         'companies.Company',
@@ -373,26 +365,12 @@ class Asset(models.Model):
         help_text=_('Exact warehouse shelf for this asset')
     )
     
-    # Legacy field for compatibility - will be migrated to location
-    current_location = models.CharField(
-        max_length=255,
-        blank=True,
-        verbose_name=_('Current Location (Legacy)'),
-        help_text=_('Physical location of the asset - deprecated, use Location field')
-    )
-    
     # Status and condition
     status = models.CharField(
         max_length=20,
         choices=AssetStatus.choices,
         default=AssetStatus.AVAILABLE,
         verbose_name=_('Status')
-    )
-    condition = models.CharField(
-        max_length=20,
-        choices=AssetCondition.choices,
-        default=AssetCondition.GOOD,
-        verbose_name=_('Condition')
     )
     source = models.CharField(
         max_length=20,
@@ -487,16 +465,12 @@ class Asset(models.Model):
         indexes = [
             models.Index(fields=['asset_number']),
             models.Index(fields=['serial_number']),
-            models.Index(fields=['barcode']),
             models.Index(fields=['status']),
             models.Index(fields=['company']),
         ]
-    
+
     def save(self, *args, **kwargs):
         """Override save to auto-generate asset number if not provided."""
-        # Store empty barcode as NULL so unique constraint allows multiple non-barcoded assets.
-        if self.barcode == '':
-            self.barcode = None
         if self.location_zone == '':
             self.location_zone = None
         if self.location_rack == '':
@@ -571,8 +545,6 @@ class Asset(models.Model):
         base = ''
         if self.location:
             base = (self.location.code or '').strip() or (self.location.name or '').strip()
-        else:
-            base = (self.current_location or '').strip()
 
         zone = self._format_slot_part(self.location_zone, 'Z')
         rack = self._format_slot_part(self.location_rack, 'R')
