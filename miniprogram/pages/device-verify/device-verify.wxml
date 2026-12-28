@@ -52,7 +52,7 @@
       <view class="field" wx:elif="{{f === 'is_company_phone'}}">
         <view class="row">
           <text class="field-label">{{fieldLabels[f]}}</text>
-          <switch checked="{{fields.is_company_phone}}" bindchange="onCompanyPhone" color="#07c160" />
+          <switch checked="{{fields.is_company_phone}}" bindchange="onCompanyPhone" color="#1A7F37" />
         </view>
       </view>
 

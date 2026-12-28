@@ -100,10 +100,11 @@
   gap: var(--wp-space-2);
   min-width: 140px;
   min-height: var(--wp-control-touch-target);
+  border-radius: var(--wp-radius-md);
 }
 
 .audio-hover {
-  opacity: 0.85;
+  background: var(--wp-color-surface-sunken);
 }
 
 .audio-glyph {

@@ -16,7 +16,8 @@
   padding: var(--wp-space-3);
   overflow: hidden;
   border-radius: var(--wp-radius-xl);
-  background: var(--wp-color-neutral-800);
+  background: var(--wp-color-surface);
+  border: var(--wp-control-border-width) solid var(--wp-color-border);
   box-shadow: var(--wp-shadow-2);
 }
 
@@ -36,7 +37,8 @@
   padding: var(--wp-space-3);
   overflow: hidden;
   border-radius: var(--wp-radius-pill);
-  background: var(--wp-color-neutral-800);
+  background: var(--wp-color-surface);
+  border: var(--wp-control-border-width) solid var(--wp-color-border);
   box-shadow: var(--wp-shadow-2);
 }
 
@@ -65,11 +67,11 @@
   max-height: 120px;
   font-size: var(--wp-font-size-base);
   line-height: var(--wp-font-line-base);
-  color: var(--wp-color-text-inverse);
+  color: var(--wp-color-text);
 }
 
 .text-placeholder {
-  color: var(--wp-color-neutral-400);
+  color: var(--wp-color-text-muted);
 }
 
 /* --- round entry / send buttons ------------------------------------------ */
@@ -88,11 +90,11 @@
 }
 
 .entry-button {
-  background: var(--wp-color-neutral-700);
+  background: var(--wp-color-surface-sunken);
 }
 
 .entry-button-hover {
-  background: var(--wp-color-neutral-500);
+  background: var(--wp-color-neutral-200);
 }
 
 .icon-plus {
@@ -104,7 +106,7 @@
 .icon-plus-horizontal,
 .icon-plus-vertical {
   position: absolute;
-  background: var(--wp-color-text-inverse);
+  background: var(--wp-color-text-muted);
   border-radius: var(--wp-radius-pill);
 }
 
@@ -132,7 +134,7 @@
 .icon-voice-bar {
   width: 2px;
   border-radius: var(--wp-radius-pill);
-  background: var(--wp-color-text-inverse);
+  background: var(--wp-color-text-muted);
 }
 
 .icon-voice-bar-a { height: 6px; }
@@ -150,6 +152,11 @@
 
 /* Disabled is a neutral fill at full opacity, never an opacity dim. */
 .send-button-disabled {
+  background: var(--wp-color-neutral-200);
+}
+
+.send-button-disabled .icon-send-stem,
+.send-button-disabled .icon-send-head {
   background: var(--wp-color-neutral-500);
 }
 
@@ -190,15 +197,19 @@
 
 /* --- record window ------------------------------------------------------- */
 .record-action {
-  background: var(--wp-color-neutral-700);
+  background: var(--wp-color-surface-sunken);
 }
 
 .record-action-hover {
-  background: var(--wp-color-neutral-500);
+  background: var(--wp-color-neutral-200);
 }
 
 .record-action-disabled {
-  background: var(--wp-color-neutral-500);
+  background: var(--wp-color-neutral-200);
+}
+
+.record-action-disabled .record-action-icon {
+  color: var(--wp-color-neutral-500);
 }
 
 .record-cancel {
@@ -237,7 +248,7 @@
 .meter-bar {
   width: 3px;
   border-radius: var(--wp-radius-pill);
-  background: var(--wp-color-text-inverse);
+  background: var(--wp-color-primary);
 }
 
 .record-meta {
@@ -248,11 +259,11 @@
 
 .record-label {
   font-size: var(--wp-font-size-xs);
-  color: var(--wp-color-text-inverse);
+  color: var(--wp-color-text);
 }
 
 .record-time {
   font-size: var(--wp-font-size-xs);
-  color: var(--wp-color-neutral-300);
+  color: var(--wp-color-text-muted);
   font-family: var(--wp-font-family-mono);
 }

@@ -290,11 +290,15 @@ the required backend CI job — and by mini program `stylelint`:
    and `style=""` attributes), in `static/css/*.css`, or in `*.wxss` — outside the
    generated token files. Use `var(--wp-*)`. Chart/JS colours inside `<script>`
    are exempt (canvas cannot read CSS variables). Enforced by
-   `test_no_raw_hex_in_template_css` and `test_core_files_are_hex_free`.
+   `test_no_raw_hex_in_template_css`, `test_core_files_are_hex_free`,
+   `test_miniprogram_wxss_uses_tokens_not_hex`,
+   `test_miniprogram_wxml_inline_styles_use_tokens` and both MPs' `stylelint`.
 2. **No token drift** — generated `tokens.css` / `tokens.wxss` / `app.json` window
    colours must match `tokens.json`.
 3. **No opacity-hidden controls** — `.btn` / `.wp-btn` must not be styled with
-   `opacity: 0` (or hidden-until-hover) for essential actions.
+   `opacity: 0` (or hidden-until-hover) for essential actions. Mini program
+   WXSS is checked for any `opacity < 1` outside `@keyframes`
+   (`test_miniprogram_wxss_never_dims_controls_with_opacity`).
 4. **No outline-on-gradient** — page-header partials must not use `btn-outline-*`
    (enforced by `test_page_header_partials_avoid_outline_buttons`), and chrome
    must not use decorative `linear-gradient(...)` backgrounds (enforced by
@@ -303,6 +307,12 @@ the required backend CI job — and by mini program `stylelint`:
    overflow). Enforced by `tests/test_design_nav_layout.py`, which renders the
    app in headless Chromium at 360/992/1024/1280/1440px and asserts the bar
    stays `--wp-nav-height` tall and overflowed items stay reachable from "More".
+
+Native-attribute hex literals (which cannot read CSS variables) are pinned to
+their tokens by CI: `<switch color>` = `--wp-color-success`
+(`test_native_switch_colours_match_success_token`) and the Hongwen
+`message-action-*.svg` fills = `--wp-color-text-muted`
+(`test_hongwen_action_icons_use_token_fill`).
 
 If a rule blocks legitimate work, raise it and update this document plus the check
 together — do not silently bypass it.

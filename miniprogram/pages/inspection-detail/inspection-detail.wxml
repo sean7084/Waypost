@@ -39,7 +39,7 @@
     <view class="row mt-1"
           wx:for="{{colToggles}}" wx:key="key">
       <text class="muted">{{item.label}}</text>
-      <switch checked="{{colPrefs[item.key]}}" data-key="{{item.key}}" bindchange="onToggleCol" color="#07c160" />
+      <switch checked="{{colPrefs[item.key]}}" data-key="{{item.key}}" bindchange="onToggleCol" color="#1A7F37" />
     </view>
   </view>
 

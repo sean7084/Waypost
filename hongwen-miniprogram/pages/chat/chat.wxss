@@ -369,7 +369,8 @@
 }
 
 .pending-media-send-disabled {
-  opacity: 0.5;
+  background: var(--wp-color-neutral-200);
+  color: var(--wp-color-neutral-500);
 }
 
 .pending-media-clear {
