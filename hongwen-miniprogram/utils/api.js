@@ -38,7 +38,7 @@ function extractReplyText(payload) {
 // The SSE lifecycle: start{session_id,meta} -> delta{text}* ->
 // final{reply,session_id,meta} -> done{session_id}, with error{detail,session_id}
 // aborting the turn. Handlers are invoked synchronously in frame order.
-async function streamTurn({ path, data, sessionId, onStart, onDelta, onFinal, onDone, onError }) {
+async function streamTurn({ path, data, sessionId, onStart, onStatus, onDelta, onFinal, onDone, onError }) {
   const state = {
     sessionId: sessionId || '',
     finalPayload: null,
@@ -54,6 +54,10 @@ async function streamTurn({ path, data, sessionId, onStart, onDelta, onFinal, on
 
     if (event === 'start') {
       call(onStart, obj);
+      return;
+    }
+    if (event === 'status') {
+      call(onStatus, obj);
       return;
     }
     if (event === 'delta') {
@@ -148,12 +152,13 @@ function sendTextOrForm({ type, content, sessionId }) {
   });
 }
 
-function streamChatReply({ type, content, sessionId, onStart, onDelta, onFinal, onDone, onError }) {
+function streamChatReply({ type, content, sessionId, onStart, onStatus, onDelta, onFinal, onDone, onError }) {
   return streamTurn({
     path: '/chat/stream',
     data: { type, content, session_id: sessionId || null },
     sessionId,
     onStart,
+    onStatus,
     onDelta,
     onFinal,
     onDone,
@@ -179,12 +184,13 @@ function regenerateReply({ sessionId, messageId }) {
   });
 }
 
-function streamRegenerateReply({ sessionId, messageId, onStart, onDelta, onFinal, onDone, onError }) {
+function streamRegenerateReply({ sessionId, messageId, onStart, onStatus, onDelta, onFinal, onDone, onError }) {
   return streamTurn({
     path: '/chat/regenerate/stream',
     data: regenerateBody(sessionId, messageId),
     sessionId,
     onStart,
+    onStatus,
     onDelta,
     onFinal,
     onDone,

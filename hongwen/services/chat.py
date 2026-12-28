@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import re
 import uuid
 from dataclasses import dataclass
@@ -36,6 +37,7 @@ from urllib.parse import unquote
 from accounts.models import WeChatIdentity
 from companies.models import Company
 from hongwen.models import ChatSession, Message, UploadFile, HongwenProfile
+from hongwen.services.kb.vector_store import embed_query
 from hongwen.services.llm.model_selector import select_primary_omni_ref
 from hongwen.services.llm.orchestrator import (
     ReplyPreparation,
@@ -760,7 +762,7 @@ def extract_quick_value(payload: Dict[str, Any]) -> Optional[str]:
     return None
 
 
-def run_triage_turn(user, *, session_id: str, payload: Dict[str, Any], user_input_text: str):
+def run_triage_turn(user, *, session_id: str, payload: Dict[str, Any], user_input_text: str, query_vector=None):
     if not getattr(settings, 'HONGWEN_TRIAGE_ENABLED', True):
         return None
     quick_value = extract_quick_value(payload)
@@ -772,7 +774,51 @@ def run_triage_turn(user, *, session_id: str, payload: Dict[str, Any], user_inpu
         # note carrying a transcript can still start a playbook.
     return start_or_advance(
         user=user, session_id=session_id, user_text=user_input_text, quick_value=quick_value,
+        query_vector=query_vector,
     )
+
+
+def _start_moderation(user, text: str):
+    """Run input moderation on a worker thread so it overlaps the query embedding.
+
+    The verdict is joined before anything is persisted, preserving the
+    "no stored message on block" contract; only read-only work overlaps.
+    """
+    if not text.strip():
+        return None
+    box: Dict[str, Any] = {}
+
+    def _run():
+        from django.db import connections
+        try:
+            moderate_user_input(user, text)
+        except BaseException as exc:  # noqa: BLE001 - re-raised on the joining thread
+            box['exc'] = exc
+        finally:
+            connections.close_all()
+
+    thread = threading.Thread(target=_run, daemon=True)
+    thread.start()
+    return thread, box
+
+
+def _join_moderation(handle) -> None:
+    if handle is None:
+        return
+    thread, box = handle
+    thread.join()
+    if 'exc' in box:
+        raise box['exc']
+
+
+def _text_query_vector(text: str, payload: Dict[str, Any]):
+    """One embedding shared by triage pre-filter and KB retrieval (text turns only)."""
+    if not text.strip() or has_media(payload):
+        return None
+    try:
+        return embed_query(text)
+    except Exception:
+        return None
 
 
 # --- customer identification (main.py:2477-2507, 2752-2813) -------------------
@@ -1037,8 +1083,11 @@ def prepare_stream_turn(user, payload: Dict[str, Any]) -> StreamTurn:
     session_id = ensure_chat_session(user, payload.get('session_id'))
     user_input_text = extract_user_input_text(payload)
     # Raised before the StreamingResponse exists, so a violating input answers
-    # with a plain JSON 400 instead of an SSE error frame (main.py:3096).
-    moderate_user_input(user, user_input_text)
+    # with a plain JSON 400 instead of an SSE error frame (main.py:3096). The
+    # verdict is joined before persist; the embedding overlaps the moderation call.
+    moderation_handle = _start_moderation(user, user_input_text)
+    query_vector = _text_query_vector(user_input_text, payload)
+    _join_moderation(moderation_handle)
     new_message = persist_user_message(user, payload, session_id)
 
     if customer_id(user) is None:
@@ -1049,6 +1098,7 @@ def prepare_stream_turn(user, payload: Dict[str, Any]) -> StreamTurn:
 
     triage_turn = run_triage_turn(
         user, session_id=session_id, payload=payload, user_input_text=user_input_text,
+        query_vector=query_vector,
     )
     if triage_turn is not None:
         persist_assistant_message(
@@ -1060,7 +1110,7 @@ def prepare_stream_turn(user, payload: Dict[str, Any]) -> StreamTurn:
             fixed_start_meta={'triage': triage_turn.meta.get('triage', {})},
         )
 
-    preparation = prepare_reply_generation(user=user, new_message=new_message, session_id=session_id)
+    preparation = prepare_reply_generation(user=user, new_message=new_message, session_id=session_id, preset_query_vector=query_vector)
     return StreamTurn(session_id=session_id, user_message=new_message, preparation=preparation)
 
 

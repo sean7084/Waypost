@@ -146,10 +146,10 @@ def _search_postgres(q_vec: List[float], scope_ids, top_k: int) -> List[Dict[str
           c.source_path,
           c.page_or_section,
           c.metadata_json,
-          (1 - ((c.embedding::text)::vector <=> CAST(%s AS vector))) AS score
+          (1 - (c.embedding_vec <=> CAST(%s AS vector))) AS score
         FROM {chunk_table} c
         {customer_filter}
-        ORDER BY (c.embedding::text)::vector <=> CAST(%s AS vector)
+        ORDER BY c.embedding_vec <=> CAST(%s AS vector)
         LIMIT %s
     """
     with connection.cursor() as cursor:

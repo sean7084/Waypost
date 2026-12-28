@@ -1,5 +1,81 @@
 # Waypost - Changelog
 
+## Release Notes v0.15.0
+
+**Version:** 0.15.0
+**Release Date:** December 28, 2026
+**Focus:** Hongwen chat first-token latency: KB retrieval moves to a stored pgvector column with an HNSW index (~0.03s vs ~0.87s), text turns embed once and share the vector between triage and KB, input moderation overlaps the embedding, a `reembed_triage_playbooks` command repairs playbook vectors after the embedding-model swap, and both chat surfaces show typing dots with progressive hints. MINOR because the release adds a migration (`hongwen/0013`).
+
+---
+
+### Highlights
+
+1. **KB retrieval ~30x faster.** `KBChunk` gains a stored generated `embedding_vec vector(1536)` column (via an IMMUTABLE pad function so short/empty legacy rows still fit) with an HNSW cosine index; `_search_postgres` orders by it directly. Prod timing: 0.027s vs 0.87s per query.
+2. **No more double embedding.** Plain-text turns embed the query once and reuse the vector for the triage playbook pre-filter and the KB search.
+3. **Moderation overlaps the embedding.** Input moderation runs on a worker thread concurrent with the query embedding; the verdict is still joined before persisting, so blocked input remains a plain JSON 400 with nothing stored.
+4. **Triage pre-filter repairable after the embedding swap.** `python manage.py reembed_triage_playbooks` recomputes playbook embeddings with the current model (the v0.13.2 embedding swap left them in an old vector space; run it once on prod after deploy).
+5. **Loading hints in chat.** The PC console and the mini program show typing dots with progressive hints (identify request -> search knowledge base -> thinking); streaming turns emit a `status` SSE event before deltas.
+
+### Delivered Scope (Hongwen chat latency)
+
+- `hongwen/migrations/0013_kbchunk_vector_index.py`: PG-only `hongwen_kbchunk_pad_vector` + generated `embedding_vec vector(1536)` + `kbchunk_embedding_vec_hnsw` HNSW index + ANALYZE; reversible; SQLite noop.
+- `hongwen/services/kb/vector_store.py`: `_search_postgres` reads `c.embedding_vec` (no per-row jsonb->vector cast).
+- `hongwen/services/chat.py` + `admin_chat.py`: `_text_query_vector` (one embed per text turn), `_start_moderation`/`_join_moderation` thread overlap; `run_triage_turn`/`start_or_advance`/`match_playbook` accept a preset vector; `prepare_reply_generation(preset_query_vector=)`.
+- `hongwen/management/commands/reembed_triage_playbooks.py`.
+- `hongwen/services/sse.py`: streaming turns emit a `status` event (`正在思考……`) after `start`; fixed triage/identification streams unchanged.
+- `templates/hongwen/chatbot.html`: typing dots + rotating hints, replaced by the first delta; regenerate also shows loading.
+- `hongwen-miniprogram/utils/api.js` (`onStatus`), `pages/chat/chat.js` (pending row + hint timer), `components/message-list/*` (typing dots), tests in `utils/api.test.js`.
+
+### Migration Files Added
+
+1. `hongwen/migrations/0013_kbchunk_vector_index.py` - generated vector column + HNSW index + pad function; drops cleanly on reverse.
+
+### Validation
+
+- PR #234 CI: Django checks + tests (PostgreSQL), ruff, mini-program lint + vitest (141 passed incl. new `status` dispatch test); full local suite 1362 with only the 5 known local `pytesseract` OCR errors.
+- Prod-validated via rolled-back transactions: DDL (pad function 3-dim/empty/1536 rows, HNSW build 2.3s) and indexed query timing 0.027s vs 0.87s.
+
+---
+
+## Release Notes v0.14.0
+
+**Version:** 0.14.0
+**Release Date:** December 28, 2026
+**Focus:** sectioned asset detail page (Overview / Parameters / Financial) with inspection-derived specs and a full-size photo viewer; the legacy `barcode`, `condition` and `current_location` asset fields are removed and label scanning resolves by asset number; design-system CI gates for page-header buttons and the single-row nav. MINOR because the release adds a migration (`assets/0019`).
+
+---
+
+### Highlights
+
+1. **Sectioned asset detail.** The asset page is split into Overview / Parameters / Financial Information cards (alongside Assignment and Maintenance history). Parameters shows the latest collected inspection device's CPU / RAM / storage / OS version / IP (only non-empty fields). Zone / Rack / Shelf appears only for IT Warehouse locations, "Assigned To" becomes "User", "Inspection Photos" becomes "Device Photos", and clicking a photo opens a modal with the full-size image instead of a new tab.
+2. **Legacy fields removed; scan by asset number.** `Asset.barcode`, `Asset.condition` and `Asset.current_location` are dropped; the mobile scan page and lookup API now resolve by `asset_number` (the value the printed label already encodes). Serializers, import/sample CSV, list filter/grouping, dashboard stats, inventory report, OMS receipt and the sample-asset command are cleaned of the removed fields.
+3. **Design-system gates in CI.** Rule 4 (page-header partials must not use `btn-outline-*`; defaults changed to filled `btn-secondary`) gets a static test, and rule 5 (single-row navigation) gets a headless-Chromium layout test across 360→1440px; CI installs Playwright Chromium so the gates cannot silently no-op.
+
+### Delivered Scope
+
+#### Asset detail & field cleanup
+- `templates/assets/asset_detail.html`: Overview / Parameters / Financial cards; `location.is_warehouse` gates the Zone / Rack / Shelf row; `User:` and `Device Photos` labels; `#photoViewerModal` full-size viewer; dead `Supplier:` row removed.
+- `assets/views.py` `AssetDetailView`: adds `latest_device` (latest device with `collected_at`, non-empty specs only).
+- `assets/models.py` + `assets/migrations/0019`: drop `barcode` (+ index), `condition`, `current_location`; `current_location` backfilled into the `Location` FK on a unique same-company name match before the drop; `AssetCondition` choices class kept (used by `AssetAssignment`).
+- `api/views.py`: `by_asset_number` action replaces `by_barcode`; `?barcode=` filter / search removed; API root docs updated. `templates/mobile/scan.html` points at the new route.
+- Cleaned: `api/serializers.py`, `assets/views.py` import + sample CSV + list filter + group key + dashboard stats, `oms/purchases/views.py` receipt assets, `assets/management/commands/create_sample_assets.py`, `templates/reports/asset_inventory.html`, `templates/assets/import_form.html`, `docs/API_GUIDE.md`.
+
+#### Design-system CI gates
+- Rule 4 static test over the two page-header partials and filled-`btn-secondary` defaults per `docs/DESIGN_SYSTEM.md` §6.1.
+- New `tests/test_design_nav_layout.py` renders the dashboard in headless Chromium at 360/992/1024/1280/1440px and asserts the bar stays `--wp-nav-height` tall, overflowed items reach "More", and the mobile hamburger keeps one row.
+- `.github/workflows/backend-ci.yml` installs Playwright Chromium in the required Django job; docs synced (`DESIGN_SYSTEM.md` §9/§10, `TESTING.md`, PR template).
+
+### Migration Files Added
+
+1. `assets/migrations/0019_remove_legacy_condition_barcode_current_location.py` - **one-way door**: drops three columns, rollback needs a DB restore.
+
+### Validation
+
+- PR #231: `assets.tests` 32 pass (17 new); targeted suites 118 pass; full suite 1357 with only the 11 known local-env failures. PR #230: design-system gates pass in CI (Playwright job).
+- Migration backfill verified on a planted legacy-only row; the three columns confirmed gone; `makemigrations --check --dry-run` clean; ruff clean.
+
+---
+
 ## Release Notes v0.13.5
 
 **Version:** 0.13.5

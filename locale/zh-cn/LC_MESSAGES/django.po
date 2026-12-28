@@ -1966,6 +1966,15 @@ msgid ""
 "Only marks whether this company belongs to the Hongwen helpdesk module."
 msgstr "仅用于确认该公司是否属于泓问服务台模块。"
 
+msgid "Understanding your request..."
+msgstr "正在识别您的需求……"
+
+msgid "Searching the knowledge base..."
+msgstr "正在检索知识库……"
+
+msgid "Thinking..."
+msgstr "正在思考……"
+
 msgid ""
 "Grouping parent (e.g. Kering for its sub-brand clients); empty = top level"
 msgstr "上级集团（如 Kering 对应其子品牌客户）；留空表示顶级客户"
