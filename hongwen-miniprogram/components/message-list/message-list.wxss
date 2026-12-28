@@ -39,7 +39,7 @@
   max-width: 100%;
   padding: var(--wp-space-3) var(--wp-space-4);
   border-radius: var(--wp-radius-xl);
-  border: 1px solid var(--wp-color-border);
+  border: var(--wp-control-border-width) solid var(--wp-color-border);
   box-shadow: var(--wp-shadow-1);
   word-break: break-word;
   overflow: hidden;
@@ -72,7 +72,7 @@
 .ai-generated-tag {
   display: inline-block;
   padding: 0 var(--wp-space-2);
-  border: 1px solid var(--wp-color-border-strong);
+  border: var(--wp-control-border-width) solid var(--wp-color-border-strong);
   border-radius: var(--wp-radius-sm);
   font-size: var(--wp-font-size-xs);
   line-height: var(--wp-font-line-base);
@@ -80,14 +80,16 @@
 }
 
 .img {
-  width: 360rpx;
-  height: 360rpx;
+  width: 180px;
+  height: 180px;
+  max-width: 100%;
   border-radius: var(--wp-radius-lg);
 }
 
 .video {
-  width: 480rpx;
-  height: 360rpx;
+  width: 240px;
+  height: 180px;
+  max-width: 100%;
   border-radius: var(--wp-radius-lg);
 }
 
@@ -96,7 +98,7 @@
   display: flex;
   align-items: center;
   gap: var(--wp-space-2);
-  min-width: 280rpx;
+  min-width: 140px;
   min-height: var(--wp-control-touch-target);
 }
 
@@ -107,19 +109,19 @@
 .audio-glyph {
   display: flex;
   align-items: center;
-  gap: 4rpx;
-  height: 32rpx;
+  gap: 2px;
+  height: 16px;
 }
 
 .audio-glyph-bar {
-  width: 6rpx;
-  height: 16rpx;
+  width: 3px;
+  height: 8px;
   border-radius: var(--wp-radius-pill);
   background: var(--wp-color-primary);
 }
 
 .audio-glyph-bar-tall {
-  height: 28rpx;
+  height: 14px;
 }
 
 .audio-glyph-playing .audio-glyph-bar {
@@ -152,9 +154,10 @@
 }
 
 .triage-attachment-img {
-  width: 420rpx;
+  width: 210px;
+  max-width: 100%;
   border-radius: var(--wp-radius-lg);
-  border: 1px solid var(--wp-color-border);
+  border: var(--wp-control-border-width) solid var(--wp-color-border);
   background: var(--wp-color-surface);
 }
 
@@ -174,7 +177,7 @@
 .quick-reply-chip {
   padding: var(--wp-space-2) var(--wp-space-4);
   border-radius: var(--wp-radius-pill);
-  border: 1px solid var(--wp-color-primary);
+  border: var(--wp-control-border-width) solid var(--wp-color-primary);
   background: var(--wp-color-primary-subtle);
 }
 
@@ -197,8 +200,8 @@
 }
 
 .action-chip {
-  width: 56rpx;
-  height: 56rpx;
+  width: 28px;
+  height: 28px;
   position: relative;
   display: flex;
   align-items: center;
@@ -216,16 +219,16 @@
 }
 
 .action-icon {
-  width: 32rpx;
-  height: 32rpx;
+  width: 16px;
+  height: 16px;
 }
 
 .action-status-dot {
   position: absolute;
-  top: 4rpx;
-  right: 4rpx;
-  width: 10rpx;
-  height: 10rpx;
+  top: 2px;
+  right: 2px;
+  width: 5px;
+  height: 5px;
   border-radius: var(--wp-radius-circle);
 }
 

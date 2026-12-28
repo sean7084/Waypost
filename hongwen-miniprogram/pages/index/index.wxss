@@ -45,7 +45,7 @@
 .feature-item {
   display: flex;
   flex-direction: column;
-  gap: 2rpx;
+  gap: 1px;
 }
 
 .feature-item-title {
@@ -62,7 +62,7 @@
    bounded height here just like .message-area does on the chat page. */
 .sample-messages {
   display: block;
-  height: 640rpx;
+  height: 320px;
 }
 
 .sample-hint {

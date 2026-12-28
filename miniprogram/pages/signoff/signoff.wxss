@@ -1,8 +1,8 @@
 .pad {
   width: 100%;
-  height: 320rpx;
+  height: 160px;
   background: var(--wp-color-surface-subtle);
-  border: 2rpx dashed var(--wp-color-border-strong);
+  border: var(--wp-control-border-width) dashed var(--wp-color-border-strong);
   border-radius: var(--wp-radius-md);
-  margin-top: 12rpx;
+  margin-top: var(--wp-space-2);
 }

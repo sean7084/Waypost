@@ -6,37 +6,37 @@
       <view class="title">{{inspection.store_label}}</view>
       <view class="tag">{{inspection.status_display}}</view>
     </view>
-    <view class="muted" style="margin-top:8rpx;">
+    <view class="muted mt-1">
       {{inspection.inspection_date}} · 进度 {{inspection.completion_percentage}}%
       ({{inspection.device_collected}}/{{inspection.device_total}})
     </view>
-    <view wx:if="{{offline}}" class="tag tag-warn" style="margin-top:12rpx;">离线模式</view>
+    <view wx:if="{{offline}}" class="tag tag-warn mt-2">离线模式</view>
     <view class="btn" bindtap="downloadOffline">下载离线数据</view>
   </view>
 
-  <view class="row" style="margin:8rpx 0 16rpx;">
-    <view class="btn" style="flex:1;margin-top:0;" bindtap="scan">扫码查找设备</view>
-    <view class="btn" style="flex:1;margin-top:0;margin-left:16rpx;" bindtap="addDevice">新增设备</view>
+  <view class="row mt-1 mb-2">
+    <view class="btn flex-1 btn-inline" bindtap="scan">扫码查找设备</view>
+    <view class="btn flex-1 btn-inline ml-2" bindtap="addDevice">新增设备</view>
   </view>
 
   <!-- Blind-count (盲盘) progress: recorded / expected. The master asset list is
        intentionally NOT shown; the engineer adds assets one at a time. -->
   <view class="card" wx:if="{{inspection}}">
-    <view class="row" style="justify-content:space-between;align-items:center;">
+    <view class="row">
       <text class="field-label">盲盘进度（已记录 / 应盘）</text>
-      <text style="font-weight:600;font-size:32rpx;">{{recordedCount}} / {{expectedTotal}}</text>
+      <text class="text-strong fs-md">{{recordedCount}} / {{expectedTotal}}</text>
     </view>
   </view>
 
-  <view class="row" style="margin:8rpx 0 16rpx;justify-content:space-between;align-items:center;">
+  <view class="row mt-1 mb-2">
     <view class="muted">我已记录的设备（点击可修改）：</view>
     <view class="tag" bindtap="toggleCols">显示字段</view>
   </view>
 
   <!-- Customizable detail columns: detail readings are on by default. -->
   <view class="card" wx:if="{{showCols}}">
-    <view class="field-label" style="margin-bottom:12rpx;">选择要显示的字段</view>
-    <view class="row" style="justify-content:space-between;align-items:center;margin-top:8rpx;"
+    <view class="field-label mb-2">选择要显示的字段</view>
+    <view class="row mt-1"
           wx:for="{{colToggles}}" wx:key="key">
       <text class="muted">{{item.label}}</text>
       <switch checked="{{colPrefs[item.key]}}" data-key="{{item.key}}" bindchange="onToggleCol" color="#07c160" />
@@ -46,10 +46,10 @@
   <view wx:for="{{recorded}}" wx:key="client_device_uid" class="card"
         data-uid="{{item.client_device_uid}}" bindtap="openDevice">
     <view class="row">
-      <view style="font-weight:600;">{{i18n.categoryZh(item.category)}} · {{item.brand_model}}</view>
+      <view class="text-strong">{{i18n.categoryZh(item.category)}} · {{item.brand_model}}</view>
       <view class="tag tag-ok">已记录</view>
     </view>
-    <view class="muted" style="margin-top:6rpx;">序列号: {{item.sn || '—'}} · 资产编号: {{item.asset_id_text || '—'}}</view>
+    <view class="muted mt-1">序列号: {{item.sn || '—'}} · 资产编号: {{item.asset_id_text || '—'}}</view>
     <view class="muted">用途: {{item.usage ? i18n.usageZh(item.usage) : '—'}}</view>
     <view class="muted" wx:if="{{colPrefs.status}}">
       状态: {{item.status === 'not_in_store' ? '缺失 Not In Store' : '在店 In Store'}}
@@ -63,10 +63,12 @@
     <view class="muted" wx:if="{{colPrefs.drive_c_free_space && item.drive_c_free_space}}">C盘可用空间: {{item.drive_c_free_space}}</view>
     <view class="muted" wx:if="{{colPrefs.comment && item.comment}}">备注: {{item.comment}}</view>
   </view>
-  <view wx:if="{{!recorded.length}}" class="muted">尚未记录设备，请扫码或手动新增。</view>
+  <view wx:if="{{!recorded.length}}" class="empty">
+    <view class="empty__title">尚未记录设备，请扫码或手动新增</view>
+  </view>
 
   <view class="card">
-    <view class="title" style="font-size:30rpx;margin-bottom:12rpx;">巡检流程</view>
+    <view class="title fs-md mb-2">巡检流程</view>
     <view class="nav-grid">
       <view class="nav-item" data-page="rack-network" bindtap="goPage">机柜/网络</view>
       <view class="nav-item" data-page="issues" bindtap="goPage">问题列表</view>

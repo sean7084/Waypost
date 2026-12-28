@@ -3,7 +3,7 @@
 <view class="container">
   <view class="card">
     <view class="title">{{isNew ? '新增设备' : (i18n.categoryZh(device.category) + ' · ' + (device.brand_model || ''))}}</view>
-    <view class="muted" style="margin-top:6rpx;">序列号: {{device.sn || '—'}} · 资产编号: {{device.asset_id_text || '—'}}</view>
+    <view class="muted mt-1">序列号: {{device.sn || '—'}} · 资产编号: {{device.asset_id_text || '—'}}</view>
   </view>
 
   <!-- Identity (new device): SN / Asset ID accept 1D barcode scans -->
@@ -14,13 +14,13 @@
       <input class="input" data-field="brand_model" value="{{device.brand_model}}" bindinput="onIdentity" /></view>
     <view class="field"><text class="field-label">序列号 (SN)</text>
       <view class="row">
-        <input class="input" style="flex:1;" data-field="sn" value="{{device.sn}}" bindinput="onIdentity" placeholder="输入或扫码" />
-        <view class="btn" style="margin-left:12rpx;margin-top:0;" data-field="sn" bindtap="scanField">扫码</view>
+        <input class="input flex-1" data-field="sn" value="{{device.sn}}" bindinput="onIdentity" placeholder="输入或扫码" />
+        <view class="btn btn-inline ml-2" data-field="sn" bindtap="scanField">扫码</view>
       </view></view>
     <view class="field"><text class="field-label">资产编号 (Asset ID)</text>
       <view class="row">
-        <input class="input" style="flex:1;" data-field="asset_id_text" value="{{device.asset_id_text}}" bindinput="onIdentity" placeholder="输入或扫码" />
-        <view class="btn" style="margin-left:12rpx;margin-top:0;" data-field="asset_id_text" bindtap="scanField">扫码</view>
+        <input class="input flex-1" data-field="asset_id_text" value="{{device.asset_id_text}}" bindinput="onIdentity" placeholder="输入或扫码" />
+        <view class="btn btn-inline ml-2" data-field="asset_id_text" bindtap="scanField">扫码</view>
       </view></view>
     <view class="field"><text class="field-label">用途 (Usage)</text>
       <input class="input" data-field="usage" value="{{device.usage}}" bindinput="onIdentity" placeholder="收银 / 标签 / 公共 …" /></view>
@@ -40,17 +40,17 @@
       <view class="field" wx:if="{{pickerRanges[f]}}">
         <text class="field-label">{{fieldLabels[f]}}{{requiredFlags[f] ? ' *' : ''}}</text>
         <picker mode="selector" range="{{pickerRanges[f]}}" value="{{pickerIndex[f]}}" data-field="{{f}}" bindchange="onPickerChange">
-          <view class="input" style="display:flex;justify-content:space-between;align-items:center;">
+          <view class="input row">
             <text>{{fields[f] || '请选择'}}</text>
             <text class="muted">▾</text>
           </view>
         </picker>
-        <input wx:if="{{otherMode[f]}}" class="input" style="margin-top:8rpx;" data-field="{{f}}" value="{{fields[f]}}" bindinput="onField" placeholder="请输入其他规格" />
+        <input wx:if="{{otherMode[f]}}" class="input mt-1" data-field="{{f}}" value="{{fields[f]}}" bindinput="onField" placeholder="请输入其他规格" />
       </view>
 
       <!-- Company-phone switch (iOS devices) -->
       <view class="field" wx:elif="{{f === 'is_company_phone'}}">
-        <view class="row" style="justify-content:space-between;align-items:center;">
+        <view class="row">
           <text class="field-label">{{fieldLabels[f]}}</text>
           <switch checked="{{fields.is_company_phone}}" bindchange="onCompanyPhone" color="#07c160" />
         </view>
@@ -66,12 +66,12 @@
       <view class="field" wx:elif="{{f === 'overall_photo'}}">
         <text class="field-label">设备全貌照片</text>
         <view class="btn" data-part="overall_photo" bindtap="choosePhoto">{{overallPhoto ? '重拍' : '拍照 / 选择'}}</view>
-        <image wx:if="{{overallPhoto}}" src="{{overallPhoto}}" mode="aspectFill" style="width:200rpx;height:200rpx;margin-top:12rpx;border-radius:10rpx;" />
+        <image wx:if="{{overallPhoto}}" src="{{overallPhoto}}" mode="aspectFill" class="photo-preview mt-2" />
       </view>
       <view class="field" wx:elif="{{f === 'serial_photo'}}">
         <text class="field-label">序列号照片</text>
         <view class="btn" data-part="serial_photo" bindtap="choosePhoto">{{serialPhoto ? '重拍' : '拍照 / 选择'}}</view>
-        <image wx:if="{{serialPhoto}}" src="{{serialPhoto}}" mode="aspectFill" style="width:200rpx;height:200rpx;margin-top:12rpx;border-radius:10rpx;" />
+        <image wx:if="{{serialPhoto}}" src="{{serialPhoto}}" mode="aspectFill" class="photo-preview mt-2" />
       </view>
 
       <!-- Plain-text reading -->

@@ -4,8 +4,8 @@
   position: fixed;
   right: var(--wp-space-4);
   bottom: var(--wp-space-8);
-  width: 56px;
-  height: 56px;
+  width: var(--wp-control-fab-size);
+  height: var(--wp-control-fab-size);
   border-radius: var(--wp-radius-circle);
   background: var(--wp-color-primary);
   color: var(--wp-color-primary-contrast);

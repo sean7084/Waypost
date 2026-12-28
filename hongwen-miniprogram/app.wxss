@@ -18,7 +18,7 @@ page {
 /* --- Surfaces ------------------------------------------------------------ */
 .card {
   background: var(--wp-color-surface);
-  border: 1px solid var(--wp-color-border);
+  border: var(--wp-control-border-width) solid var(--wp-color-border);
   border-radius: var(--wp-radius-lg);
   padding: var(--wp-space-6) var(--wp-space-4);
   box-shadow: var(--wp-shadow-1);
@@ -48,7 +48,7 @@ page {
 .btn {
   background: var(--wp-color-primary);
   color: var(--wp-color-primary-contrast);
-  border: 1px solid var(--wp-color-primary);
+  border: var(--wp-control-border-width) solid var(--wp-color-primary);
   border-radius: var(--wp-radius-md);
   font-size: var(--wp-font-size-md);
   font-weight: var(--wp-font-weight-semibold);
@@ -65,7 +65,7 @@ page {
 
 .btn-secondary {
   background: var(--wp-color-surface);
-  border: 1px solid var(--wp-color-border-strong);
+  border: var(--wp-control-border-width) solid var(--wp-color-border-strong);
   color: var(--wp-color-text);
 }
 
@@ -87,7 +87,7 @@ page {
 /* --- Chips / tags -------------------------------------------------------- */
 .tag {
   font-size: var(--wp-font-size-xs);
-  padding: 2px var(--wp-space-3);
+  padding: 0.3em 0.7em;
   border-radius: var(--wp-radius-pill);
   background: var(--wp-color-surface-sunken);
   color: var(--wp-color-text-muted);
@@ -103,7 +103,7 @@ page {
   gap: var(--wp-space-1);
   padding: var(--wp-space-3) var(--wp-space-4);
   border-radius: var(--wp-radius-md);
-  border: 1px solid transparent;
+  border: var(--wp-control-border-width) solid transparent;
 }
 
 .notice-title {
@@ -127,4 +127,84 @@ page {
   background: var(--wp-color-info-subtle);
   border-color: var(--wp-color-info);
   color: var(--wp-color-info);
+}
+
+/* --- Shared layout helpers (mirrors the web vocabulary) ------------------ */
+.flex-1 { flex: 1; min-width: 0; }
+
+.mt-1 { margin-top: var(--wp-space-1); }
+.mt-2 { margin-top: var(--wp-space-2); }
+.mt-3 { margin-top: var(--wp-space-3); }
+.mb-1 { margin-bottom: var(--wp-space-1); }
+.mb-2 { margin-bottom: var(--wp-space-2); }
+.mb-3 { margin-bottom: var(--wp-space-3); }
+.ml-1 { margin-left: var(--wp-space-1); }
+.ml-2 { margin-left: var(--wp-space-2); }
+.ml-3 { margin-left: var(--wp-space-3); }
+
+.text-strong { font-weight: var(--wp-font-weight-semibold); }
+.text-center { text-align: center; }
+.fs-md { font-size: var(--wp-font-size-md); }
+
+.btn-inline { margin-top: 0; }
+.pos-static { position: static; }
+
+/* Fixed geometry at the 375pt baseline: 200rpx photo preview -> 100px. */
+.photo-preview {
+  width: 100px;
+  height: 100px;
+  border-radius: var(--wp-radius-md);
+}
+
+.textarea-lg { height: 60px; }
+
+/* --- Page header (mirrors web .wp-page-header) -------------------------- */
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--wp-space-3);
+  margin-bottom: var(--wp-space-4);
+}
+
+.page-header__titles { flex: 1; min-width: 0; }
+
+.page-header__title {
+  font-size: var(--wp-font-size-xl);
+  font-weight: var(--wp-font-weight-bold);
+  line-height: var(--wp-font-line-tight);
+  color: var(--wp-color-text);
+}
+
+.page-header__desc {
+  margin-top: var(--wp-space-1);
+  font-size: var(--wp-font-size-base);
+  color: var(--wp-color-text-muted);
+}
+
+.page-header__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--wp-space-2);
+  flex-shrink: 0;
+}
+
+/* --- Empty state (mirrors web .wp-empty) -------------------------------- */
+.empty {
+  text-align: center;
+  padding: var(--wp-space-12) var(--wp-space-4);
+  color: var(--wp-color-text-muted);
+}
+
+.empty__icon {
+  font-size: var(--wp-font-size-3xl);
+  color: var(--wp-color-neutral-300);
+  margin-bottom: var(--wp-space-2);
+}
+
+.empty__title {
+  font-size: var(--wp-font-size-lg);
+  font-weight: var(--wp-font-weight-semibold);
+  color: var(--wp-color-text);
+  margin-bottom: var(--wp-space-1);
 }

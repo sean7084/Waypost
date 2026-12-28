@@ -2,9 +2,9 @@
 <view class="container">
   <view class="card">
     <view class="title">问题列表 Issue List</view>
-    <view class="field" style="margin-top:16rpx;">
+    <view class="field mt-2">
       <text class="field-label">问题描述</text>
-      <textarea class="input" value="{{description}}" bindinput="onDesc" style="height:120rpx;" placeholder="描述发现的问题" />
+      <textarea class="input textarea-lg" value="{{description}}" bindinput="onDesc" placeholder="描述发现的问题" />
     </view>
     <text class="field-label">状态</text>
     <view class="row">
@@ -16,13 +16,15 @@
 
   <view wx:for="{{issues}}" wx:key="index" class="card">
     <view class="row">
-      <view style="font-weight:600;">#{{item.seq}}</view>
+      <view class="text-strong">#{{item.seq}}</view>
       <view class="tag {{item.status === 'fixed' ? 'tag-ok' : 'tag-warn'}}">
         {{item.status === 'fixed' ? '已修正' : '待跟进'}}{{item.pending ? ' · 待同步' : ''}}
       </view>
     </view>
-    <view class="muted" style="margin-top:8rpx;">{{item.description}}</view>
+    <view class="muted mt-1">{{item.description}}</view>
   </view>
 
-  <view wx:if="{{!issues.length}}" class="muted">暂无问题记录。</view>
+  <view wx:if="{{!issues.length}}" class="empty">
+    <view class="empty__title">暂无问题记录</view>
+  </view>
 </view>

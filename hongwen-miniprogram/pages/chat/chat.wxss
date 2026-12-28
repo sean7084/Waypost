@@ -23,7 +23,7 @@
 }
 
 .chat-header-side {
-  width: 76rpx;
+  width: 38px;
   display: flex;
   align-items: center;
 }
@@ -39,16 +39,16 @@
 .menu-trigger {
   /* Sized to fit the capsule-derived header height (often 32-34px). The old
      68rpx box with 16px side padding collapsed its content width to zero. */
-  width: 60rpx;
-  height: 60rpx;
+  width: var(--wp-control-height-sm);
+  height: var(--wp-control-height-sm);
   box-sizing: border-box;
   padding: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 7rpx;
+  gap: 3px;
   border-radius: var(--wp-radius-lg);
-  border: 1px solid var(--wp-color-border);
+  border: var(--wp-control-border-width) solid var(--wp-color-border);
   background: var(--wp-color-surface);
   box-shadow: var(--wp-shadow-1);
 }
@@ -58,15 +58,15 @@
 }
 
 .menu-trigger-line {
-  width: 24rpx;
-  height: 4rpx;
+  width: 12px;
+  height: 2px;
   border-radius: var(--wp-radius-pill);
   background: var(--wp-color-text);
   align-self: center;
 }
 
 .menu-trigger-line-short {
-  width: 20rpx;
+  width: 10px;
 }
 
 /* --- session drawer ------------------------------------------------------ */
@@ -87,7 +87,7 @@
      mask, so it needs its own top offset. */
   bottom: 0;
   left: 0;
-  width: 560rpx;
+  width: 75%;
   max-width: 84vw;
   box-sizing: border-box;
   background: var(--wp-color-surface);
@@ -122,13 +122,13 @@
 }
 
 .sidebar-action {
-  min-height: 78rpx;
+  min-height: var(--wp-control-height-md);
   display: flex;
   align-items: center;
   gap: var(--wp-space-3);
   padding: var(--wp-space-2) var(--wp-space-3);
   border-radius: var(--wp-radius-md);
-  border: 1px solid var(--wp-color-border);
+  border: var(--wp-control-border-width) solid var(--wp-color-border);
   background: var(--wp-color-primary-subtle);
 }
 
@@ -137,8 +137,8 @@
 }
 
 .sidebar-action-icon {
-  width: 44rpx;
-  height: 44rpx;
+  width: 22px;
+  height: 22px;
   border-radius: var(--wp-radius-circle);
   background: var(--wp-color-primary);
   display: flex;
@@ -185,7 +185,7 @@
   align-items: center;
   gap: var(--wp-space-1);
   border-radius: var(--wp-radius-md);
-  border: 1px solid transparent;
+  border: var(--wp-control-border-width) solid transparent;
   padding: var(--wp-space-2);
 }
 
@@ -207,7 +207,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2rpx;
+  gap: 1px;
 }
 
 .session-item-title {
@@ -233,8 +233,8 @@
 }
 
 .session-item-action {
-  width: 48rpx;
-  height: 48rpx;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -258,7 +258,7 @@
 }
 
 .sidebar-footer-divider {
-  height: 1px;
+  height: var(--wp-control-border-width);
   background: var(--wp-color-border);
   margin-bottom: var(--wp-space-2);
 }
@@ -300,12 +300,12 @@
   justify-content: flex-start;
   gap: var(--wp-space-3);
   padding: var(--wp-space-2);
-  min-height: 78rpx;
+  min-height: var(--wp-control-height-md);
   font-size: var(--wp-font-size-base);
   line-height: var(--wp-font-line-base);
   text-align: left;
   background: var(--wp-color-warning-subtle);
-  border: 1px solid var(--wp-color-warning-subtle);
+  border: var(--wp-control-border-width) solid var(--wp-color-warning-subtle);
   border-radius: var(--wp-radius-md);
 }
 
@@ -338,13 +338,13 @@
   margin: 0 var(--wp-space-3) var(--wp-space-2);
   padding: var(--wp-space-2);
   border-radius: var(--wp-radius-md);
-  border: 1px solid var(--wp-color-border);
+  border: var(--wp-control-border-width) solid var(--wp-color-border);
   background: var(--wp-color-surface);
 }
 
 .pending-media-thumb {
-  width: 64rpx;
-  height: 64rpx;
+  width: 32px;
+  height: 32px;
   border-radius: var(--wp-radius-sm);
   flex-shrink: 0;
 }
@@ -373,8 +373,8 @@
 }
 
 .pending-media-clear {
-  width: 48rpx;
-  height: 48rpx;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
