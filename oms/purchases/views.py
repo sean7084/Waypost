@@ -230,9 +230,7 @@ def purchase_receipt_view(request, pk):
                         model=item.model,
                         description=item.product_description,
                         serial_number=serial,
-                        barcode=f'RCPT-{uuid.uuid4().hex}',
                         company=location.company,
-                        
                         location=location,
                         status=Asset.AssetStatus.AVAILABLE,
                         purchase_price=item.unit_price,

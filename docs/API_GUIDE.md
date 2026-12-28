@@ -135,21 +135,21 @@ Content-Type: application/json
 **Ordering fields:** `asset_number`, `created_at`, `updated_at`, `category__name`, `brand__name`, `status` (default `-created_at`)
 
 **List item fields (`AssetListSerializer`):**
-`id`, `asset_number`, `serial_number`, `barcode`, `category_name`, `brand_name`, `status`, `status_display`, `condition`, `condition_display`, `company`, `assigned_to`, `location`
+`id`, `asset_number`, `serial_number`, `category_name`, `brand_name`, `status`, `status_display`, `company`, `assigned_to`, `location`
 
 **Detail fields (`AssetSerializer`):**
-`id`, `asset_number`, `description`, `category`, `category_name`, `brand`, `brand_name`, `model`, `model_name`, `serial_number`, `barcode`, `company`, `company_name`, `assigned_to`, `assigned_to_name`, `location`, `location_name`, `current_location`, `status`, `condition`, `purchase_price`, `current_value`, `purchase_date`, `warranty_start_date`, `warranty_end_date`, `warranty_provider`, `photo`, `notes`, `created_by`, `created_by_name`, `created_at`, `updated_at`, `last_audit_date`
+`id`, `asset_number`, `description`, `category`, `category_name`, `brand`, `brand_name`, `model`, `model_name`, `serial_number`, `company`, `company_name`, `assigned_to`, `assigned_to_name`, `location`, `location_name`, `status`, `purchase_price`, `current_value`, `purchase_date`, `warranty_start_date`, `warranty_end_date`, `warranty_provider`, `photo`, `notes`, `created_by`, `created_by_name`, `created_at`, `updated_at`, `last_audit_date`
 
 **Custom actions:**
 
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
-| GET | `/api/v1/assets/by_barcode/?barcode=<code>` | Look up a single asset by barcode |
+| GET | `/api/v1/assets/by_asset_number/?asset_number=<number>` | Look up a single asset by asset number (the printed label barcode) |
 | GET | `/api/v1/assets/by_serial/?serial=<serial>` | Look up a single asset by serial number |
 | GET | `/api/v1/assets/{id}/assignments/` | Assignment history for an asset |
 | GET | `/api/v1/assets/{id}/maintenance/` | Maintenance history for an asset |
 
-`by_barcode` / `by_serial` return `400` if the query parameter is missing and `404` if no match is found.
+`by_asset_number` / `by_serial` return `400` if the query parameter is missing and `404` if no match is found.
 
 > Assets, categories, brands, models, companies, and locations use **UUID** primary keys.
 

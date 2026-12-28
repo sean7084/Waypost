@@ -312,8 +312,7 @@ class AssetListView(LoginRequiredMixin, ListView):
         if location:
             queryset = queryset.filter(
                 Q(location__name__icontains=location) |
-                Q(location__code__icontains=location) |
-                Q(current_location__icontains=location)
+                Q(location__code__icontains=location)
             )
 
         source = self.request.GET.get('source')
@@ -346,13 +345,11 @@ class AssetListView(LoginRequiredMixin, ListView):
 
     @staticmethod
     def _build_group_key(asset):
-        legacy_location = (asset.current_location or '').strip().lower()
         return (
             asset.category_id,
             asset.brand_id,
             asset.model_id,
             asset.location_id,
-            legacy_location,
             (asset.location_zone or '').strip().lower(),
             (asset.location_rack or '').strip().lower(),
             (asset.location_shelf or '').strip().lower(),
@@ -585,7 +582,17 @@ class AssetDetailView(LoginRequiredMixin, DetailView):
             (p for p in asset_photos if p.kind == InspectionPhoto.Kind.OVERALL), None)
         context['serial_photo'] = next(
             (p for p in asset_photos if p.kind == InspectionPhoto.Kind.SERIAL), None)
-        
+
+        # Latest collected inspection device carries the onsite specs (CPU/RAM/
+        # storage for computers, OS version for iOS) shown in the Parameters card.
+        context['latest_device'] = (
+            asset.inspection_devices
+            .filter(collected_at__isnull=False)
+            .select_related('store_inspection')
+            .order_by('-store_inspection__inspection_date', '-collected_at')
+            .first()
+        )
+
         return context
 
 
@@ -821,7 +828,7 @@ class AssetCreateView(LoginRequiredMixin, CreateView):
 
                     return response
             except IntegrityError:
-                form.add_error(None, _('Unable to create asset because of duplicate unique fields. Check serial number/barcode for this brand and try again.'))
+                form.add_error(None, _('Unable to create asset because of duplicate unique fields. Check the serial number for this brand and try again.'))
                 return self.form_invalid(form)
 
         if form.cleaned_data.get('asset_number'):
@@ -832,7 +839,7 @@ class AssetCreateView(LoginRequiredMixin, CreateView):
             with transaction.atomic():
                 created_assets = self._create_batch_assets(form, rows, target_company)
         except IntegrityError:
-            form.add_error(None, _('Batch creation failed because one or more serial number/barcode values are duplicated. Serial numbers must be unique within each brand.'))
+            form.add_error(None, _('Batch creation failed because one or more serial number values are duplicated. Serial numbers must be unique within each brand.'))
             return self.form_invalid(form)
 
         messages.success(
@@ -1413,7 +1420,7 @@ def asset_stats_api(request):
     # Location distribution
     location_stats = list(
         accessible_assets
-        .values('current_location')
+        .values('location__name')
         .annotate(count=Count('id'))
         .order_by('-count')[:10]
     )
@@ -1833,16 +1840,6 @@ def process_asset_row(row_data, row_num, company, asset_number_mode,
                             _('Model "{model}" has no category assigned in admin.').format(model=model.name)
                         )
 
-        # Handle barcode (optional)
-        barcode = _clean_import_value(row_data.get('barcode'))
-        if barcode:
-            if duplicate_handling == 'skip' and Asset.objects.filter(barcode=barcode).exists():
-                result['errors'].append(
-                    _('Asset with barcode {barcode} already exists').format(barcode=barcode)
-                )
-                return result
-            asset_fields['barcode'] = barcode
-        
         # Handle financial fields
         purchase_price_raw = _clean_import_value(row_data.get('purchase_price'))
         if purchase_price_raw:
@@ -1880,7 +1877,6 @@ def process_asset_row(row_data, row_num, company, asset_number_mode,
             if location_qs.count() == 1:
                 location = location_qs.first()
                 asset_fields['location'] = location
-                asset_fields['current_location'] = location.name
             elif location_qs.count() > 1:
                 result['errors'].append(
                     _('Location "{location}" is ambiguous in company "{company}".').format(
@@ -1896,11 +1892,6 @@ def process_asset_row(row_data, row_num, company, asset_number_mode,
                     )
                 )
 
-        # Legacy fallback text location
-        legacy_location = _clean_import_value(row_data.get('current_location'))
-        if legacy_location and 'current_location' not in asset_fields:
-            asset_fields['current_location'] = legacy_location
-        
         # Handle choice fields
         status_raw = _clean_import_value(row_data.get('status'))
         if status_raw:
@@ -1917,23 +1908,7 @@ def process_asset_row(row_data, row_num, company, asset_number_mode,
                 result['errors'].append(
                     _('Unknown status "{status}"').format(status=status_raw)
                 )
-        
-        condition_raw = _clean_import_value(row_data.get('condition'))
-        if condition_raw:
-            condition = condition_raw.lower()
-            condition_choices = dict(Asset.AssetCondition.choices)
-            condition_key = None
-            for key, value in condition_choices.items():
-                if value.lower() == condition or key.lower() == condition:
-                    condition_key = key
-                    break
-            if condition_key:
-                asset_fields['condition'] = condition_key
-            else:
-                result['errors'].append(
-                    _('Unknown condition "{condition}"').format(condition=condition_raw)
-                )
-        
+
         result['asset_fields'] = asset_fields
         result['success'] = len(result['errors']) == 0
         
@@ -1960,7 +1935,6 @@ def download_sample_csv(request):
         'brand [required]',
         'model [optional]',
         'serial_number [optional]',
-        'barcode [optional]',
         'description [optional]',
         'purchase_price [optional]',
         'purchase_date [optional]',
@@ -1970,32 +1944,31 @@ def download_sample_csv(request):
         'location_rack [optional]',
         'location_shelf [optional]',
         'status [optional]',
-        'condition [optional]',
         'notes [optional]',
     ])
-    
+
     # Write sample data
     writer.writerow([
-        'LAPTOP-001', 'Laptop', 'Dell', 'XPS 13 9310', 'DL123456789', 'BC-0001',
+        'LAPTOP-001', 'Laptop', 'Dell', 'XPS 13 9310', 'DL123456789',
         'High-performance ultrabook for development work', '1200.00', '2024-01-15',
-        '2027-01-15', 'Vanke VMO Warehouse', 'Z1', 'R1', 'S1', 'available', 'good',
+        '2027-01-15', 'Vanke VMO Warehouse', 'Z1', 'R1', 'S1', 'available',
         'Includes charger and carrying case'
     ])
-    
+
     writer.writerow([
-        '', 'Mobile Device', 'Apple', 'iPhone 14 Pro', 'IP987654321', 'BC-0002',
+        '', 'Mobile Device', 'Apple', 'iPhone 14 Pro', 'IP987654321',
         'Company mobile phone for executives', '999.00', '2024-02-01',
-        '2025-02-01', 'Executive Office', '', '', '', 'assigned', 'excellent',
+        '2025-02-01', 'Executive Office', '', '', '', 'assigned',
         'Space Gray, 256GB storage - asset number will be auto-generated'
     ])
-    
+
     writer.writerow([
-        'MON-001', 'Monitor', 'HP', 'E27 G5', 'HP555777999', 'BC-0003',
+        'MON-001', 'Monitor', 'HP', 'E27 G5', 'HP555777999',
         'External monitor for workstations', '299.99', '2024-01-20',
-        '2027-01-20', 'Desk 5A', '', '', '', 'available', 'good',
+        '2027-01-20', 'Desk 5A', '', '', '', 'available',
         '1920x1080 resolution, HDMI and DisplayPort'
     ])
-    
+
     return response
 
 

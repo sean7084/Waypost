@@ -93,10 +93,11 @@
     <div class="row">
         <!-- Asset Information -->
         <div class="col-lg-8">
+            <!-- Overview -->
             <div class="card info-card mb-4">
                 <div class="card-header">
                     <h5 class="card-title mb-0">
-                        <i class="fas fa-info-circle"></i> {% trans "Asset Information" %}
+                        <i class="fas fa-info-circle"></i> {% trans "Overview" %}
                     </h5>
                 </div>
                 <div class="card-body">
@@ -124,14 +125,6 @@
                                     <td>{{ asset.serial_number|default:"-" }}</td>
                                 </tr>
                                 <tr>
-                                    <td class="fw-bold">{% trans "Barcode:" %}</td>
-                                    <td>{{ asset.barcode|default:"-" }}</td>
-                                </tr>
-                                <tr>
-                                    <td class="fw-bold">{% trans "Condition:" %}</td>
-                                    <td>{{ asset.get_condition_display|default:"-" }}</td>
-                                </tr>
-                                <tr>
                                     <td class="fw-bold">{% trans "Status:" %}</td>
                                     <td><span class="badge status-{{ asset.status }}">{{ asset.get_status_display }}</span></td>
                                 </tr>
@@ -147,6 +140,7 @@
                                     <td class="fw-bold">{% trans "Location:" %}</td>
                                     <td>{{ asset.get_location_display_abbr }}</td>
                                 </tr>
+                                {% if asset.location and asset.location.is_warehouse %}
                                 <tr>
                                     <td class="fw-bold">{% trans "Zone / Rack / Shelf:" %}</td>
                                     <td>
@@ -157,12 +151,9 @@
                                         {% endif %}
                                     </td>
                                 </tr>
+                                {% endif %}
                                 <tr>
-                                    <td class="fw-bold">{% trans "Legacy Location Text:" %}</td>
-                                    <td>{{ asset.current_location|default:"-" }}</td>
-                                </tr>
-                                <tr>
-                                    <td class="fw-bold">{% trans "Assigned To:" %}</td>
+                                    <td class="fw-bold">{% trans "User:" %}</td>
                                     <td>
                                         {% if asset.assigned_to %}
                                             <i class="fas fa-user"></i> {{ asset.assigned_to.get_display_name }}
@@ -170,28 +161,6 @@
                                             -
                                         {% endif %}
                                     </td>
-                                </tr>
-                                <tr>
-                                    <td class="fw-bold">{% trans "Supplier:" %}</td>
-                                    <td>{{ asset.supplier|default:"-" }}</td>
-                                </tr>
-                                <tr>
-                                    <td class="fw-bold">{% trans "Purchase Date:" %}</td>
-                                    <td>{{ asset.purchase_date|date:"SHORT_DATE_FORMAT"|default:"-" }}</td>
-                                </tr>
-                                <tr>
-                                    <td class="fw-bold">{% trans "Purchase Price:" %}</td>
-                                    <td>
-                                        {% if asset.purchase_price %}
-                                            ${{ asset.purchase_price|floatformat:2 }}
-                                        {% else %}
-                                            -
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td class="fw-bold">{% trans "Warranty End Date:" %}</td>
-                                    <td>{{ asset.warranty_end_date|date:"SHORT_DATE_FORMAT"|default:"-" }}</td>
                                 </tr>
                                 <tr>
                                     <td class="fw-bold">{% trans "Created At:" %}</td>
@@ -216,6 +185,123 @@
                         <p class="text-muted">{{ asset.notes }}</p>
                     </div>
                     {% endif %}
+                </div>
+            </div>
+
+            {# Parameters (latest collected inspection readings) #}
+            {% if latest_device %}
+            <div class="card info-card mb-4">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-microchip"></i> {% trans "Parameters" %}
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-borderless mb-0">
+                        {% if latest_device.cpu %}
+                        <tr>
+                            <td class="fw-bold">{% trans "CPU:" %}</td>
+                            <td>{{ latest_device.cpu }}</td>
+                        </tr>
+                        {% endif %}
+                        {% if latest_device.memory %}
+                        <tr>
+                            <td class="fw-bold">{% trans "Memory (RAM):" %}</td>
+                            <td>{{ latest_device.memory }}</td>
+                        </tr>
+                        {% endif %}
+                        {% if latest_device.hdd %}
+                        <tr>
+                            <td class="fw-bold">{% trans "Storage (HDD):" %}</td>
+                            <td>{{ latest_device.hdd }}</td>
+                        </tr>
+                        {% endif %}
+                        {% if latest_device.drive_c_free_space %}
+                        <tr>
+                            <td class="fw-bold">{% trans "Drive C Free:" %}</td>
+                            <td>{{ latest_device.drive_c_free_space }}</td>
+                        </tr>
+                        {% endif %}
+                        {% if latest_device.windows_version %}
+                        <tr>
+                            <td class="fw-bold">{% trans "Windows Version:" %}</td>
+                            <td>{{ latest_device.windows_version }}</td>
+                        </tr>
+                        {% endif %}
+                        {% if latest_device.ios_version %}
+                        <tr>
+                            <td class="fw-bold">{% trans "iOS Version:" %}</td>
+                            <td>{{ latest_device.ios_version }}</td>
+                        </tr>
+                        {% endif %}
+                        {% if latest_device.ip_address %}
+                        <tr>
+                            <td class="fw-bold">{% trans "IP Address:" %}</td>
+                            <td>{{ latest_device.ip_address }}</td>
+                        </tr>
+                        {% endif %}
+                    </table>
+                    <div class="small text-muted mt-2">
+                        {% trans "Data source:" %} {{ latest_device.store_inspection.inspection_date|date:"Y-m-d" }} · {{ latest_device.store_inspection.store_name }}{% if latest_device.collected_at %}（{% trans "Collected" %} {{ latest_device.collected_at|date:"Y-m-d H:i" }}）{% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Financial Information -->
+            <div class="card info-card mb-4">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-dollar-sign"></i> {% trans "Financial Information" %}
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <table class="table table-borderless">
+                                <tr>
+                                    <td class="fw-bold">{% trans "Purchase Date:" %}</td>
+                                    <td>{{ asset.purchase_date|date:"SHORT_DATE_FORMAT"|default:"-" }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-bold">{% trans "Purchase Price:" %}</td>
+                                    <td>
+                                        {% if asset.purchase_price %}
+                                            ${{ asset.purchase_price|floatformat:2 }}
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-bold">{% trans "Current Value:" %}</td>
+                                    <td>
+                                        {% if asset.current_value %}
+                                            ${{ asset.current_value|floatformat:2 }}
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            </table>
+                        </div>
+                        <div class="col-md-6">
+                            <table class="table table-borderless">
+                                <tr>
+                                    <td class="fw-bold">{% trans "Warranty Start Date:" %}</td>
+                                    <td>{{ asset.warranty_start_date|date:"SHORT_DATE_FORMAT"|default:"-" }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-bold">{% trans "Warranty End Date:" %}</td>
+                                    <td>{{ asset.warranty_end_date|date:"SHORT_DATE_FORMAT"|default:"-" }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-bold">{% trans "Warranty Provider:" %}</td>
+                                    <td>{{ asset.warranty_provider|default:"-" }}</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -310,19 +396,21 @@
             <div class="card mb-4">
                 <div class="card-header">
                     <h5 class="card-title mb-0">
-                        <i class="fas fa-images"></i> {% trans "Inspection Photos" %}
+                        <i class="fas fa-images"></i> {% trans "Device Photos" %}
                     </h5>
                 </div>
                 <div class="card-body">
                     <div class="mb-3">
                         <div class="small text-muted mb-1">{% trans "Overall Photo" %}</div>
                         {% if overall_photo %}
-                        <a href="{{ overall_photo.image.url }}" target="_blank">
+                        <a href="#" data-bs-toggle="modal" data-bs-target="#photoViewerModal" data-full-src="{{ overall_photo.image.url }}" data-caption="{% trans 'Overall Photo' %}">
                             <img src="{{ overall_photo.thumbnail_url }}" class="img-fluid rounded border" style="width: 100%; max-height: 200px; object-fit: cover;" alt="{% trans 'Overall Photo' %}">
                         </a>
                         <div class="small text-muted mt-1">{{ overall_photo.store_inspection.inspection_date|date:"Y-m-d" }} · {{ overall_photo.store_inspection.store_name }}</div>
                         {% elif asset.photo %}
-                        <img src="{{ asset.photo.url }}" class="asset-image" alt="{{ asset.asset_number }}">
+                        <a href="#" data-bs-toggle="modal" data-bs-target="#photoViewerModal" data-full-src="{{ asset.photo.url }}" data-caption="{{ asset.asset_number }}">
+                            <img src="{{ asset.photo.url }}" class="asset-image" alt="{{ asset.asset_number }}">
+                        </a>
                         {% else %}
                         <div class="d-flex align-items-center justify-content-center" style="height: 140px; background: var(--wp-color-surface-sunken); border-radius: 8px;">
                             <div class="text-center">
@@ -335,7 +423,7 @@
                     <div class="mb-3">
                         <div class="small text-muted mb-1">{% trans "Serial Number Photo" %}</div>
                         {% if serial_photo %}
-                        <a href="{{ serial_photo.image.url }}" target="_blank">
+                        <a href="#" data-bs-toggle="modal" data-bs-target="#photoViewerModal" data-full-src="{{ serial_photo.image.url }}" data-caption="{% trans 'Serial Number Photo' %}">
                             <img src="{{ serial_photo.thumbnail_url }}" class="img-fluid rounded border" style="width: 100%; max-height: 200px; object-fit: cover;" alt="{% trans 'Serial Number Photo' %}">
                         </a>
                         <div class="small text-muted mt-1">{{ serial_photo.store_inspection.inspection_date|date:"Y-m-d" }} · {{ serial_photo.store_inspection.store_name }}</div>
@@ -423,10 +511,43 @@
         </div>
     </div>
 </div>
+
+<!-- Photo viewer modal -->
+<div class="modal fade" id="photoViewerModal" tabindex="-1" aria-labelledby="photoViewerModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="photoViewerModalLabel">{% trans "Device Photo" %}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Close' %}"></button>
+            </div>
+            <div class="modal-body text-center">
+                <img id="photoViewerImage" src="" alt="{% trans 'Device Photo' %}" class="img-fluid rounded">
+                <div id="photoViewerCaption" class="small text-muted mt-2"></div>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
+document.addEventListener('DOMContentLoaded', function () {
+    var photoModal = document.getElementById('photoViewerModal');
+    if (!photoModal) return;
+    photoModal.addEventListener('show.bs.modal', function (event) {
+        var trigger = event.relatedTarget;
+        var img = document.getElementById('photoViewerImage');
+        var caption = document.getElementById('photoViewerCaption');
+        var src = trigger ? trigger.getAttribute('data-full-src') : '';
+        var text = trigger ? (trigger.getAttribute('data-caption') || '') : '';
+        if (img) {
+            img.src = src || '';
+            img.alt = text;
+        }
+        if (caption) caption.textContent = text;
+    });
+});
+
 function printAssetLabel() {
     // Create a simple print view for asset label
     const printWindow = window.open('', '_blank', 'width=400,height=300');
