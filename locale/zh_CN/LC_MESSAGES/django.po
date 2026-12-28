@@ -9347,8 +9347,8 @@ msgstr "确认删除"
 msgid "Agent ready"
 msgstr "本地代理已就绪"
 
-msgid "Local print agent is not reachable on 127.0.0.1:18100. Start waypost_print_agent.py (or start_agent.bat) on this PC, then try again."
-msgstr "无法连接本机 127.0.0.1:18100 的打印代理。请在本机运行 waypost_print_agent.py（或 start_agent.bat）后重试。"
+msgid "Local print agent is not reachable on 127.0.0.1:18100. Download and run the print agent on this PC, then try again."
+msgstr "无法连接本机 127.0.0.1:18100 的打印代理。请在本机下载并运行打印代理后重试。"
 
 msgid "Select at least one printer."
 msgstr "请至少选择一台打印机。"

@@ -4,7 +4,7 @@ Usage (from the repo root, on Windows):
 
     .venv/Scripts/python.exe printers/agent/build_exe.py
 
-Output: runtime/print_agent/waypost-print-agent.exe (git-ignored). The Django
+Output: runtime/print_agent/waypost-print-agent.exe (git-tracked). The Django
 view ``printers:agent_download`` serves that file.
 """
 import shutil

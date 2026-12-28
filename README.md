@@ -282,6 +282,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 
 | Version | Date | Focus |
 |---------|------|-------|
+| v0.13.5 | December 2026 | Print agent exe rebuilt on Python 3.12.16; start_agent.bat removed (the agent ships only as the downloaded exe); agent-missing hint points to the download |
 | v0.13.4 | December 2026 | Pin Python 3.12.16 across dev, CI and prod: setup-python 3.12.16 in the workflows, `python:3.12.16-slim-bookworm` Docker base, `.python-version`, README uses `uv venv --python 3.12.16` |
 | v0.13.3 | December 2026 | Relevance gate calibrated on re-embedded chunks: ratio 0.9 of the top hit (cutoff 0.503 for 黑屏) so low-scoring ZKACCESS passages are dropped from sources/screenshots and the LLM context |
 | v0.13.2 | December 2026 | Hongwen multimodal retrieval on qwen3-vl-embedding (image→KB search fusing the photo with text; relative relevance gate hides low-score sources/screenshots) and temporary manual phone-number login for the staff mini program |
@@ -306,7 +307,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 | v0.4.0 | November 2026 | Hongwen (泓问) customer helpdesk merged into Waypost — native WeChat mini program, RAG chat with SSE, guided triage, staff admin; ams→waypost domain cutover |
 | v0.3.0 | November 2026 | Quotation Excel import with per-line review and rollback, RFQ LLM spend metering/cap, gated OSS media backend, deploy checkpoint + runner-drift hardening, debug-only security guards |
 
-### Current Status (v0.13.4)
+### Current Status (v0.13.5)
 
 #### Fully Operational Features
 
