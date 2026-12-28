@@ -204,20 +204,21 @@
   background: var(--wp-color-neutral-200);
 }
 
-.record-action-disabled {
-  background: var(--wp-color-neutral-200);
-}
-
-.record-action-disabled .record-action-icon {
-  color: var(--wp-color-neutral-500);
-}
-
 .record-cancel {
   background: var(--wp-color-danger);
 }
 
 .record-send {
   background: var(--wp-color-primary);
+}
+
+/* After .record-send/.record-cancel so the disabled neutral fill wins. */
+.record-action-disabled {
+  background: var(--wp-color-neutral-200);
+}
+
+.record-action-disabled .record-action-icon {
+  color: var(--wp-color-neutral-500);
 }
 
 .record-action-icon {
