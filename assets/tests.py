@@ -6,8 +6,9 @@ from django.urls import reverse
 
 from accounts.models import User
 from assets.models import Asset, AssetBrand, AssetCategory, AssetModel
-from companies.models import Company
+from companies.models import Company, Location
 from inspections.models import InspectionDevice, InspectionPhoto, StoreInspection
+from rest_framework.test import APIClient
 from tests.storage import IsolatedMediaTestCase, png_bytes
 
 
@@ -242,3 +243,215 @@ class AssetDetailInspectionPhotoTests(IsolatedMediaTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, self.asset.photo.url)
         self.assertContains(response, 'No photo yet', count=2)
+
+
+class AssetDetailSectionsTests(TestCase):
+    """Detail page is split into Overview / Parameters / Financial cards."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_superuser(username='sec_admin', email='s@x.com', password='pw')
+        cls.company = Company.objects.create(name='Kering', code='KERSEC')
+        cls.category = AssetCategory.objects.create(name='Laptop', code='LAPS')
+        cls.brand = AssetBrand.objects.create(name='Dell', code='DLLSEC')
+        cls.warehouse = Location.objects.create(
+            company=cls.company, name='IT WH', code='ITWH',
+            location_type=Location.LocationType.IT_WAREHOUSE,
+            status=Location.LocationStatus.ACTIVE,
+        )
+        cls.store = Location.objects.create(
+            company=cls.company, name='Store 1', code='ST01',
+            location_type=Location.LocationType.STORE,
+            status=Location.LocationStatus.ACTIVE,
+        )
+
+    def _asset(self, **kw):
+        defaults = dict(
+            asset_number='SEC-001', serial_number='SN-SEC-001',
+            category=self.category, brand=self.brand, company=self.company,
+        )
+        defaults.update(kw)
+        return Asset.objects.create(**defaults)
+
+    def _detail(self, asset):
+        self.client.force_login(self.admin)
+        return self.client.get(reverse('assets:asset_detail', args=[asset.pk]))
+
+    def _inspection(self, when):
+        return StoreInspection.objects.create(
+            company=self.company, jda_code='62216', brand_name='BV', store_name='Chengdu',
+            inspection_date=when, status=StoreInspection.Status.COMPLETED,
+        )
+
+    def test_sections_and_renamed_labels(self):
+        response = self._detail(self._asset())
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Overview')
+        self.assertContains(response, 'Financial Information')
+        self.assertContains(response, 'User:')
+        self.assertContains(response, 'Device Photos')
+        for gone in ('Barcode:', 'Condition:', 'Legacy Location Text:', 'Supplier:', 'Assigned To:'):
+            self.assertNotContains(response, gone)
+
+    def test_zone_row_hidden_for_non_warehouse(self):
+        asset = self._asset(location=self.store, location_zone='Z1',
+                            location_rack='R1', location_shelf='S1')
+        self.assertNotContains(self._detail(asset), 'Zone / Rack / Shelf:')
+
+    def test_zone_row_shown_for_it_warehouse(self):
+        asset = self._asset(location=self.warehouse, location_zone='Z1',
+                            location_rack='R2', location_shelf='S3')
+        response = self._detail(asset)
+        self.assertContains(response, 'Zone / Rack / Shelf:')
+        self.assertContains(response, 'Z1 / R2 / S3')
+
+    def test_parameters_hidden_without_collected_device(self):
+        self.assertNotContains(self._detail(self._asset()), 'Parameters')
+
+    def test_parameters_show_latest_collected_specs(self):
+        from django.utils import timezone
+        asset = self._asset(asset_number='SEC-002', serial_number='SN-SEC-002')
+        insp = self._inspection(date(2026, 10, 20))
+        InspectionDevice.objects.create(
+            store_inspection=insp, client_device_uid='d1', asset=asset,
+            category='Laptop', sn='SN-SEC-002',
+            cpu='Intel i7', memory='16GB', hdd='512GB SSD',
+            windows_version='Windows 11', collected_at=timezone.now(),
+        )
+        response = self._detail(asset)
+        self.assertContains(response, 'Parameters')
+        self.assertContains(response, 'Intel i7')
+        self.assertContains(response, '16GB')
+        self.assertContains(response, '512GB SSD')
+        self.assertContains(response, 'Windows 11')
+        self.assertContains(response, 'Data source:')
+
+    def test_parameters_show_ios_version(self):
+        from django.utils import timezone
+        asset = self._asset(asset_number='SEC-003', serial_number='SN-SEC-003')
+        insp = self._inspection(date(2026, 10, 21))
+        InspectionDevice.objects.create(
+            store_inspection=insp, client_device_uid='d1', asset=asset,
+            category='IOS_Device', sn='SN-SEC-003',
+            ios_version='iOS 18.1', collected_at=timezone.now(),
+        )
+        response = self._detail(asset)
+        self.assertContains(response, 'iOS 18.1')
+        self.assertNotContains(response, 'CPU:')
+
+
+class AssetDetailPhotoModalTests(IsolatedMediaTestCase):
+    """Clicking a device photo opens the modal viewer instead of a new tab."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_superuser(username='modal_admin', email='m@x.com', password='pw')
+        cls.company = Company.objects.create(name='Kering', code='KERMOD')
+        cls.category = AssetCategory.objects.create(name='Laptop', code='LAPM')
+        cls.brand = AssetBrand.objects.create(name='Lenovo', code='LENM')
+        cls.asset = Asset.objects.create(
+            asset_number='MDL-001', serial_number='SN-MDL-001',
+            category=cls.category, brand=cls.brand, company=cls.company,
+        )
+        cls.insp = StoreInspection.objects.create(
+            company=cls.company, jda_code='62216', brand_name='BV', store_name='Chengdu',
+            inspection_date=date(2026, 10, 20), status=StoreInspection.Status.COMPLETED,
+        )
+        cls.device = InspectionDevice.objects.create(
+            store_inspection=cls.insp, client_device_uid='d1', asset=cls.asset,
+            category='Laptop', sn='SN-MDL-001',
+        )
+        cls.photo = InspectionPhoto.objects.create(
+            store_inspection=cls.insp, device=cls.device,
+            kind=InspectionPhoto.Kind.OVERALL,
+            image=SimpleUploadedFile('overall.png', png_bytes()),
+        )
+
+    def test_photo_triggers_modal_with_full_size_source(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse('assets:asset_detail', args=[self.asset.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="photoViewerModal"')
+        self.assertContains(response, 'data-bs-target="#photoViewerModal"')
+        self.assertContains(response, 'data-full-src="' + self.photo.image.url + '"')
+
+
+class AssetScanByAssetNumberTests(TestCase):
+    """Label barcodes encode asset_number; the scan lookup resolves by it."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_superuser(username='scan_admin', email='sc@x.com', password='pw')
+        cls.company = Company.objects.create(name='Kering', code='KERSC')
+        cls.category = AssetCategory.objects.create(name='Laptop', code='LAPSC')
+        cls.brand = AssetBrand.objects.create(name='Dell', code='DLLSC')
+        cls.asset = Asset.objects.create(
+            asset_number='SCAN-001', serial_number='SN-SCAN-001',
+            category=cls.category, brand=cls.brand, company=cls.company,
+        )
+
+    def _client(self):
+        client = APIClient()
+        client.force_authenticate(self.admin)
+        return client
+
+    def test_lookup_by_asset_number(self):
+        res = self._client().get('/api/v1/assets/by_asset_number/', {'asset_number': 'SCAN-001'})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data['asset_number'], 'SCAN-001')
+
+    def test_lookup_missing_returns_404(self):
+        res = self._client().get('/api/v1/assets/by_asset_number/', {'asset_number': 'NOPE'})
+        self.assertEqual(res.status_code, 404)
+
+    def test_lookup_without_param_is_400(self):
+        res = self._client().get('/api/v1/assets/by_asset_number/')
+        self.assertEqual(res.status_code, 400)
+
+    def test_serializers_drop_removed_fields(self):
+        res = self._client().get(f'/api/v1/assets/{self.asset.pk}/')
+        self.assertEqual(res.status_code, 200)
+        for gone in ('barcode', 'condition', 'current_location'):
+            self.assertNotIn(gone, res.data)
+
+    def test_scan_page_points_at_asset_number_route(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse('mobile:scan'))
+        self.assertContains(response, '/api/v1/assets/by_asset_number/')
+        self.assertNotContains(response, 'by_barcode')
+
+
+class AssetRemovedFieldsTests(TestCase):
+    """barcode / condition / current_location are gone from import + sample CSV."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_superuser(username='rm_admin', email='rm@x.com', password='pw')
+        cls.company = Company.objects.create(name='Kering', code='KERRM')
+        cls.category = AssetCategory.objects.create(name='Laptop', code='LAPRM')
+        cls.brand = AssetBrand.objects.create(name='Dell', code='DLLRM')
+        AssetModel.objects.create(brand=cls.brand, name='XPS', category=cls.category)
+
+    def test_sample_csv_drops_removed_columns(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse('assets:sample_csv'))
+        self.assertEqual(response.status_code, 200)
+        header = response.content.decode().splitlines()[0]
+        self.assertNotIn('barcode', header)
+        self.assertNotIn('condition', header)
+        self.assertIn('serial_number', header)
+
+    def test_old_csv_columns_are_ignored(self):
+        from assets.views import process_asset_row
+        result = process_asset_row(
+            {
+                'category': 'Laptop', 'brand': 'Dell', 'model': 'XPS',
+                'serial_number': 'OLD-SN-1',
+                'barcode': 'BC-OLD', 'condition': 'good', 'current_location': 'Old Place',
+            },
+            row_num=1, company=self.company, asset_number_mode='auto',
+            asset_number_prefix='', duplicate_handling='skip', user=self.admin,
+        )
+        self.assertTrue(result['success'], result['errors'])
+        for gone in ('barcode', 'condition', 'current_location'):
+            self.assertNotIn(gone, result['asset_fields'])

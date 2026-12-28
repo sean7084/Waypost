@@ -67,11 +67,11 @@
             <!-- Manual Entry -->
             <div id="manualScanner" class="d-none">
                 <div class="mb-3">
-                    <label for="barcodeInput" class="form-label">{% trans "Enter Barcode" %}</label>
-                    <input type="text" id="barcodeInput" class="form-control"
-                           placeholder="{% trans 'Enter or scan barcode' %}" autofocus>
+                    <label for="assetNumberInput" class="form-label">{% trans "Enter Asset Number" %}</label>
+                    <input type="text" id="assetNumberInput" class="form-control"
+                           placeholder="{% trans 'Enter or scan asset number' %}" autofocus>
                 </div>
-                <button type="button" class="btn btn-primary" onclick="lookupBarcode()">
+                <button type="button" class="btn btn-primary" onclick="lookupAssetNumber()">
                     <i class="fas fa-search me-1"></i> {% trans "Look Up" %}
                 </button>
             </div>
@@ -159,18 +159,18 @@ function stopCameraScanner() {
 
 function onScanSuccess(decodedText) {
     console.log("Scanned:", decodedText);
-    lookupBarcode(decodedText);
+    lookupAssetNumber(decodedText);
 }
 
 function onScanFailure(error) {
     // Silently ignore scan failures (no QR code found in frame)
 }
 
-function lookupBarcode(barcode) {
-    barcode = barcode || document.getElementById('barcodeInput').value;
-    if (!barcode) return;
+function lookupAssetNumber(assetNumber) {
+    assetNumber = assetNumber || document.getElementById('assetNumberInput').value;
+    if (!assetNumber) return;
 
-    fetch('/api/v1/assets/by_barcode/?barcode=' + encodeURIComponent(barcode))
+    fetch('/api/v1/assets/by_asset_number/?asset_number=' + encodeURIComponent(assetNumber))
         .then(response => response.json())
         .then(data => {
             if (data.error) {
@@ -181,7 +181,7 @@ function lookupBarcode(barcode) {
         })
         .catch(error => {
             console.error('Error:', error);
-            showResult('error', '{% trans "Error looking up barcode" %}');
+            showResult('error', '{% trans "Error looking up asset number" %}');
         });
 }
 

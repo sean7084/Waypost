@@ -9577,3 +9577,69 @@ msgstr "资产编号照片"
 
 msgid "No photo yet"
 msgstr "暂无照片"
+
+msgid "Device Photos"
+msgstr "设备照片"
+
+msgid "Device Photo"
+msgstr "设备照片"
+
+msgid "User:"
+msgstr "用户："
+
+msgid "Overview"
+msgstr "概述"
+
+msgid "Parameters"
+msgstr "参数"
+
+msgid "CPU:"
+msgstr "CPU："
+
+msgid "Memory (RAM):"
+msgstr "内存（RAM）："
+
+msgid "Storage (HDD):"
+msgstr "硬盘（存储）："
+
+msgid "Drive C Free:"
+msgstr "C 盘剩余："
+
+msgid "Windows Version:"
+msgstr "Windows 版本："
+
+msgid "iOS Version:"
+msgstr "iOS 版本："
+
+msgid "IP Address:"
+msgstr "IP 地址："
+
+msgid "Data source:"
+msgstr "数据来源："
+
+msgid "Current Value:"
+msgstr "当前价值："
+
+msgid "Warranty Start Date:"
+msgstr "保修开始日期："
+
+msgid "Warranty Provider:"
+msgstr "保修服务商："
+
+msgid "Enter Asset Number"
+msgstr "输入资产编号"
+
+msgid "Enter or scan asset number"
+msgstr "输入或扫描资产编号"
+
+msgid "Error looking up asset number"
+msgstr "查询资产编号失败"
+
+msgid "Unable to create asset because of duplicate unique fields. Check the serial number for this brand and try again."
+msgstr "无法创建资产：唯一字段重复。请检查该品牌的序列号后重试。"
+
+msgid "Batch creation failed because one or more serial number values are duplicated. Serial numbers must be unique within each brand."
+msgstr "批量创建失败：有一个或多个序列号重复。每个品牌内的序列号必须唯一。"
+
+msgid "Optional columns: asset_number, model, serial_number, description, purchase_price, purchase_date, warranty_end_date, location_name, location_zone, location_rack, location_shelf, status, notes"
+msgstr "可选列：asset_number、model、serial_number、description、purchase_price、purchase_date、warranty_end_date、location_name、location_zone、location_rack、location_shelf、status、notes"
