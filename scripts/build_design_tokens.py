@@ -55,9 +55,10 @@ HEADER_WXSS = """\
  * Source:    static/design/tokens.json
  * Generator: scripts/build_design_tokens.py
  *
- * WeChat mini program mirror of static/css/tokens.css. Values are identical to
- * the backend so the two surfaces stay visually consistent. Edit the JSON and
- * re-run the generator; never edit this file by hand. See docs/DESIGN_SYSTEM.md.
+ * WeChat mini program mirror of static/css/tokens.css (Waypost inspection and
+ * Hongwen apps). Values are identical to the backend so all surfaces stay
+ * visually consistent. Edit the JSON and re-run the generator; never edit this
+ * file by hand. See docs/DESIGN_SYSTEM.md.
  */
 """
 

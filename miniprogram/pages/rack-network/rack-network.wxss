@@ -1,30 +1,30 @@
 .thumbs {
   display: flex;
   flex-wrap: wrap;
-  margin-top: 12rpx;
+  margin-top: var(--wp-space-2);
 }
 
 .thumb-wrap {
   position: relative;
-  margin: 0 12rpx 12rpx 0;
+  margin: 0 var(--wp-space-2) var(--wp-space-2) 0;
 }
 
 .thumb {
-  width: 150rpx;
-  height: 150rpx;
-  border-radius: 10rpx;
+  width: 75px;
+  height: 75px;
+  border-radius: var(--wp-radius-sm);
 }
 
 .thumb-del {
   position: absolute;
-  top: -12rpx;
-  right: -12rpx;
-  width: 40rpx;
-  height: 40rpx;
-  line-height: 36rpx;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  line-height: 18px;
   text-align: center;
   border-radius: var(--wp-radius-circle);
   background: var(--wp-color-danger);
   color: var(--wp-color-text-inverse);
-  font-size: 28rpx;
+  font-size: var(--wp-font-size-base);
 }

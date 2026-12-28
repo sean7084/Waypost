@@ -63,6 +63,12 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Design-system guardrail: WXSS must use var(--wp-*) tokens, not raw hex.
+      # Mirrors the miniprogram job and tests/test_design_system.py so both mini
+      # programs stay on the web palette. See docs/DESIGN_SYSTEM.md §7.
+      - name: Style lint (design tokens)
+        run: npm run lint:style
+
       - name: Unit tests (vitest)
         run: npm test
 

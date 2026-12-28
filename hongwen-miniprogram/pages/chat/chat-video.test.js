@@ -62,7 +62,13 @@ describe('video direct send', () => {
     expect(block[1]).toMatch(/color:\s*var\(--wp-color-primary-contrast\)/);
     expect(block[1]).toMatch(/font-size:\s*var\(--wp-font-size-xs\)/);
     expect(block[1]).not.toMatch(/font-size:\s*\d/);
-    expect(wxss).toMatch(/\.pending-media-send-disabled\s*\{[^}]*opacity/);
+    // Disabled = neutral fill at full opacity, never an opacity dim
+    // (docs/DESIGN_SYSTEM.md §7); the old opacity: 0.5 approach was retired.
+    const disabled = /\.pending-media-send-disabled\s*\{([^}]*)\}/.exec(wxss);
+    expect(disabled, '.pending-media-send-disabled rule missing from chat.wxss').toBeTruthy();
+    expect(disabled[1]).toMatch(/background:\s*var\(--wp-color-neutral-200\)/);
+    expect(disabled[1]).toMatch(/color:\s*var\(--wp-color-neutral-500\)/);
+    expect(disabled[1]).not.toMatch(/opacity/);
     expect(tokens).toMatch(/--wp-color-primary:\s*#/);
     expect(tokens).toMatch(/--wp-color-primary-contrast:/);
     expect(tokens).toMatch(/--wp-font-size-xs:\s*12px\s*;/);

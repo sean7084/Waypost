@@ -12,11 +12,12 @@
 .composer-window {
   position: relative;
   gap: var(--wp-space-2);
-  min-height: 54rpx;
+  min-height: var(--wp-control-height-sm);
   padding: var(--wp-space-3);
   overflow: hidden;
   border-radius: var(--wp-radius-xl);
-  background: var(--wp-color-neutral-800);
+  background: var(--wp-color-surface);
+  border: var(--wp-control-border-width) solid var(--wp-color-border);
   box-shadow: var(--wp-shadow-2);
 }
 
@@ -28,7 +29,7 @@
 .record-overlay {
   position: relative;
   width: 100%;
-  min-height: 108rpx;
+  min-height: 54px;
   display: flex;
   align-items: center;
   gap: var(--wp-space-3);
@@ -36,7 +37,8 @@
   padding: var(--wp-space-3);
   overflow: hidden;
   border-radius: var(--wp-radius-pill);
-  background: var(--wp-color-neutral-800);
+  background: var(--wp-color-surface);
+  border: var(--wp-control-border-width) solid var(--wp-color-border);
   box-shadow: var(--wp-shadow-2);
 }
 
@@ -61,15 +63,15 @@
 
 .text-input {
   width: 100%;
-  min-height: 48rpx;
-  max-height: 240rpx;
+  min-height: 24px;
+  max-height: 120px;
   font-size: var(--wp-font-size-base);
   line-height: var(--wp-font-line-base);
-  color: var(--wp-color-text-inverse);
+  color: var(--wp-color-text);
 }
 
 .text-placeholder {
-  color: var(--wp-color-neutral-400);
+  color: var(--wp-color-text-muted);
 }
 
 /* --- round entry / send buttons ------------------------------------------ */
@@ -78,8 +80,8 @@
 .send-button {
   position: relative;
   z-index: var(--wp-z-raised);
-  width: 64rpx;
-  height: 64rpx;
+  width: var(--wp-control-touch-target);
+  height: var(--wp-control-touch-target);
   border-radius: var(--wp-radius-circle);
   display: flex;
   align-items: center;
@@ -88,57 +90,57 @@
 }
 
 .entry-button {
-  background: var(--wp-color-neutral-700);
+  background: var(--wp-color-surface-sunken);
 }
 
 .entry-button-hover {
-  background: var(--wp-color-neutral-500);
+  background: var(--wp-color-neutral-200);
 }
 
 .icon-plus {
   position: relative;
-  width: 28rpx;
-  height: 28rpx;
+  width: 14px;
+  height: 14px;
 }
 
 .icon-plus-horizontal,
 .icon-plus-vertical {
   position: absolute;
-  background: var(--wp-color-text-inverse);
+  background: var(--wp-color-text-muted);
   border-radius: var(--wp-radius-pill);
 }
 
 .icon-plus-horizontal {
   left: 0;
-  top: 12rpx;
-  width: 28rpx;
-  height: 4rpx;
+  top: 6px;
+  width: 14px;
+  height: 2px;
 }
 
 .icon-plus-vertical {
-  left: 12rpx;
+  left: 6px;
   top: 0;
-  width: 4rpx;
-  height: 28rpx;
+  width: 2px;
+  height: 14px;
 }
 
 .icon-voice {
   display: flex;
   align-items: center;
-  gap: 4rpx;
-  height: 30rpx;
+  gap: 2px;
+  height: 15px;
 }
 
 .icon-voice-bar {
-  width: 4rpx;
+  width: 2px;
   border-radius: var(--wp-radius-pill);
-  background: var(--wp-color-text-inverse);
+  background: var(--wp-color-text-muted);
 }
 
-.icon-voice-bar-a { height: 12rpx; }
-.icon-voice-bar-b { height: 24rpx; }
-.icon-voice-bar-c { height: 30rpx; }
-.icon-voice-bar-d { height: 18rpx; }
+.icon-voice-bar-a { height: 6px; }
+.icon-voice-bar-b { height: 12px; }
+.icon-voice-bar-c { height: 15px; }
+.icon-voice-bar-d { height: 9px; }
 
 .send-button-active {
   background: var(--wp-color-primary);
@@ -150,55 +152,56 @@
 
 /* Disabled is a neutral fill at full opacity, never an opacity dim. */
 .send-button-disabled {
+  background: var(--wp-color-neutral-200);
+}
+
+.send-button-disabled .icon-send-stem,
+.send-button-disabled .icon-send-head {
   background: var(--wp-color-neutral-500);
 }
 
 .icon-send {
   position: relative;
-  width: 28rpx;
-  height: 28rpx;
+  width: 14px;
+  height: 14px;
 }
 
 .icon-send-stem {
   position: absolute;
-  left: 12rpx;
-  top: 4rpx;
-  width: 4rpx;
-  height: 24rpx;
+  left: 6px;
+  top: 2px;
+  width: 2px;
+  height: 12px;
   border-radius: var(--wp-radius-pill);
   background: var(--wp-color-text-inverse);
 }
 
 .icon-send-head {
   position: absolute;
-  top: 4rpx;
-  width: 4rpx;
-  height: 14rpx;
+  top: 2px;
+  width: 2px;
+  height: 7px;
   border-radius: var(--wp-radius-pill);
   background: var(--wp-color-text-inverse);
 }
 
 .icon-send-head-left {
-  left: 7rpx;
+  left: 3.5px;
   transform: rotate(45deg);
 }
 
 .icon-send-head-right {
-  left: 17rpx;
+  left: 8.5px;
   transform: rotate(-45deg);
 }
 
 /* --- record window ------------------------------------------------------- */
 .record-action {
-  background: var(--wp-color-neutral-700);
+  background: var(--wp-color-surface-sunken);
 }
 
 .record-action-hover {
-  background: var(--wp-color-neutral-500);
-}
-
-.record-action-disabled {
-  background: var(--wp-color-neutral-500);
+  background: var(--wp-color-neutral-200);
 }
 
 .record-cancel {
@@ -207,6 +210,15 @@
 
 .record-send {
   background: var(--wp-color-primary);
+}
+
+/* After .record-send/.record-cancel so the disabled neutral fill wins. */
+.record-action-disabled {
+  background: var(--wp-color-neutral-200);
+}
+
+.record-action-disabled .record-action-icon {
+  color: var(--wp-color-neutral-500);
 }
 
 .record-action-icon {
@@ -230,14 +242,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6rpx;
-  height: 76rpx;
+  gap: 3px;
+  height: 38px;
 }
 
 .meter-bar {
-  width: 6rpx;
+  width: 3px;
   border-radius: var(--wp-radius-pill);
-  background: var(--wp-color-text-inverse);
+  background: var(--wp-color-primary);
 }
 
 .record-meta {
@@ -248,11 +260,11 @@
 
 .record-label {
   font-size: var(--wp-font-size-xs);
-  color: var(--wp-color-text-inverse);
+  color: var(--wp-color-text);
 }
 
 .record-time {
   font-size: var(--wp-font-size-xs);
-  color: var(--wp-color-neutral-300);
+  color: var(--wp-color-text-muted);
   font-family: var(--wp-font-family-mono);
 }

@@ -4,10 +4,9 @@ Run from the Waypost repo root with the harness venv, e.g.:
 
     .venv/Scripts/python.exe hongwen-miniprogram/tests/automation/fixtures.py ensure-seed
 
-The harness spawns this with PRIMARY_EMBED_MODEL pointed at the Volcengine backup
-embedding model, because the primary Qwen/DashScope embedding endpoint is in
-arrears (HTTP 400 Arrearage) and cannot seed/match triage playbooks. The override
-is process-local; the repo .env is never modified.
+It uses the repo .env embedding model (PRIMARY_EMBED_MODEL). Set
+HARNESS_EMBED_MODEL to pass a process-local PRIMARY_EMBED_MODEL override; the
+repo .env is never modified.
 
 Commands:
   ensure-seed                 seed triage playbooks + ensure the test customer

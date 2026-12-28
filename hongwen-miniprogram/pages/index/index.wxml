@@ -1,8 +1,12 @@
 <view class="page">
   <view class="home">
     <view class="card home-hero">
-      <text class="title brand">泓问</text>
-      <text class="muted brand-sub">设备排障 · 知识问答 · 语音助手</text>
+      <view class="page-header">
+        <view class="page-header__titles">
+          <view class="page-header__title">泓问</view>
+          <view class="page-header__desc">设备排障 · 知识问答 · 语音助手</view>
+        </view>
+      </view>
 
       <view class="notice notice-warning scope-notice">
         <text class="notice-title scope-notice-title">{{scopeTitle}}</text>

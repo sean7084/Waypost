@@ -12,18 +12,18 @@
 const image = require('../../utils/image');
 
 const METER_BAR_PRESETS = [
-  { baseHeight: 8, peakHeight: 22 },
-  { baseHeight: 10, peakHeight: 28 },
-  { baseHeight: 12, peakHeight: 36 },
-  { baseHeight: 14, peakHeight: 46 },
-  { baseHeight: 17, peakHeight: 58 },
-  { baseHeight: 22, peakHeight: 72 },
-  { baseHeight: 22, peakHeight: 72 },
-  { baseHeight: 17, peakHeight: 58 },
-  { baseHeight: 14, peakHeight: 46 },
-  { baseHeight: 12, peakHeight: 36 },
-  { baseHeight: 10, peakHeight: 28 },
-  { baseHeight: 8, peakHeight: 22 },
+  { baseHeight: 4, peakHeight: 11 },
+  { baseHeight: 5, peakHeight: 14 },
+  { baseHeight: 6, peakHeight: 18 },
+  { baseHeight: 7, peakHeight: 23 },
+  { baseHeight: 8.5, peakHeight: 29 },
+  { baseHeight: 11, peakHeight: 36 },
+  { baseHeight: 11, peakHeight: 36 },
+  { baseHeight: 8.5, peakHeight: 29 },
+  { baseHeight: 7, peakHeight: 23 },
+  { baseHeight: 6, peakHeight: 18 },
+  { baseHeight: 5, peakHeight: 14 },
+  { baseHeight: 4, peakHeight: 11 },
 ];
 
 function createMeterBars() {
@@ -31,9 +31,9 @@ function createMeterBars() {
     id: index + 1,
     baseHeight: preset.baseHeight,
     peakHeight: preset.peakHeight,
-    height: `${preset.baseHeight}rpx`,
+    height: `${preset.baseHeight}px`,
     opacity: 0.24,
-    transform: 'translateY(4rpx)',
+    transform: 'translateY(2px)',
   }));
 }
 
@@ -219,14 +219,14 @@ Component({
         const idleIntensity = Math.max(0.02, 0.085 - distanceFromCenter * 0.011);
         const signalIntensity = Math.max(0, easedLevel * 1.18 - distanceFromCenter * 0.13);
         const intensity = Math.min(1, Math.max(idleIntensity, signalIntensity));
-        const baseHeight = Number(bar.baseHeight || 16);
+        const baseHeight = Number(bar.baseHeight || 8);
         const peakHeight = Number(bar.peakHeight || baseHeight);
         const height = baseHeight + (peakHeight - baseHeight) * intensity;
         return {
           ...bar,
-          height: `${Math.round(height)}rpx`,
+          height: `${Math.round(height)}px`,
           opacity: 0.18 + intensity * 0.72,
-          transform: `translateY(${((1 - intensity) * 4.2).toFixed(1)}rpx)`,
+          transform: `translateY(${((1 - intensity) * 2.1).toFixed(1)}px)`,
         };
       });
       this.setData({ meterBars: next });

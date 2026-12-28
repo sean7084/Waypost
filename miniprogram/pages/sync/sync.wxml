@@ -8,17 +8,17 @@
     <view class="btn {{syncing ? 'btn-disabled' : ''}}" bindtap="doSync">
       {{syncing ? '同步中…' : '立即同步'}}
     </view>
-    <view wx:if="{{progress}}" class="muted" style="margin-top:12rpx;">
+    <view wx:if="{{progress}}" class="muted mt-2">
       进度：{{progress.synced}}/{{progress.total}}
     </view>
-    <view wx:if="{{result}}" class="muted" style="margin-top:6rpx;">
+    <view wx:if="{{result}}" class="muted mt-1">
       成功 {{result.synced}} · 失败 {{result.failed}} · 剩余 {{result.remaining}}
     </view>
   </view>
 
   <view wx:for="{{items}}" wx:key="uid" class="card">
     <view class="row">
-      <view style="font-weight:600;">{{item.type}}</view>
+      <view class="text-strong">{{item.type}}</view>
       <view class="tag {{item.status === 'failed' ? 'tag-warn' : (item.status === 'done' ? 'tag-ok' : '')}}">
         {{item.status}}
       </view>
@@ -28,5 +28,7 @@
     <view class="muted" wx:if="{{item.lastError}}">错误: {{item.lastError}}</view>
   </view>
 
-  <view wx:if="{{!items.length}}" class="muted">队列为空，所有改动已同步。</view>
+  <view wx:if="{{!items.length}}" class="empty">
+    <view class="empty__title">队列为空，所有改动已同步</view>
+  </view>
 </view>
