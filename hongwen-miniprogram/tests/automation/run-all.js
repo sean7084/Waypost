@@ -95,7 +95,7 @@ function buildReport(results, preview, seedInfo) {
   lines.push('');
   lines.push('- **Qwen/DashScope 账户欠费（Arrearage）**：primary embed（text-embedding-v4）、primary TTS（cosyvoice-v3-flash）、primary ASR（qwen3-asr-flash）调用返回 HTTP 400 Arrearage。');
   lines.push('- **Volcengine 正常**：primary text/omni/vision（doubao-seed-2-0-lite-260428）流式聊天实测打通；backup embed（doubao-embedding-vision-251215）用于 triage 种子与匹配；TTS 自动回退到 volcengine/seed-tts-2.0 实测合成成功。');
-  lines.push(`- 因 primary embed 欠费且用户的 :8000 服务不可重启，harness 另起 :8001 服务并以进程级 \`PRIMARY_EMBED_MODEL=${lib.EMBED_OVERRIDE}\` 覆盖（**不修改仓库 .env / config/env.js**），客户端经 automator \`evaluate\` 运行时把 API origin 指向 :8001。`);
+  lines.push(`- harness 另起 :8001 服务（**不修改仓库 .env / config/env.js**），客户端经 automator \`evaluate\` 运行时把 API origin 指向 :8001；embed 模型沿用仓库 .env${lib.EMBED_OVERRIDE ? `（进程级 \`PRIMARY_EMBED_MODEL=${lib.EMBED_OVERRIDE}\` 覆盖）` : ' 默认配置'}。`);
   lines.push(`- triage 种子：${seedInfo ? `playbooks=${JSON.stringify(seedInfo.playbooks)}, steps=${seedInfo.steps}, customer_id=${seedInfo.customer_id}` : '见 fixtures.py ensure-seed'}。`);
   lines.push('- 流式必须连真 Django：`mockWxMethod(\'request\')` 无法伪造 enableChunked 分帧，项 5/8 的打字机与重答均走真实 SSE。');
   lines.push('');

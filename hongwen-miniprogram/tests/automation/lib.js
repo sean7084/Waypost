@@ -4,13 +4,15 @@
 // time), redirects the client's API origin to the harness-owned Django server,
 // and provides assertion / polling / screenshot / Django-fixture utilities.
 //
-// Why a harness-owned server on :8001? The primary Qwen/DashScope embedding
-// endpoint is in arrears, so triage seeding/matching (item 5 quick_replies) only
-// works with the Volcengine backup embed model. The user's :8000 dev server is
-// left untouched; run-all starts (or reuses) a :8001 server with a process-local
-// PRIMARY_EMBED_MODEL override and points the client at it via evaluate() - no
-// repo file (config/env.js, .env) is modified. Tokens are shared (same SQLite DB
-// and SECRET_KEY), so auth works identically on either port.
+// Why a harness-owned server on :8001? The harness must not restart the user's
+// :8000 dev server, so run-all starts (or reuses) its own :8001 server and
+// points the client at it via evaluate() - no repo file (config/env.js, .env)
+// is modified. It uses the repo .env embedding model by default; set
+// HARNESS_EMBED_MODEL to pass a process-local PRIMARY_EMBED_MODEL override.
+// (The old hardcoded Volcengine backup override was retired: the backend now
+// defaults to Qwen embeddings and no longer implements a Volcengine embed
+// provider.) Tokens are shared (same SQLite DB and SECRET_KEY), so auth works
+// identically on either port.
 const automator = require('miniprogram-automator');
 const path = require('path');
 const fs = require('fs');
@@ -23,7 +25,7 @@ const PYTHON = path.join(REPO_ROOT, '.venv', 'Scripts', 'python.exe');
 const FIXTURES = path.join(__dirname, 'fixtures.py');
 const SHOT_DIR = path.join(__dirname, 'screenshots');
 const ASSET_DIR = path.join(__dirname, 'assets');
-const EMBED_OVERRIDE = 'volcengine/doubao-embedding-vision-251215';
+const EMBED_OVERRIDE = process.env.HARNESS_EMBED_MODEL || '';
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const API_BASE = `${ORIGIN}/api/v1/hongwen`;
 const REFRESH_URL = `${ORIGIN}/api/v1/auth/token/refresh/`;
@@ -132,9 +134,11 @@ async function storageSnapshot(mini) {
 
 // Run a Django fixture command; returns the parsed JSON it prints.
 function fixture(cmd, ...args) {
+  const env = { ...process.env, PYTHONIOENCODING: 'utf-8' };
+  if (EMBED_OVERRIDE) env.PRIMARY_EMBED_MODEL = EMBED_OVERRIDE;
   const res = spawnSync(PYTHON, [FIXTURES, cmd, ...args], {
     cwd: REPO_ROOT,
-    env: { ...process.env, PRIMARY_EMBED_MODEL: EMBED_OVERRIDE, PYTHONIOENCODING: 'utf-8' },
+    env,
     encoding: 'utf-8',
     timeout: 180000,
   });
