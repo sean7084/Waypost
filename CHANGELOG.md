@@ -1,5 +1,42 @@
 # Waypost - Changelog
 
+## Release Notes v0.15.0
+
+**Version:** 0.15.0
+**Release Date:** December 28, 2026
+**Focus:** Hongwen chat first-token latency: KB retrieval moves to a stored pgvector column with an HNSW index (~0.03s vs ~0.87s), text turns embed once and share the vector between triage and KB, input moderation overlaps the embedding, a `reembed_triage_playbooks` command repairs playbook vectors after the embedding-model swap, and both chat surfaces show typing dots with progressive hints. MINOR because the release adds a migration (`hongwen/0013`).
+
+---
+
+### Highlights
+
+1. **KB retrieval ~30x faster.** `KBChunk` gains a stored generated `embedding_vec vector(1536)` column (via an IMMUTABLE pad function so short/empty legacy rows still fit) with an HNSW cosine index; `_search_postgres` orders by it directly. Prod timing: 0.027s vs 0.87s per query.
+2. **No more double embedding.** Plain-text turns embed the query once and reuse the vector for the triage playbook pre-filter and the KB search.
+3. **Moderation overlaps the embedding.** Input moderation runs on a worker thread concurrent with the query embedding; the verdict is still joined before persisting, so blocked input remains a plain JSON 400 with nothing stored.
+4. **Triage pre-filter repairable after the embedding swap.** `python manage.py reembed_triage_playbooks` recomputes playbook embeddings with the current model (the v0.13.2 embedding swap left them in an old vector space; run it once on prod after deploy).
+5. **Loading hints in chat.** The PC console and the mini program show typing dots with progressive hints (identify request -> search knowledge base -> thinking); streaming turns emit a `status` SSE event before deltas.
+
+### Delivered Scope (Hongwen chat latency)
+
+- `hongwen/migrations/0013_kbchunk_vector_index.py`: PG-only `hongwen_kbchunk_pad_vector` + generated `embedding_vec vector(1536)` + `kbchunk_embedding_vec_hnsw` HNSW index + ANALYZE; reversible; SQLite noop.
+- `hongwen/services/kb/vector_store.py`: `_search_postgres` reads `c.embedding_vec` (no per-row jsonb->vector cast).
+- `hongwen/services/chat.py` + `admin_chat.py`: `_text_query_vector` (one embed per text turn), `_start_moderation`/`_join_moderation` thread overlap; `run_triage_turn`/`start_or_advance`/`match_playbook` accept a preset vector; `prepare_reply_generation(preset_query_vector=)`.
+- `hongwen/management/commands/reembed_triage_playbooks.py`.
+- `hongwen/services/sse.py`: streaming turns emit a `status` event (`正在思考……`) after `start`; fixed triage/identification streams unchanged.
+- `templates/hongwen/chatbot.html`: typing dots + rotating hints, replaced by the first delta; regenerate also shows loading.
+- `hongwen-miniprogram/utils/api.js` (`onStatus`), `pages/chat/chat.js` (pending row + hint timer), `components/message-list/*` (typing dots), tests in `utils/api.test.js`.
+
+### Migration Files Added
+
+1. `hongwen/migrations/0013_kbchunk_vector_index.py` - generated vector column + HNSW index + pad function; drops cleanly on reverse.
+
+### Validation
+
+- PR #234 CI: Django checks + tests (PostgreSQL), ruff, mini-program lint + vitest (141 passed incl. new `status` dispatch test); full local suite 1362 with only the 5 known local `pytesseract` OCR errors.
+- Prod-validated via rolled-back transactions: DDL (pad function 3-dim/empty/1536 rows, HNSW build 2.3s) and indexed query timing 0.027s vs 0.87s.
+
+---
+
 ## Release Notes v0.14.0
 
 **Version:** 0.14.0
