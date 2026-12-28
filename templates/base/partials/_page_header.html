@@ -10,7 +10,7 @@
     {% if page_actions %}
     <div class="wp-page-header__actions">
         {% for action in page_actions %}
-        <a href="{{ action.url }}" class="btn {{ action.style|default:'btn-outline-secondary' }}">
+        <a href="{{ action.url }}" class="btn {{ action.style|default:'btn-secondary' }}">
             {% if action.icon %}<i class="fas {{ action.icon }}"></i> {% endif %}{{ action.label }}
         </a>
         {% endfor %}

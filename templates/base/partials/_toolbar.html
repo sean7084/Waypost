@@ -3,7 +3,7 @@
 {% if toolbar_actions %}
 <div class="wp-toolbar">
     {% for action in toolbar_actions %}
-    <a href="{{ action.url }}" class="btn {{ action.style|default:'btn-outline-secondary' }}">
+    <a href="{{ action.url }}" class="btn {{ action.style|default:'btn-secondary' }}">
         {% if action.icon %}<i class="fas {{ action.icon }}"></i> {% endif %}{{ action.label }}
     </a>
     {% endfor %}

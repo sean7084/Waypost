@@ -45,7 +45,7 @@ See [`docs/DESIGN_SYSTEM.md`](../docs/DESIGN_SYSTEM.md).
 - [ ] No decorative gradients behind text or controls
 - [ ] Top nav stays on a single row (priority+ overflow verified at narrow widths)
 - [ ] Mini program kept in sync (tokens regenerated; `app.json` colours match tokens)
-- [ ] Ran `python scripts/build_design_tokens.py --check` and `python manage.py test tests.test_design_system`
+- [ ] Ran `python scripts/build_design_tokens.py --check` and `python manage.py test tests.test_design_system tests.test_design_nav_layout`
 - [ ] Attached before/after screenshots at ~360px and ~1440px widths
 
 ## Related Issues

@@ -88,6 +88,11 @@ python manage.py test --keepdb                 # reuse the test DB between runs 
 python manage.py test -v 2                     # per-test names
 ```
 
+`tests/test_design_nav_layout.py` (design-system rule 5, real Chromium via
+Playwright) skips when Playwright is not installed so the suite still runs
+locally; CI installs it (`python -m playwright install --with-deps chromium`)
+and treats a missing install as an error, so the gate can never silently skip.
+
 ### Equivalent runner — pytest
 
 ```bash

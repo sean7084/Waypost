@@ -242,8 +242,9 @@ joined buttons, bare siblings or unlabelled icons at the same time:
 
 ## 9. Hard rules (enforced in CI)
 
-These are checked by `tests/test_design_system.py` (runs in the required backend
-CI job) and by mini program `stylelint`:
+These are checked by `tests/test_design_system.py` and
+`tests/test_design_nav_layout.py` (real Chromium layout checks) — both run in
+the required backend CI job — and by mini program `stylelint`:
 
 1. **No raw colour literals** in the CSS of any web template (`<style>` blocks
    and `style=""` attributes), in `static/css/*.css`, or in `*.wxss` — outside the
@@ -254,9 +255,14 @@ CI job) and by mini program `stylelint`:
    colours must match `tokens.json`.
 3. **No opacity-hidden controls** — `.btn` / `.wp-btn` must not be styled with
    `opacity: 0` (or hidden-until-hover) for essential actions.
-4. **No outline-on-gradient** — page-header partials must not use `btn-outline-*`,
-   and chrome must not use decorative `linear-gradient(...)` backgrounds.
-5. **Single-row nav** — the top bar must not wrap to two lines (priority+ overflow).
+4. **No outline-on-gradient** — page-header partials must not use `btn-outline-*`
+   (enforced by `test_page_header_partials_avoid_outline_buttons`), and chrome
+   must not use decorative `linear-gradient(...)` backgrounds (enforced by
+   `test_no_decorative_gradients_in_templates`).
+5. **Single-row nav** — the top bar must not wrap to two lines (priority+
+   overflow). Enforced by `tests/test_design_nav_layout.py`, which renders the
+   app in headless Chromium at 360/992/1024/1280/1440px and asserts the bar
+   stays `--wp-nav-height` tall and overflowed items stay reachable from "More".
 
 If a rule blocks legitimate work, raise it and update this document plus the check
 together — do not silently bypass it.
@@ -267,7 +273,10 @@ together — do not silently bypass it.
 
 1. Read this document and reuse tokens/components before writing new CSS.
 2. New visual value → add it to `tokens.json`, regenerate, use the token.
-3. Verify locally at 360px and 1440px+, and check the mini program if it touches
+3. Run the CI gates locally (once: `pip install -r requirements-dev.txt &&
+   python -m playwright install chromium`):
+   `python manage.py test tests.test_design_system tests.test_design_nav_layout`.
+4. Verify locally at 360px and 1440px+, and check the mini program if it touches
    shared surfaces.
-4. Complete the "Design System Conformance" section of the PR template and attach
+5. Complete the "Design System Conformance" section of the PR template and attach
    before/after screenshots.

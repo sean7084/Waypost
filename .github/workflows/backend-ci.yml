@@ -74,6 +74,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
+      # Chromium for tests/test_design_nav_layout.py (design-system rule 5).
+      # The pip package ships no browser; --with-deps adds its system libraries.
+      - name: Install Playwright Chromium
+        run: python -m playwright install --with-deps chromium
+
       - name: Django system checks
         run: python manage.py check
 
@@ -89,10 +94,12 @@ jobs:
 
       # `coverage report` enforces the fail_under floor from pyproject.toml, so a
       # coverage regression fails the build. See docs/TESTING.md for the ratchet.
-      # This step also runs tests/test_design_system.py, the design-system
-      # conformance gate (token drift, banned gradients/opacity, hex-free core
-      # files). Because it lives in this required, always-run job, UI guardrails
-      # are enforced on every PR without a separate required check.
+      # This step also runs the design-system conformance gates:
+      # tests/test_design_system.py (token drift, banned gradients/opacity,
+      # hex-free core files) and tests/test_design_nav_layout.py (rule 5,
+      # single-row nav verified in real Chromium). Because they live in this
+      # required, always-run job, UI guardrails are enforced on every PR
+      # without a separate required check.
       - name: Run tests with coverage
         run: |
           python -m coverage run manage.py test

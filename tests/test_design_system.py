@@ -7,13 +7,16 @@ historical UI regressions from returning:
 
   * token drift between `tokens.json` and the generated CSS/WXSS + app.json
   * decorative gradients behind content
+  * outline buttons in page-header partials (rule 4)
   * references to CSS variables that no longer exist
   * the retired olive brand colour leaking back into the chrome
   * buttons hidden with `opacity: 0`
   * raw hex colours in the shared/core design-system files
 
 The checks are intentionally static (read files, regex) so they need no database
-and run in well under a second.
+and run in well under a second. Rule 5 (single-row nav) needs a real layout
+engine and lives in the sibling module `tests/test_design_nav_layout.py`
+(Playwright/Chromium, same required CI job).
 """
 import importlib.util
 import json
@@ -178,6 +181,20 @@ class TemplateHygieneTests(SimpleTestCase):
         self.assertEqual(
             offenders, [],
             "Decorative gradients are banned in web UI (use solid token colours): "
+            + ", ".join(offenders),
+        )
+
+    def test_page_header_partials_avoid_outline_buttons(self):
+        """Rule 4: header/toolbar actions default to filled btn-secondary;
+        btn-outline-* on coloured headers caused the invisible-button bug.
+        Row actions (§6.4) legitimately use btn-outline-* and are out of scope."""
+        offenders = [
+            name for name in ("_page_header.html", "_toolbar.html")
+            if re.search(r"btn-outline", _read(TEMPLATES_DIR / "base" / "partials" / name))
+        ]
+        self.assertEqual(
+            offenders, [],
+            "Page-header partials must not use btn-outline-* (docs/DESIGN_SYSTEM.md rule 4): "
             + ", ".join(offenders),
         )
 

@@ -31,3 +31,7 @@ pyinstaller==6.22.3
 
 # Print agent system-tray UI (bundled into the exe)
 pystray==0.19.5
+
+# Real-browser layout gate for design-system rule 5 (tests/test_design_nav_layout.py).
+# Browser binary installs separately: python -m playwright install chromium
+playwright==1.66.1
