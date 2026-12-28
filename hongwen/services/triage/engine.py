@@ -136,16 +136,16 @@ def _match_python(query_vec: List[float], customer_ids, threshold: float) -> Opt
     return best
 
 
-def match_playbook(*, query: str, customer_id: Optional[int] = None, threshold: float = MATCH_THRESHOLD, customer_ids=None) -> Optional[Tuple[TriagePlaybook, float]]:
+def match_playbook(*, query: str, customer_id: Optional[int] = None, threshold: float = MATCH_THRESHOLD, customer_ids=None, query_vector=None) -> Optional[Tuple[TriagePlaybook, float]]:
     """Vector pre-filter: closest active playbook above threshold, else None."""
-    if not (query or '').strip():
+    if query_vector is None and not (query or '').strip():
         return None
     if customer_ids is None:
         customer_ids = Company.kb_scope_ids(customer_id)
     if not _active_playbooks(customer_id=None, customer_ids=customer_ids):
         return None
     try:
-        query_vec = embed_query(query)
+        query_vec = query_vector if query_vector is not None else embed_query(query)
     except Exception:
         return None
 
@@ -376,7 +376,7 @@ def _advance(*, session: TriageSession, user_text: str, quick_value: Optional[st
     return render_step(playbook=playbook, step=next_step, status=status)
 
 
-def start_or_advance(*, user, session_id: str, user_text: str, quick_value: Optional[str] = None) -> Optional[TriageTurn]:
+def start_or_advance(*, user, session_id: str, user_text: str, quick_value: Optional[str] = None, query_vector=None) -> Optional[TriageTurn]:
     """Route a chat turn through triage; None means fall back to normal RAG chat."""
     session = _get_session(user=user, session_id=session_id)
     # A tapped quick-reply always belongs to the current flow (even after a terminal
@@ -386,7 +386,7 @@ def start_or_advance(*, user, session_id: str, user_text: str, quick_value: Opti
 
     customer_id = _customer_id(user)
     customer_ids = Company.kb_scope_ids(customer_id)
-    candidate = match_playbook(query=user_text, customer_id=customer_id, customer_ids=customer_ids)
+    candidate = match_playbook(query=user_text, customer_id=customer_id, customer_ids=customer_ids, query_vector=query_vector)
     if not candidate:
         return None
 

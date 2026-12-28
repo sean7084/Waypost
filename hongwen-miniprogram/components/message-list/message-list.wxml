@@ -9,10 +9,20 @@
       <view class="stack">
         <view class="bubble {{item.role === 'user' ? 'bubble-user' : 'bubble-assistant'}}">
           <block wx:if="{{item.type === 'text'}}">
-            <text class="text">{{item.content}}</text>
-            <view wx:if="{{item.role === 'assistant' && item.content}}" class="ai-generated-row">
-              <text class="ai-generated-tag">AI生成</text>
+            <view wx:if="{{item.pending}}" class="typing">
+              <view class="typing-dots">
+                <view class="typing-dot"></view>
+                <view class="typing-dot"></view>
+                <view class="typing-dot"></view>
+              </view>
+              <text class="typing-hint">{{item.statusHint}}</text>
             </view>
+            <block wx:else>
+              <text class="text">{{item.content}}</text>
+              <view wx:if="{{item.role === 'assistant' && item.content}}" class="ai-generated-row">
+                <text class="ai-generated-tag">AI生成</text>
+              </view>
+            </block>
           </block>
 
           <block wx:elif="{{item.type === 'image'}}">

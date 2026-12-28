@@ -36,6 +36,29 @@
         border: 1px solid var(--wp-color-border);
         color: var(--wp-color-text);
     }
+    .wq-typing {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--wp-space-2);
+        color: var(--wp-color-text-muted);
+    }
+    .wq-typing-dots {
+        display: inline-flex;
+        gap: 4px;
+    }
+    .wq-typing-dots span {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--wp-color-text-muted);
+        animation: wq-typing-pulse 1.2s ease-in-out infinite;
+    }
+    .wq-typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .wq-typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes wq-typing-pulse {
+        0%, 100% { opacity: 0.35; transform: scale(0.85); }
+        50% { opacity: 1; transform: scale(1); }
+    }
     .wq-msg-sources {
         font-size: var(--wp-font-size-xs);
         color: var(--wp-color-text-muted);
@@ -307,8 +330,43 @@
         noMetadata: "{% trans 'No metadata yet.' %}",
         pickerPlaceholder: "{% trans 'Type to filter users' %}",
         pickerNoResults: "{% trans 'No matching users' %}",
-        audioNoTranscript: "{% trans 'Voice message (no transcript)' %}"
+        audioNoTranscript: "{% trans 'Voice message (no transcript)' %}",
+        hintUnderstanding: "{% trans 'Understanding your request...' %}",
+        hintSearching: "{% trans 'Searching the knowledge base...' %}",
+        hintThinking: "{% trans 'Thinking...' %}"
     };
+    var LOADING_HINTS = [MSG.hintUnderstanding, MSG.hintSearching, MSG.hintThinking];
+
+    function loadingMarkup(hint) {
+        return '<span class="wq-typing"><span class="wq-typing-dots"><span></span><span></span><span></span></span>'
+            + '<span class="wq-typing-hint">' + escapeHtml(hint || LOADING_HINTS[0]) + '</span></span>';
+    }
+
+    function setLoadingHint(element, hint) {
+        var hintNode = element && element.querySelector('.wq-typing-hint');
+        if (hintNode) { hintNode.textContent = hint || LOADING_HINTS[0]; }
+    }
+
+    function stopLoading(element) {
+        if (element && element._wqLoading) {
+            clearInterval(element._wqLoading.timer);
+            element._wqLoading = null;
+        }
+    }
+
+    function startLoading(element) {
+        stopLoading(element);
+        var body = element.querySelector('.wq-msg-body');
+        if (!body) { return; }
+        body.innerHTML = loadingMarkup(LOADING_HINTS[0]);
+        var state = { step: 0, timer: null };
+        state.timer = setInterval(function () {
+            state.step = Math.min(state.step + 1, LOADING_HINTS.length - 1);
+            setLoadingHint(element, LOADING_HINTS[state.step]);
+        }, 1300);
+        element._wqLoading = state;
+        scrollDown();
+    }
 
     var stream = document.getElementById('wq-chat-stream');
     var input = document.getElementById('wq-input');
@@ -394,6 +452,7 @@
     }
 
     function updateMessageElement(element, text, meta, media) {
+        stopLoading(element);
         var body = element.querySelector('.wq-msg-body');
         if (media && media.content) {
             var content = media.content;
@@ -625,6 +684,14 @@
                 showStatus('warning', MSG.streaming);
                 return;
             }
+            if (eventName === 'status') {
+                if (element._wqLoading) {
+                    clearInterval(element._wqLoading.timer);
+                    element._wqLoading.timer = null;
+                }
+                setLoadingHint(element, payload && payload.text);
+                return;
+            }
             if (eventName === 'delta') {
                 accumulated += String(payload.text || '');
                 updateMessageElement(element, accumulated, null);
@@ -680,6 +747,7 @@
         syncComposerState();
 
         var element = appendMessage('assistant', '', null);
+        startLoading(element);
         var content = qr ? { text: text, quick_value: qr.value } : { text: text };
         try {
             await postStream(STREAM_URL, { session_id: composerSessionId, type: 'text', content: content }, element, null, null);
@@ -701,6 +769,7 @@
         showStatus('warning', MSG.regenerating);
         isStreaming = true;
         syncComposerState();
+        startLoading(element);
         try {
             var ok = await postStream(REGEN_URL, { session_id: composerSessionId }, element, previousText, previousMeta);
             if (ok) { showStatus('success', MSG.regenerated); }

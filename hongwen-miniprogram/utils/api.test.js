@@ -288,6 +288,27 @@ describe('streaming lifecycle', () => {
     expect(result.meta.quick_replies).toEqual([{ label_zh: '已解决', value: 'resolved' }]);
   });
 
+  it('relays the status hint event through onStatus', async () => {
+    const chunks = [
+      frame('start', { session_id: 's1' }),
+      frame('status', { text: '正在思考……' }),
+      frame('delta', { text: '好' }),
+      frame('final', { reply: '好', session_id: 's1', meta: {} }),
+      frame('done', { session_id: 's1' }),
+    ];
+    const mock = createWxMock({ chunks });
+    globalThis.wx = mock.wx;
+    const statuses = [];
+    const result = await api.streamChatReply({
+      type: 'text',
+      content: { text: 'hi' },
+      sessionId: 's0',
+      onStatus: (p) => statuses.push(p),
+    });
+    expect(statuses).toEqual([{ text: '正在思考……' }]);
+    expect(result.reply).toBe('好');
+  });
+
   it('synthesizes a done callback when the server omits it', async () => {
     const mock = createWxMock({
       chunks: [frame('start', { session_id: 's' }), frame('final', { reply: 'ok', session_id: 's' })],

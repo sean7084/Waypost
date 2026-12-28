@@ -530,21 +530,22 @@ class ChatStreamTests(_CustomerAPIMixin, TransactionTestCase):
             self.assertEqual(res['X-Accel-Buffering'], 'no')
             frames = _consume_sse(res)
 
-        self.assertEqual([name for name, _ in frames], ['start', 'delta', 'delta', 'final', 'done'])
+        self.assertEqual([name for name, _ in frames], ['start', 'status', 'delta', 'delta', 'final', 'done'])
         start = frames[0][1]
+        self.assertEqual(frames[1][1], {'text': '正在思考……'})
         self.assertIn('session_id', start)
         self.assertTrue(start['session_id'].startswith('sess_'))
         self.assertEqual(start['meta']['used_knowledge_base'], True)
         self.assertEqual(start['meta']['knowledge_sources'], ['manual.pdf'])
         self.assertEqual(start['meta']['model_primary'], 'dashscope/qwen-test')
         self.assertEqual(start['meta']['model_fallback'], 'dashscope/qwen-backup')
-        self.assertEqual(frames[1][1], {'text': '你好'})
-        self.assertEqual(frames[2][1], {'text': '世界'})
-        final = frames[3][1]
+        self.assertEqual(frames[2][1], {'text': '你好'})
+        self.assertEqual(frames[3][1], {'text': '世界'})
+        final = frames[4][1]
         self.assertEqual(final['reply'], '你好世界')
         self.assertEqual(final['session_id'], start['session_id'])
         self.assertEqual(final['meta']['model_used'], 'dashscope/qwen-test')
-        self.assertEqual(frames[4][1], {'session_id': start['session_id']})
+        self.assertEqual(frames[5][1], {'session_id': start['session_id']})
         self.assertEqual(deltas.call_args.kwargs['temperature'], 0.2)
         self.assertFalse(deltas.call_args.kwargs['regenerate'])
 
@@ -569,8 +570,8 @@ class ChatStreamTests(_CustomerAPIMixin, TransactionTestCase):
              mock.patch('hongwen.services.sse.stream_reply_deltas', side_effect=_fake_deltas), \
              mock.patch.object(moderation, 'check_text', side_effect=_check):
             frames = _consume_sse(self._post_stream())
-        self.assertEqual([name for name, _ in frames], ['start', 'delta', 'delta', 'final', 'done'])
-        final = frames[3][1]
+        self.assertEqual([name for name, _ in frames], ['start', 'status', 'delta', 'delta', 'final', 'done'])
+        final = frames[4][1]
         self.assertNotEqual(final['reply'], '你好世界')
         self.assertEqual(final['meta']['content_moderation'], 'replaced')
         stored = Message.objects.filter(session_id=final['session_id'], role='assistant').first()
@@ -588,6 +589,7 @@ class ChatStreamTests(_CustomerAPIMixin, TransactionTestCase):
             iterator = iter(res.streaming_content)
             start_frame = next(iterator)  # start
             self.assertIn(b'event: start', start_frame)
+            next(iterator)  # status
             next(iterator)  # first delta
             # The WSGI server closes the response when the client goes away;
             # that throws GeneratorExit into the suspended generator.
@@ -608,7 +610,7 @@ class ChatStreamTests(_CustomerAPIMixin, TransactionTestCase):
         with mock.patch('hongwen.services.chat.prepare_reply_generation', return_value=_preparation()), \
              mock.patch('hongwen.services.sse.stream_reply_deltas', side_effect=_broken_deltas):
             frames = _consume_sse(self._post_stream())
-        self.assertEqual([name for name, _ in frames], ['start', 'delta'])
+        self.assertEqual([name for name, _ in frames], ['start', 'status', 'delta'])
         stored = Message.objects.filter(user=self.user, role='assistant').first()
         self.assertEqual(json.loads(stored.content)['text'], '第一段')
 
@@ -620,9 +622,9 @@ class ChatStreamTests(_CustomerAPIMixin, TransactionTestCase):
         with mock.patch('hongwen.services.chat.prepare_reply_generation', return_value=_preparation()), \
              mock.patch('hongwen.services.sse.stream_reply_deltas', side_effect=_broken_deltas):
             frames = _consume_sse(self._post_stream())
-        self.assertEqual([name for name, _ in frames], ['start', 'error'])
-        self.assertEqual(frames[1][1]['detail'], 'provider down')
-        self.assertIn('session_id', frames[1][1])
+        self.assertEqual([name for name, _ in frames], ['start', 'status', 'error'])
+        self.assertEqual(frames[2][1]['detail'], 'provider down')
+        self.assertIn('session_id', frames[2][1])
         self.assertFalse(Message.objects.filter(user=self.user, role='assistant').exists())
 
     def test_sse_triage_branch_three_frames_no_delta(self):
@@ -671,9 +673,9 @@ class ChatStreamTests(_CustomerAPIMixin, TransactionTestCase):
                 format='json',
             )
             frames = _consume_sse(res)
-        self.assertEqual([name for name, _ in frames], ['start', 'delta', 'delta', 'final', 'done'])
+        self.assertEqual([name for name, _ in frames], ['start', 'status', 'delta', 'delta', 'final', 'done'])
         self.assertTrue(frames[0][1]['meta']['regenerated'])
-        self.assertTrue(frames[3][1]['meta']['regenerated'])
+        self.assertTrue(frames[4][1]['meta']['regenerated'])
         self.assertEqual(deltas.call_args.kwargs['temperature'], 0.45)
         self.assertTrue(deltas.call_args.kwargs['regenerate'])
         self.assertFalse(Message.objects.filter(id=assistant.id).exists())

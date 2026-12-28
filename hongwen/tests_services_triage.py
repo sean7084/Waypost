@@ -170,6 +170,14 @@ class MatchAndAnswerTests(_TriageMixin, TestCase):
     def test_match_playbook_empty_query(self):
         self.assertIsNone(engine.match_playbook(query='   ', customer_id=self.customer.id))
 
+    def test_match_playbook_uses_preset_vector_without_embedding(self):
+        vec = triage_vector('设备上不了网')
+        with mock.patch.object(engine, 'embed_query') as emb:
+            result = engine.match_playbook(
+                query='设备上不了网', customer_id=self.customer.id, query_vector=vec)
+        self.assertIsNotNone(result)
+        emb.assert_not_called()
+
     def test_extract_answer_local_value(self):
         step = TriageStep.objects.get(playbook__slug='no-internet', step_index=1)
         self.assertEqual(engine.extract_answer(step=step, user_text='connected'), 'connected')
