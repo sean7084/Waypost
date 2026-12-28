@@ -1,5 +1,22 @@
 # Waypost - Changelog
 
+## Release Notes v0.13.5
+
+**Version:** 0.13.5
+**Release Date:** December 28, 2026
+**Focus:** the print agent exe is rebuilt on Python 3.12.16 and the `start_agent.bat` source launcher is removed — the agent now ships only as the frozen tray exe the download endpoint serves. No migrations (PATCH).
+
+---
+
+### Delivered Scope (print agent)
+
+- `runtime/print_agent/waypost-print-agent.exe`: rebuilt with the 3.12.16 venv (`printers/agent/build_exe.py`, PyInstaller 6.22.3); the archive bundles `python312.dll` (the previous binary was built on the old dev interpreter).
+- `printers/agent/start_agent.bat`: **deleted**. It launched the source with `pyw -3`, i.e. the system launcher's default Python (3.14 on the dev box), bypassing the project's 3.12.16 venv. The supported path is the downloaded exe (the agent's HKCU Run autostart entry never referenced the bat).
+- Agent-missing hint (`templates/deliveries/detail.html` + `locale/zh_CN/LC_MESSAGES/django.po`): no longer tells users to run `start_agent.bat`; it says to download and run the print agent instead.
+- Docs: `printers/agent/build_exe.py` docstring and `docs/RELEASE_PROCEDURE.md` now call the exe git-tracked (it is committed and served from the checkout, not git-ignored).
+
+---
+
 ## Release Notes v0.13.4
 
 **Version:** 0.13.4

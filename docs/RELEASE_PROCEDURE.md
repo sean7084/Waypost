@@ -240,8 +240,8 @@ python manage.py test
 `makemigrations --check --dry-run` failing means **uncommitted model changes exist** — migrations were not generated and committed. Fix before releasing; never let the server generate them (§6.3).
 
 **Print agent exe (releases that touch `printers/`):** build the Windows tray agent
-so the download endpoint serves the new binary (the exe is git-ignored and lives only on
-the server host):
+so the download endpoint serves the new binary (the exe is git-tracked; it is committed
+and served from the checkout):
 
 ```bash
 python printers/agent/build_exe.py   # -> runtime/print_agent/waypost-print-agent.exe
