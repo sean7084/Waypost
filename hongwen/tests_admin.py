@@ -754,9 +754,9 @@ class AdminChatTests(TestCase):
         self.assertEqual(response['Content-Type'], 'text/event-stream')
         self.assertEqual(response['Cache-Control'], 'no-cache')
         self.assertEqual(response['X-Accel-Buffering'], 'no')
-        self.assertEqual([event for event, _ in frames], ['start', 'delta', 'delta', 'final', 'done'], frames)
-        self.assertEqual(frames[1][1]['text'], 'Hello')
-        final = frames[3][1]
+        self.assertEqual([event for event, _ in frames], ['start', 'status', 'delta', 'delta', 'final', 'done'], frames)
+        self.assertEqual(frames[2][1]['text'], 'Hello')
+        final = frames[4][1]
         self.assertEqual(final['reply'], 'Hello world')
         self.assertEqual(final['meta']['model_used'], 'test/primary')
         messages = list(Message.objects.filter(session_id=final['session_id']).order_by('id'))
@@ -795,8 +795,8 @@ class AdminChatTests(TestCase):
             response = self._post_json(reverse('hongwen:chat_regenerate_stream'), {'session_id': session.session_id})
             frames = _sse_frames(response)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([event for event, _ in frames], ['start', 'delta', 'final', 'done'], frames)
-        final = frames[2][1]
+        self.assertEqual([event for event, _ in frames], ['start', 'status', 'delta', 'final', 'done'], frames)
+        final = frames[3][1]
         self.assertEqual(final['reply'], 'New reply')
         self.assertTrue(final['meta']['regenerated'])
         self.assertFalse(Message.objects.filter(pk=old_reply.pk).exists())

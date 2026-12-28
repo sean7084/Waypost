@@ -411,6 +411,15 @@ Page({
     this.setData({ [`messages[${index}].content`]: content, scrollIntoView: `m_${index}` });
   },
 
+  setMessagePending(messageId, pending, hint) {
+    const index = this.messageIndex(messageId);
+    if (index === -1) return;
+    this.setData({
+      [`messages[${index}].pending`]: Boolean(pending),
+      [`messages[${index}].statusHint`]: hint || '',
+    });
+  },
+
   setMessageMeta(messageId, meta) {
     const index = this.messageIndex(messageId);
     if (index === -1) return;
@@ -731,6 +740,13 @@ Page({
 
     const previousReplyText = this.assistantReplyText(message);
     this.clearSpeechCache(id);
+    const hints = ['正在识别您的需求……', '正在检索知识库……', '正在思考……'];
+    let hintStep = 0;
+    this.setMessagePending(id, true, hints[0]);
+    const hintTimer = setInterval(() => {
+      hintStep = Math.min(hintStep + 1, hints.length - 1);
+      this.setMessagePending(id, true, hints[hintStep]);
+    }, 1300);
     this.setData({ sending: true });
     this.syncMessageUi();
     let finalPayload = null;
@@ -743,13 +759,20 @@ Page({
           if (payload && payload.session_id) this.setData({ currentSessionId: payload.session_id });
           this.setMessageContent(id, '');
         },
+        onStatus: (payload) => {
+          if (payload && payload.text) this.setMessagePending(id, true, String(payload.text));
+        },
         onDelta: (payload) => {
           const delta = payload && payload.text != null ? String(payload.text) : '';
-          if (delta) this.setMessageContent(id, this.getMessageContent(id) + delta);
+          if (delta) {
+            this.setMessagePending(id, false, '');
+            this.setMessageContent(id, this.getMessageContent(id) + delta);
+          }
         },
         onFinal: (payload) => {
           finalPayload = payload || finalPayload;
           if (payload && payload.session_id) this.setData({ currentSessionId: payload.session_id });
+          this.setMessagePending(id, false, '');
           const finalText = api.extractReplyText(payload) || this.getMessageContent(id);
           if (finalText) this.setMessageContent(id, finalText);
           this.setMessageMeta(id, payload && payload.meta);
@@ -762,11 +785,13 @@ Page({
       toast(replyText.trim() === previousReplyText.trim() ? '已重答，结果相近' : '已重新生成');
       return true;
     } catch (error) {
+      this.setMessagePending(id, false, '');
       this.setMessageContent(id, previousReplyText);
       this.clearSpeechCache(id);
       toast((error && error.message) || '重答失败');
       return false;
     } finally {
+      clearInterval(hintTimer);
       this.setData({ sending: false });
       this.syncMessageUi();
     }
@@ -800,6 +825,13 @@ Page({
 
     const assistantMessageId = nextId();
     this.appendMessage({ id: assistantMessageId, role: 'assistant', type: 'text', content: '' });
+    const hints = ['正在识别您的需求……', '正在检索知识库……', '正在思考……'];
+    let hintStep = 0;
+    this.setMessagePending(assistantMessageId, true, hints[0]);
+    const hintTimer = setInterval(() => {
+      hintStep = Math.min(hintStep + 1, hints.length - 1);
+      this.setMessagePending(assistantMessageId, true, hints[hintStep]);
+    }, 1300);
     this.setData({ sending: true });
     this.syncMessageUi();
     let finalPayload = null;
@@ -812,27 +844,37 @@ Page({
         onStart: (payload) => {
           if (payload && payload.session_id) this.setData({ currentSessionId: payload.session_id });
         },
+        onStatus: (payload) => {
+          if (payload && payload.text) this.setMessagePending(assistantMessageId, true, String(payload.text));
+        },
         onDelta: (payload) => {
           const delta = payload && payload.text != null ? String(payload.text) : '';
-          if (delta) this.setMessageContent(assistantMessageId, this.getMessageContent(assistantMessageId) + delta);
+          if (delta) {
+            this.setMessagePending(assistantMessageId, false, '');
+            this.setMessageContent(assistantMessageId, this.getMessageContent(assistantMessageId) + delta);
+          }
         },
         onFinal: (payload) => {
           finalPayload = payload || finalPayload;
           if (payload && payload.session_id) this.setData({ currentSessionId: payload.session_id });
+          this.setMessagePending(assistantMessageId, false, '');
           const finalText = api.extractReplyText(payload) || this.getMessageContent(assistantMessageId);
           if (finalText) this.setMessageContent(assistantMessageId, finalText);
           this.setMessageMeta(assistantMessageId, payload && payload.meta);
         },
         onError: (payload) => {
+          this.setMessagePending(assistantMessageId, false, '');
           console.error('[hongwen] stream error frame', payload);
         },
       });
     } catch (error) {
       console.error('[hongwen] stream failed', error);
+      this.setMessagePending(assistantMessageId, false, '');
       if (!this.getMessageContent(assistantMessageId)) this.removeMessage(assistantMessageId);
       toast((error && error.message) || '发送失败');
       finalPayload = null;
     } finally {
+      clearInterval(hintTimer);
       this.setData({ sending: false });
       this.syncMessageUi();
     }

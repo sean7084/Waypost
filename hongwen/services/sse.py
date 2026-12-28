@@ -84,6 +84,7 @@ def chat_event_stream(
     completed = False
     try:
         yield sse_event('start', {'session_id': session_id, 'meta': start_meta})
+        yield sse_event('status', {'text': '正在思考……'})
 
         for delta_text, streamed_model in stream_reply_deltas(
             preparation=preparation, regenerate=regenerate, temperature=temperature,

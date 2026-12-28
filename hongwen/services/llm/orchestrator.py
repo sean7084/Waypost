@@ -539,7 +539,7 @@ def _extract_stream_text_delta(chunk: Dict[str, Any]) -> str:
     return ''
 
 
-def prepare_reply_generation(*, user, new_message: Message, session_id: Optional[str]) -> ReplyPreparation:
+def prepare_reply_generation(*, user, new_message: Message, session_id: Optional[str], preset_query_vector=None) -> ReplyPreparation:
     profile = _learning_profile(user)
     user_profile = {
         'weak_points': profile.weak_points if profile else '{}',
@@ -557,7 +557,7 @@ def prepare_reply_generation(*, user, new_message: Message, session_id: Optional
             user, new_message.type, message_content, temp_files,
         )
 
-        query_vector: Optional[List[float]] = None
+        query_vector: Optional[List[float]] = preset_query_vector
         if has_images:
             image_paths = list((latest_input.get('images') or {}).get('file_paths') or [])
             query_vector = _embed_image_query(image_paths, kb_query_text)

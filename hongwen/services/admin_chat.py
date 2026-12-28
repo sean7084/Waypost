@@ -32,10 +32,12 @@ from hongwen.services.chat import (
     ChatSessionNotFound,
     StreamTurn,
     _check_regenerate_message_id,
+    _join_moderation,
+    _start_moderation,
+    _text_query_vector,
     ensure_chat_session,
     extract_user_input_text,
     list_chat_session_summaries,
-    moderate_user_input,
     persist_assistant_message,
     persist_user_message,
     resolve_regenerate_messages,
@@ -129,11 +131,14 @@ def prepare_admin_stream_turn(user, payload: Dict[str, Any]) -> StreamTurn:
     """
     session_id = ensure_chat_session(user, payload.get('session_id'))
     user_input_text = extract_user_input_text(payload)
-    moderate_user_input(user, user_input_text)
+    moderation_handle = _start_moderation(user, user_input_text)
+    query_vector = _text_query_vector(user_input_text, payload)
+    _join_moderation(moderation_handle)
     new_message = persist_user_message(user, payload, session_id)
 
     triage_turn = run_triage_turn(
         user, session_id=session_id, payload=payload, user_input_text=user_input_text,
+        query_vector=query_vector,
     )
     if triage_turn is not None:
         persist_assistant_message(
@@ -145,7 +150,7 @@ def prepare_admin_stream_turn(user, payload: Dict[str, Any]) -> StreamTurn:
             fixed_start_meta={'triage': triage_turn.meta.get('triage', {})},
         )
 
-    preparation = prepare_reply_generation(user=user, new_message=new_message, session_id=session_id)
+    preparation = prepare_reply_generation(user=user, new_message=new_message, session_id=session_id, preset_query_vector=query_vector)
     return StreamTurn(session_id=session_id, user_message=new_message, preparation=preparation)
 
 
