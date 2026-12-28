@@ -1,5 +1,44 @@
 # Waypost - Changelog
 
+## Release Notes v0.14.0
+
+**Version:** 0.14.0
+**Release Date:** December 28, 2026
+**Focus:** sectioned asset detail page (Overview / Parameters / Financial) with inspection-derived specs and a full-size photo viewer; the legacy `barcode`, `condition` and `current_location` asset fields are removed and label scanning resolves by asset number; design-system CI gates for page-header buttons and the single-row nav. MINOR because the release adds a migration (`assets/0019`).
+
+---
+
+### Highlights
+
+1. **Sectioned asset detail.** The asset page is split into Overview / Parameters / Financial Information cards (alongside Assignment and Maintenance history). Parameters shows the latest collected inspection device's CPU / RAM / storage / OS version / IP (only non-empty fields). Zone / Rack / Shelf appears only for IT Warehouse locations, "Assigned To" becomes "User", "Inspection Photos" becomes "Device Photos", and clicking a photo opens a modal with the full-size image instead of a new tab.
+2. **Legacy fields removed; scan by asset number.** `Asset.barcode`, `Asset.condition` and `Asset.current_location` are dropped; the mobile scan page and lookup API now resolve by `asset_number` (the value the printed label already encodes). Serializers, import/sample CSV, list filter/grouping, dashboard stats, inventory report, OMS receipt and the sample-asset command are cleaned of the removed fields.
+3. **Design-system gates in CI.** Rule 4 (page-header partials must not use `btn-outline-*`; defaults changed to filled `btn-secondary`) gets a static test, and rule 5 (single-row navigation) gets a headless-Chromium layout test across 360→1440px; CI installs Playwright Chromium so the gates cannot silently no-op.
+
+### Delivered Scope
+
+#### Asset detail & field cleanup
+- `templates/assets/asset_detail.html`: Overview / Parameters / Financial cards; `location.is_warehouse` gates the Zone / Rack / Shelf row; `User:` and `Device Photos` labels; `#photoViewerModal` full-size viewer; dead `Supplier:` row removed.
+- `assets/views.py` `AssetDetailView`: adds `latest_device` (latest device with `collected_at`, non-empty specs only).
+- `assets/models.py` + `assets/migrations/0019`: drop `barcode` (+ index), `condition`, `current_location`; `current_location` backfilled into the `Location` FK on a unique same-company name match before the drop; `AssetCondition` choices class kept (used by `AssetAssignment`).
+- `api/views.py`: `by_asset_number` action replaces `by_barcode`; `?barcode=` filter / search removed; API root docs updated. `templates/mobile/scan.html` points at the new route.
+- Cleaned: `api/serializers.py`, `assets/views.py` import + sample CSV + list filter + group key + dashboard stats, `oms/purchases/views.py` receipt assets, `assets/management/commands/create_sample_assets.py`, `templates/reports/asset_inventory.html`, `templates/assets/import_form.html`, `docs/API_GUIDE.md`.
+
+#### Design-system CI gates
+- Rule 4 static test over the two page-header partials and filled-`btn-secondary` defaults per `docs/DESIGN_SYSTEM.md` §6.1.
+- New `tests/test_design_nav_layout.py` renders the dashboard in headless Chromium at 360/992/1024/1280/1440px and asserts the bar stays `--wp-nav-height` tall, overflowed items reach "More", and the mobile hamburger keeps one row.
+- `.github/workflows/backend-ci.yml` installs Playwright Chromium in the required Django job; docs synced (`DESIGN_SYSTEM.md` §9/§10, `TESTING.md`, PR template).
+
+### Migration Files Added
+
+1. `assets/migrations/0019_remove_legacy_condition_barcode_current_location.py` - **one-way door**: drops three columns, rollback needs a DB restore.
+
+### Validation
+
+- PR #231: `assets.tests` 32 pass (17 new); targeted suites 118 pass; full suite 1357 with only the 11 known local-env failures. PR #230: design-system gates pass in CI (Playwright job).
+- Migration backfill verified on a planted legacy-only row; the three columns confirmed gone; `makemigrations --check --dry-run` clean; ruff clean.
+
+---
+
 ## Release Notes v0.13.5
 
 **Version:** 0.13.5
