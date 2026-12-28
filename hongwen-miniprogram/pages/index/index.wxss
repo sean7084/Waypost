@@ -28,16 +28,6 @@
   color: var(--wp-color-text);
 }
 
-.brand {
-  display: block;
-  margin-bottom: var(--wp-space-2);
-}
-
-.brand-sub {
-  display: block;
-  margin-bottom: var(--wp-space-4);
-}
-
 .scope-notice {
   margin-top: var(--wp-space-2);
 }

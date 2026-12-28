@@ -1,8 +1,12 @@
 <home-button />
 <view class="container">
   <view class="card">
-    <view class="title">签字确认 Signoff</view>
-    <view class="muted mt-1">提交后巡检将标记为已提交（不可再修改）。</view>
+    <view class="page-header">
+      <view class="page-header__titles">
+        <view class="page-header__title">签字确认 Signoff</view>
+        <view class="page-header__desc">提交后巡检将标记为已提交（不可再修改）。</view>
+      </view>
+    </view>
   </view>
 
   <!-- Merged confirmation: device counts per category + IT rating + WiFi badge. -->

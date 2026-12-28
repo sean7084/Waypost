@@ -2,13 +2,17 @@
 <home-button />
 <view class="container">
   <view class="card" wx:if="{{inspection}}">
-    <view class="row">
-      <view class="title">{{inspection.store_label}}</view>
-      <view class="tag">{{inspection.status_display}}</view>
-    </view>
-    <view class="muted mt-1">
-      {{inspection.inspection_date}} · 进度 {{inspection.completion_percentage}}%
-      ({{inspection.device_collected}}/{{inspection.device_total}})
+    <view class="page-header">
+      <view class="page-header__titles">
+        <view class="page-header__title">{{inspection.store_label}}</view>
+        <view class="page-header__desc">
+          {{inspection.inspection_date}} · 进度 {{inspection.completion_percentage}}%
+          ({{inspection.device_collected}}/{{inspection.device_total}})
+        </view>
+      </view>
+      <view class="page-header__actions">
+        <view class="tag">{{inspection.status_display}}</view>
+      </view>
     </view>
     <view wx:if="{{offline}}" class="tag tag-warn mt-2">离线模式</view>
     <view class="btn" bindtap="downloadOffline">下载离线数据</view>
