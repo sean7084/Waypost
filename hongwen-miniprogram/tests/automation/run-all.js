@@ -1,6 +1,6 @@
-// Orchestrator for the 13-item DevTools automator harness.
+// Orchestrator for the 14-item DevTools automator harness.
 //
-//   node tests/automation/run-all.js            # run all 13 items
+//   node tests/automation/run-all.js            # run all 14 items
 //   node tests/automation/run-all.js 05 08      # run a subset by key prefix
 //
 // Starts/reuses the harness Django server (:8001, Volcengine embed override),
@@ -27,6 +27,7 @@ const ITEMS = [
   require('./11-header'),
   require('./12-compliance'),
   require('./13-video-direct'),
+  require('./14-update-gate'),
 ];
 
 const MINI_DIR = path.resolve(__dirname, '..', '..');
@@ -147,7 +148,7 @@ function buildReport(results, preview, seedInfo) {
   lines.push('');
   lines.push('```bash');
   lines.push('cd hongwen-miniprogram');
-  lines.push('node tests/automation/run-all.js          # 全部 13 项');
+  lines.push('node tests/automation/run-all.js          # 全部 14 项');
   lines.push('node tests/automation/run-all.js 05 08    # 子集');
   lines.push('npm test                                  # vitest 纯逻辑仍须绿');
   lines.push('```');

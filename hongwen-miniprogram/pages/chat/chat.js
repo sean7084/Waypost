@@ -62,7 +62,17 @@ Page({
     assistantActionState: { activeMessageId: '', loadingMessageId: '' },
   },
 
+  onShow() {
+    const app = getApp();
+    if (app && app.globalData && app.globalData.versionBlocked) app.showVersionBlockedModal();
+  },
+
   onLoad() {
+    const app = getApp();
+    if (app && app.globalData && app.globalData.versionBlocked) {
+      app.showVersionBlockedModal();
+      return;
+    }
     this.speechAudioContext = null;
     this.speechUrlMap = {};
     this.applyHeaderMetrics();

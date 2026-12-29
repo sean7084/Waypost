@@ -31,7 +31,17 @@ Page({
     sampleMessages: samples.SAMPLE_MESSAGES,
   },
 
+  onShow() {
+    const app = getApp();
+    if (app && app.globalData && app.globalData.versionBlocked) app.showVersionBlockedModal();
+  },
+
   onLoad(options) {
+    const app = getApp();
+    if (app && app.globalData && app.globalData.versionBlocked) {
+      app.showVersionBlockedModal();
+      return;
+    }
     if (options && options.loggedOut === '1') {
       this.setData({
         loggedOut: true,

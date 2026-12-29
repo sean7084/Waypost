@@ -9,6 +9,10 @@
 // to production by accident.
 const ENV = 'prod'; // 'dev' | 'prod'
 
+// Client version reported to the backend update gate. Must match
+// package.json's "version" (the number uploaded to the WeChat MP console).
+const VERSION = '1.0.0';
+
 const CONFIGS = {
   dev: {
     API_BASE: 'http://127.0.0.1:8000/api/v1',
@@ -33,5 +37,6 @@ const CONFIGS = {
 
 module.exports = {
   ENV,
+  VERSION,
   API_BASE: CONFIGS[ENV].API_BASE,
 };
