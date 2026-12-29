@@ -630,11 +630,11 @@ Warehouse label printer registry. BigAutoField PK.
 PrinterConfig {
     bigauto id PK
     string name
-    choices purpose          recipient | asset
+    choices purpose          recipient | asset | helpdesk
     choices model            zd421_203 | gt800 | tsc_t300a
     ipaddress ip_address
     int port                 default 9100
-    choices media            70x30 | 40x15
+    choices media            70x30 | 40x15 | 70x15
     choices media_material   silver_polyester | paper
     bool is_active           default true
     datetime created_at, updated_at

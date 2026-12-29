@@ -171,3 +171,45 @@ def render_asset_label(*, media_mm, dpi, data, copies=1, darkness=None, speed=No
     lines.append(f'^PQ{max(1, int(copies))},0,0,N')
     lines.append('^XZ')
     return ('\n'.join(lines) + '\n').encode('utf-8')
+
+
+def render_helpdesk_label(*, media_mm, dpi, data, copies=1, darkness=None, speed=None):
+    """Render the 70x15 mm IT Helpdesk label: black panel with reversed text + QR.
+
+    Left ~77% is a solid black box carrying two white (``^FR`` reversed) lines
+    "Kering Technologies" / "IT Helpdesk: <phone>"; the right ~23% is a native
+    ``^BQ`` QR code on the white stock. The large black area is why the caller
+    passes a slow speed/darkness preset (see ``HELPDESK_PRESET`` in labels.py).
+    """
+    width_mm, height_mm = parse_media_mm(media_mm)
+    width_dots = mm_to_dots(width_mm, dpi)
+    height_dots = mm_to_dots(height_mm, dpi)
+
+    black_w = int(round(width_dots * 0.77))
+
+    title = escape_zpl(data.get('title', 'Kering Technologies'))
+    phone = escape_zpl(data.get('phone', ''))
+    subtitle = escape_zpl(f'IT Helpdesk: {phone}')
+    qr_url = escape_zpl(data.get('qr_url', ''))
+
+    text_h = max(12, int(round(height_dots * 0.26)))
+    text_x = max(6, int(round(black_w * 0.06)))
+    title_y = max(4, int(round(height_dots * 0.14)))
+    subtitle_y = max(title_y + text_h + 4, int(round(height_dots * 0.55)))
+
+    lines = _header_lines(width_dots, height_dots, darkness, speed)
+    # Solid black panel: thickness equal to the height fills the box.
+    lines.append(f'^FO0,0^GB{black_w},{height_dots},{height_dots},B^FS')
+    # ^FR reverses the field so the glyphs print white over the black panel.
+    lines.append(f'^FO{text_x},{title_y}^A0N,{text_h},{text_h}^FR^FD{title}^FS')
+    lines.append(f'^FO{text_x},{subtitle_y}^A0N,{text_h},{text_h}^FR^FD{subtitle}^FS')
+
+    qr_region = max(1, width_dots - black_w)
+    mag = max(2, height_dots // 40)
+    qr_x = black_w + max(4, int(round(qr_region * 0.08)))
+    qr_y = max(2, int(round(height_dots * 0.06)))
+    lines.append(f'^FO{qr_x},{qr_y}^BQN,2,{mag}^FDQA,{qr_url}^FS')
+
+    lines.append(f'^PQ{max(1, int(copies))},0,0,N')
+    lines.append('^XZ')
+    return ('\n'.join(lines) + '\n').encode('utf-8')

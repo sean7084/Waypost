@@ -19,4 +19,9 @@ urlpatterns = [
         views.label_jobs_api_view,
         name='delivery_label_jobs',
     ),
+    path(
+        'api/helpdesk/label-jobs/',
+        views.helpdesk_label_jobs_view,
+        name='helpdesk_label_jobs',
+    ),
 ]

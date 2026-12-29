@@ -20,6 +20,18 @@ MAX_COPIES = 50
 DEFAULT_RECIPIENT_COPIES = 1
 DEFAULT_ASSET_COPIES = 2
 
+# IT Helpdesk "400" labels: black panel + QR, 70x15 mm silver polyester.
+# Two variants differ only by the hotline printed on the second line.
+HELPDESK_MAX_COPIES = 400
+HELPDESK_TITLE = 'Kering Technologies'
+HELPDESK_QR_URL = 'https://keringconnect.service-now.com/sp/'
+HELPDESK_VARIANTS = {
+    'office': '4009629833',
+    'store': '4009620833',
+}
+# Large solid-black panel: lower heat and a slow feed to stop the ribbon tearing.
+HELPDESK_PRESET = (12, 2)
+
 # Print settings per media material: ``media_material -> language -> (darkness, speed)``.
 # Silver polyester ("亚银纸") is a smooth synthetic stock that needs more print
 # heat (higher darkness) and a slower feed (lower speed, ips) than plain paper
@@ -40,6 +52,7 @@ MEDIA_PRESETS = {
 RENDERERS = {
     ('zpl', 'recipient'): zpl.render_recipient_label,
     ('zpl', 'asset'): zpl.render_asset_label,
+    ('zpl', 'helpdesk'): zpl.render_helpdesk_label,
     ('epl', 'recipient'): epl.render_recipient_label,
     ('epl', 'asset'): epl.render_asset_label,
     ('tspl', 'recipient'): tspl.render_recipient_label,
@@ -47,13 +60,13 @@ RENDERERS = {
 }
 
 
-def clamp_copies(value, default=DEFAULT_RECIPIENT_COPIES):
-    """Clamp a copy count to 1..50; unusable values fall back to ``default``."""
+def clamp_copies(value, default=DEFAULT_RECIPIENT_COPIES, maximum=MAX_COPIES):
+    """Clamp a copy count to 1..``maximum``; unusable values fall back to ``default``."""
     try:
         copies = int(value)
     except (TypeError, ValueError):
         copies = default
-    return max(MIN_COPIES, min(MAX_COPIES, copies))
+    return max(MIN_COPIES, min(maximum, copies))
 
 
 def media_preset(language, media_material):
@@ -66,12 +79,17 @@ def render_label_payload(*, language, label_kind, media_mm, dpi, data, copies=1,
     renderer = RENDERERS.get((language, label_kind))
     if renderer is None:
         raise ValueError(f'Unsupported printer language/label kind: {language!r}/{label_kind!r}')
-    darkness, speed = media_preset(language, media_material)
+    if label_kind == 'helpdesk':
+        darkness, speed = HELPDESK_PRESET
+        maximum = HELPDESK_MAX_COPIES
+    else:
+        darkness, speed = media_preset(language, media_material)
+        maximum = MAX_COPIES
     return renderer(
         media_mm=media_mm,
         dpi=dpi,
         data=data,
-        copies=clamp_copies(copies),
+        copies=clamp_copies(copies, maximum=maximum),
         darkness=darkness,
         speed=speed,
     )
@@ -296,3 +314,26 @@ def build_test_label_job(printer):
         media_material=printer.media_material,
     )
     return _job_dict(printer, label_kind='test', copies=1, payload=payload)
+
+
+def build_helpdesk_label_job(printer, *, variant='office', copies=1):
+    """Build the batch helpdesk-label job for one printer (one job, ``^PQ`` copies)."""
+    phone = HELPDESK_VARIANTS.get(variant)
+    if phone is None:
+        raise ValueError(f'Unknown helpdesk label variant: {variant!r}')
+    copies = clamp_copies(copies, default=1, maximum=HELPDESK_MAX_COPIES)
+    data = {
+        'title': HELPDESK_TITLE,
+        'phone': phone,
+        'qr_url': HELPDESK_QR_URL,
+    }
+    payload = render_label_payload(
+        language=printer.language,
+        label_kind='helpdesk',
+        media_mm=printer.media_mm,
+        dpi=printer.dpi,
+        data=data,
+        copies=copies,
+        media_material=printer.media_material,
+    )
+    return _job_dict(printer, label_kind='helpdesk', copies=copies, payload=payload)

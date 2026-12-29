@@ -14,10 +14,13 @@ from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 from oms.deliveries.models import DeliveryOrder
 
 from .forms import PrinterConfigForm
-from .models import PrinterConfig
+from .models import MODEL_SPECS, PrinterConfig
 from .services.labels import (
     DEFAULT_ASSET_COPIES,
     DEFAULT_RECIPIENT_COPIES,
+    HELPDESK_MAX_COPIES,
+    HELPDESK_VARIANTS,
+    build_helpdesk_label_job,
     build_test_label_job,
     clamp_copies,
     get_label_job_data,
@@ -42,6 +45,17 @@ class PrinterListView(SuperadminRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['title'] = _('Printer Configurations')
+        context['helpdesk_printers'] = (
+            PrinterConfig.objects
+            .filter(
+                is_active=True,
+                purpose=PrinterConfig.Purpose.HELPDESK,
+                model__in=[code for code, spec in MODEL_SPECS.items() if spec['language'] == 'zpl'],
+            )
+            .order_by('name')
+        )
+        context['helpdesk_variants'] = list(HELPDESK_VARIANTS.items())
+        context['helpdesk_max_copies'] = HELPDESK_MAX_COPIES
         return context
 
 
@@ -229,3 +243,47 @@ def label_jobs_api_view(request, pk):
         selected_item_ids=selected_item_ids,
     )
     return JsonResponse(data)
+
+
+@login_required
+@require_GET
+def helpdesk_label_jobs_view(request):
+    """One helpdesk-label job (``^PQ`` copies) for the printers page batch button."""
+    if not request.user.is_superadmin():
+        return JsonResponse({'error': str(_('You do not have access.'))}, status=403)
+
+    raw_printer = request.GET.get('printer')
+    if raw_printer is None or str(raw_printer).strip() == '':
+        return JsonResponse({'error': str(_('Select a printer.'))}, status=400)
+    try:
+        printer_id = int(raw_printer)
+    except (TypeError, ValueError):
+        return JsonResponse({'error': str(_('Invalid printer id.'))}, status=400)
+    printer = PrinterConfig.objects.filter(pk=printer_id).first()
+    if printer is None:
+        return JsonResponse({'error': str(_('Printer was not found.'))}, status=400)
+    if not printer.is_active:
+        return JsonResponse(
+            {'error': str(_('Printer "%(name)s" is inactive.') % {'name': printer.name})},
+            status=400,
+        )
+    if printer.purpose != PrinterConfig.Purpose.HELPDESK:
+        return JsonResponse(
+            {'error': str(
+                _('Printer "%(name)s" is not configured for helpdesk labels.')
+                % {'name': printer.name}
+            )},
+            status=400,
+        )
+    if printer.language != 'zpl':
+        return JsonResponse(
+            {'error': str(_('Helpdesk labels require a ZPL printer.'))}, status=400,
+        )
+
+    variant = (request.GET.get('variant') or 'office').strip()
+    if variant not in HELPDESK_VARIANTS:
+        return JsonResponse({'error': str(_('Invalid label variant.'))}, status=400)
+
+    copies = clamp_copies(request.GET.get('copies'), default=1, maximum=HELPDESK_MAX_COPIES)
+    job = build_helpdesk_label_job(printer, variant=variant, copies=copies)
+    return JsonResponse({'jobs': [job]})
