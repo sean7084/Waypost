@@ -1,5 +1,47 @@
 # Waypost - Changelog
 
+## Release Notes v0.16.0
+
+**Version:** 0.16.0
+**Release Date:** December 29, 2026
+**Focus:** batch printing of the IT Helpdesk 400 labels (70×15 mm silver polyester: black panel + reversed white text + QR) from the printers page; a forced-update gate for both mini programs (`wx.getUpdateManager` + backend `min_version`); and both mini programs aligned with the web design system. MINOR because the release adds migrations (`printers/0002`, `hongwen/0014`).
+
+---
+
+### Highlights
+
+1. **IT Helpdesk 400 labels.** A new section on the printers page batch-prints the 70×15 mm silver polyester label: a solid black panel with reversed white text "Kering Technologies / IT Helpdesk: <phone>" and a native QR to the ServiceNow portal. Two variants (office 4009629833 / store 4009620833); quantity 1–400 via `^PQ`. A dedicated slow preset (`^MD12` / `^PR2`) guards the ribbon against tearing across the large black area.
+2. **Forced-update gate for both mini programs.** `wx.getUpdateManager()` restarts into a new package; a backend `min_version` gate (`HongwenClientConfig` singleton + anonymous client-config endpoints + `set_mp_client_config`) blocks stale builds on next launch.
+3. **Mini-program design parity.** Both mini programs move to web design tokens/px units, shared component classes, a light-only Hongwen composer, and new CI guards (stylelint for the Hongwen MP; WXSS/WXML/ink rules for both).
+
+### Delivered Scope
+
+#### IT Helpdesk 400 labels (printers)
+- New `helpdesk` label kind (ZPL, ZD421 203 dpi): `^GB430,120,120,B` black panel (~77%), `^FR` reversed text lines, native `^BQ` QR (`https://keringconnect.service-now.com/sp/`), slow `^MD12`/`^PR2`, copies `^PQ` clamp 1–400.
+- `Purpose.helpdesk` and `Media.70x15` choices (migration `printers/0002`); superadmin `printers/api/helpdesk/label-jobs/`; "批量打印 400 标签" section on `/printers/`; printers nav renamed to "Printer Configuration" (zh 打印机配置).
+- Docs (`WEB_ROUTES`, `DATABASE_SCHEMA`) + zh_CN catalogs updated.
+
+#### Mini-program forced update
+- `wx.getUpdateManager()` in both `app.js`; `utils/version.js` gate in both MPs; `config/env.js` `VERSION` synced to `package.json` (vitest-guarded).
+- `HongwenClientConfig` singleton (migration `hongwen/0014`), anonymous `GET /api/v1/hongwen/client-config` and `/api/v1/inspections/client-config`, `manage.py set_mp_client_config` (`--client`, `--min-version`, `--latest-version`, `--force-update`, `--show`); docs runbook §11c release order.
+
+#### Mini-program design-system parity
+- Both MPs: px-based token dimensions (`--wp-control-border-width`, `--wp-control-fab-size`), shared `.page-header`/`.empty`/tag/spacing classes, inline rpx/static styles replaced; Hongwen composer light-only; violations fixed (opacity/hex/SVG fills/switch colour); design guards iterate both MPs; stylelint added for the Hongwen MP; lockfiles synced.
+
+### Migration Files Added
+
+1. `printers/migrations/0002_alter_printerconfig_media_and_more.py` — `Purpose.helpdesk` + `Media.70x15` choices (state-only).
+2. `hongwen/migrations/0014_hongwenclientconfig.py` — `HongwenClientConfig` singleton for the MP min-version gate.
+
+### Validation
+
+- PR #237: `printers` 63 tests pass (17 new); real print through local agent v1.1 to `192.168.31.45:9100` (office 1, store 1, office 2 copies, all POST 200).
+- PR #236: `hongwen/tests_client_config.py` 10 tests; MP vitest 151 passed / 1 skipped; automator item 14 pass; full-suite residual only known local-env failures.
+- PR #233: design guards iterate both MPs; Hongwen stylelint in CI; lockfiles synced; automator 13 PASS / 0 FAIL / 1 MANUAL.
+- Release PR CI: Django checks + tests, ruff, Docker build, both mini-program lint jobs.
+
+---
+
 ## Release Notes v0.15.0
 
 **Version:** 0.15.0
