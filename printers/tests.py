@@ -829,3 +829,140 @@ class PrintAgentHttpTests(SimpleTestCase):
     def test_unknown_path_returns_404(self):
         status, _headers, _data = self._request('GET', '/nope')
         self.assertEqual(status, 404)
+
+
+class HelpdeskLabelTests(SimpleTestCase):
+    DATA = {
+        'title': 'Kering Technologies',
+        'phone': '4009629833',
+        'qr_url': 'https://keringconnect.service-now.com/sp/',
+    }
+
+    def test_media_and_purpose_choices(self):
+        self.assertEqual(PrinterConfig(media='70x15').media_mm, (70, 15))
+        self.assertIn(('helpdesk', 'Helpdesk Label'), PrinterConfig.Purpose.choices)
+
+    def test_zpl_helpdesk_layout(self):
+        payload = zpl.render_helpdesk_label(
+            media_mm=(70, 15), dpi=203, data=self.DATA, copies=3, darkness=12, speed=2,
+        ).decode()
+        self.assertIn('^PW559', payload)
+        self.assertIn('^LL120', payload)
+        # slow feed + lower heat for the solid black panel (ribbon tearing)
+        self.assertIn('^MD12', payload)
+        self.assertIn('^PR2', payload)
+        # ~77% solid black box, reversed white text, native QR code
+        self.assertIn('^GB430,120,120,B', payload)
+        self.assertIn('^FR^FDKering Technologies^FS', payload)
+        self.assertIn('^FR^FDIT Helpdesk: 4009629833^FS', payload)
+        self.assertIn('^BQN,2,3^FDQA,https://keringconnect.service-now.com/sp/^FS', payload)
+        self.assertIn('^PQ3,0,0,N', payload)
+
+    def test_helpdesk_payload_uses_dedicated_preset_and_400_cap(self):
+        payload = labels.render_label_payload(
+            language='zpl', label_kind='helpdesk', media_mm=(70, 15), dpi=203,
+            data=self.DATA, copies=999, media_material='paper',
+        ).decode()
+        # dedicated slow preset overrides the paper material preset
+        self.assertIn('^MD12', payload)
+        self.assertIn('^PR2', payload)
+        self.assertIn('^PQ400,0,0,N', payload)
+
+    def test_helpdesk_copies_clamp(self):
+        self.assertEqual(labels.clamp_copies(999, maximum=labels.HELPDESK_MAX_COPIES), 400)
+        self.assertEqual(labels.clamp_copies(0, maximum=labels.HELPDESK_MAX_COPIES), 1)
+        # delivery label cap stays at 50
+        self.assertEqual(labels.clamp_copies(999), 50)
+
+
+class HelpdeskLabelApiTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.superadmin = User.objects.create_user(
+            username='hd_superadmin', password='pw', is_superuser=True,
+        )
+        cls.regular_user = User.objects.create_user(username='hd_regular', password='pw')
+        cls.helpdesk_printer = PrinterConfig.objects.create(
+            name='Helpdesk ZD421', purpose='helpdesk', model='zd421_203',
+            ip_address='192.168.31.45', media='70x15', media_material='silver_polyester',
+        )
+        cls.recipient_printer = PrinterConfig.objects.create(
+            name='Recipient ZD421', purpose='recipient', model='zd421_203',
+            ip_address='192.168.1.10', media='70x30', media_material='paper',
+        )
+        cls.inactive_helpdesk = PrinterConfig.objects.create(
+            name='Old Helpdesk', purpose='helpdesk', model='zd421_203',
+            ip_address='192.168.31.46', media='70x15', media_material='silver_polyester',
+            is_active=False,
+        )
+        cls.epl_helpdesk = PrinterConfig.objects.create(
+            name='EPL Helpdesk', purpose='helpdesk', model='gt800',
+            ip_address='192.168.31.47', media='70x15', media_material='silver_polyester',
+        )
+
+    def test_job_for_each_variant_and_copies(self):
+        self.client.force_login(self.superadmin)
+        for variant, phone in (('office', '4009629833'), ('store', '4009620833')):
+            res = self.client.get(reverse('printers:helpdesk_label_jobs'), {
+                'printer': self.helpdesk_printer.pk, 'variant': variant, 'copies': 12,
+            })
+            self.assertEqual(res.status_code, 200, res.content)
+            jobs = res.json()['jobs']
+            self.assertEqual(len(jobs), 1)
+            job = jobs[0]
+            self.assertEqual(job['label_kind'], 'helpdesk')
+            self.assertEqual(job['copies'], 12)
+            self.assertEqual(job['host'], '192.168.31.45')
+            self.assertEqual(job['port'], 9100)
+            text = base64.b64decode(job['payload_b64']).decode()
+            self.assertIn(f'^FDIT Helpdesk: {phone}^FS', text)
+            self.assertIn('^PQ12,0,0,N', text)
+
+    def test_copies_clamped_to_400(self):
+        self.client.force_login(self.superadmin)
+        res = self.client.get(reverse('printers:helpdesk_label_jobs'), {
+            'printer': self.helpdesk_printer.pk, 'variant': 'office', 'copies': 9999,
+        })
+        self.assertEqual(res.status_code, 200)
+        text = base64.b64decode(res.json()['jobs'][0]['payload_b64']).decode()
+        self.assertIn('^PQ400,0,0,N', text)
+
+    def test_invalid_variant_rejected(self):
+        self.client.force_login(self.superadmin)
+        res = self.client.get(reverse('printers:helpdesk_label_jobs'), {
+            'printer': self.helpdesk_printer.pk, 'variant': 'bogus',
+        })
+        self.assertEqual(res.status_code, 400)
+
+    def test_wrong_purpose_language_or_inactive_rejected(self):
+        self.client.force_login(self.superadmin)
+        for printer in (self.recipient_printer, self.epl_helpdesk, self.inactive_helpdesk):
+            res = self.client.get(reverse('printers:helpdesk_label_jobs'), {
+                'printer': printer.pk, 'variant': 'office',
+            })
+            self.assertEqual(res.status_code, 400, printer.name)
+
+    def test_missing_or_unknown_printer_rejected(self):
+        self.client.force_login(self.superadmin)
+        for params in ({'variant': 'office'}, {'printer': 999999, 'variant': 'office'}):
+            res = self.client.get(reverse('printers:helpdesk_label_jobs'), params)
+            self.assertEqual(res.status_code, 400)
+
+    def test_permissions(self):
+        url = reverse('printers:helpdesk_label_jobs')
+        params = {'printer': self.helpdesk_printer.pk, 'variant': 'office'}
+        self.client.force_login(self.regular_user)
+        self.assertEqual(self.client.get(url, params).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.get(url, params).status_code, 302)
+
+    def test_printers_page_shows_helpdesk_section(self):
+        self.client.force_login(self.superadmin)
+        res = self.client.get(reverse('printers:printer_list'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'id="helpdeskPrintForm"')
+        self.assertContains(res, reverse('printers:helpdesk_label_jobs'))
+        self.assertContains(res, '192.168.31.45')
+        self.assertContains(res, 'Printer Configuration')
+        hd = list(res.context['helpdesk_printers'])
+        self.assertEqual([p.pk for p in hd], [self.helpdesk_printer.pk])

@@ -9652,3 +9652,45 @@ msgstr "批量创建失败：有一个或多个序列号重复。每个品牌内
 
 msgid "Optional columns: asset_number, model, serial_number, description, purchase_price, purchase_date, warranty_end_date, location_name, location_zone, location_rack, location_shelf, status, notes"
 msgstr "可选列：asset_number、model、serial_number、description、purchase_price、purchase_date、warranty_end_date、location_name、location_zone、location_rack、location_shelf、status、notes"
+
+msgid "Helpdesk Label"
+msgstr "Helpdesk 标签"
+
+msgid "70 x 15 mm"
+msgstr "70 x 15 mm"
+
+msgid "Batch print helpdesk labels"
+msgstr "批量打印 400 标签"
+
+msgid "70 x 15 mm silver polyester labels: a black panel with white text and a QR code. The two variants differ only by the hotline number."
+msgstr "70 x 15 mm 亚银纸标签：黑色背景配白色文字与二维码；两种变体仅服务热线号码不同。"
+
+msgid "Variant"
+msgstr "变体"
+
+msgid "Printer"
+msgstr "打印机"
+
+msgid "Print"
+msgstr "打印"
+
+msgid "No active helpdesk printer is configured. Add a printer with the Helpdesk Label purpose first."
+msgstr "尚未配置可用的 Helpdesk 标签打印机。请先添加用途为「Helpdesk 标签」的打印机。"
+
+msgid "Select a printer."
+msgstr "请选择打印机。"
+
+msgid "Invalid printer id."
+msgstr "无效的打印机 ID。"
+
+msgid "Printer was not found."
+msgstr "未找到该打印机。"
+
+msgid "Printer \"%(name)s\" is not configured for helpdesk labels."
+msgstr "打印机「%(name)s」未配置为 Helpdesk 标签用途。"
+
+msgid "Helpdesk labels require a ZPL printer."
+msgstr "Helpdesk 标签需要 ZPL 打印机。"
+
+msgid "Invalid label variant."
+msgstr "无效的标签变体。"
