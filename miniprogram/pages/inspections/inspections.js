@@ -8,6 +8,11 @@ Page({
   data: { inspections: [], loading: false, offline: false, pendingCount: 0, meName: '', meCities: '' },
 
   onShow() {
+    const app = getApp();
+    if (app && app.globalData && app.globalData.versionBlocked) {
+      app.showVersionBlockedModal();
+      return;
+    }
     this.loadIdentity();
     this.refreshPending();
     this.loadList();

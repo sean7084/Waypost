@@ -38,7 +38,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from hongwen.models import Message
+from hongwen.models import HongwenClientConfig, Message
 from hongwen.services import chat, registries, sse
 from hongwen.services.chat import (
     ChatError,
@@ -669,3 +669,23 @@ class HongwenProviderAudioView(APIView):
         )
         response['Cache-Control'] = 'no-store'
         return response
+
+
+class HongwenClientConfigView(APIView):
+    """GET /api/v1/hongwen/client-config - anonymous version gate for the 泓问 mini-program.
+
+    Polled on cold launch before login, so it must answer without credentials:
+    the payload only exposes the public minimum-version policy.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    pagination_class = None
+
+    def get(self, request):
+        config = HongwenClientConfig.get_solo()
+        return Response({
+            'min_version': config.hongwen_min_version or '',
+            'force_update': bool(config.hongwen_force_update),
+            'latest_version': config.hongwen_latest_version or '',
+        })

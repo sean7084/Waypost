@@ -79,6 +79,19 @@ node scripts/ci.js preview --dry-run   # 只校验 appid + 私钥配置
 版本唯一来源是 `package.json` 的 `version`，**上传前先递增**；任何通道都不许手填
 后端 tag 当版本号（曾把体验版传成 `0.10.0`，低于线上 1.0.4，无法提审）。
 
+**强制更新**：客户端启动时双保险——
+1. `wx.getUpdateManager()`（`app.js`）在后台检测/下载新包，下载完成后弹不可取消的
+   重启提示；下载失败提示删除小程序后重新搜索打开。
+2. 后端版本门控：`app.js` 冷启动请求匿名接口 `GET /api/v1/hongwen/client-config`
+   （`{min_version, force_update, latest_version}`），若 `force_update` 为真且
+   `config/env.js` 的 `VERSION` < `min_version`，置 `globalData.versionBlocked` 并弹
+   不可取消的「版本过低」弹窗；`pages/index`、`pages/chat` 的 `onShow` 会重新弹窗并
+   跳过业务加载。`config/env.js` 的 `VERSION` 必须与 `package.json` 的 `version`
+   一致（`utils/version.test.js` 守护）。
+   发布新 MP 后由运维执行
+   `manage.py set_mp_client_config --client hongwen --min-version X --latest-version X --force-update`
+   （见 `docs/OPERATIONS_RUNBOOK.md` §11c）。
+
 `scripts/ci.js`（miniprogram-ci，主通道）从仓库根 `.env` 读取：
 
 | 变量 | 说明 |

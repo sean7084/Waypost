@@ -19,7 +19,17 @@ Page({
     error: '',
   },
 
+  onShow() {
+    const app = getApp();
+    if (app && app.globalData && app.globalData.versionBlocked) app.showVersionBlockedModal();
+  },
+
   onLoad() {
+    const app = getApp();
+    if (app && app.globalData && app.globalData.versionBlocked) {
+      app.showVersionBlockedModal();
+      return;
+    }
     // Try a silent login; if the openid is already bound, skip straight to the list.
     auth
       .seamlessLogin()

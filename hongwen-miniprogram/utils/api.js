@@ -252,9 +252,15 @@ function synthesizeSpeechStream({ text, messageId, languageType }) {
     });
 }
 
+// Anonymous minimum-version policy polled on cold launch by the update gate.
+function getClientConfig() {
+  return request.request('/client-config', { method: 'GET', auth: false });
+}
+
 module.exports = {
   UPLOAD_TYPES,
   wxLogin,
+  getClientConfig,
   getPhone,
   createSession,
   listChatSessions,

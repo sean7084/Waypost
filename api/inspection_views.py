@@ -25,8 +25,11 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import BasePermission, IsAuthenticated
+from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from hongwen.models import HongwenClientConfig
 
 from inspections.constants import (
     CATEGORY_CAPTURE_FIELDS,
@@ -516,3 +519,23 @@ class StoreInspectionViewSet(viewsets.ModelViewSet):
 
         inspection = self.get_object()
         return photo_bundle_response(inspection)
+
+
+class InspectionClientConfigView(APIView):
+    """GET /api/v1/inspections/client-config - anonymous version gate for the staff mini-program.
+
+    Polled on cold launch before login, so it must answer without credentials:
+    the payload only exposes the public minimum-version policy.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    pagination_class = None
+
+    def get(self, request):
+        config = HongwenClientConfig.get_solo()
+        return Response({
+            'min_version': config.staff_min_version or '',
+            'force_update': bool(config.staff_force_update),
+            'latest_version': config.staff_latest_version or '',
+        })

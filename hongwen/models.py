@@ -497,3 +497,41 @@ class HongwenProviderSettings(models.Model):
         raw_value = str(raw_value or '').strip()
         setattr(self, encrypted_field, encrypt_secret(raw_value))
         setattr(self, hint_field, f'…{raw_value[-4:]}' if raw_value else '')
+
+
+class HongwenClientConfig(models.Model):
+    """Singleton minimum-version gate for the two mini-program clients.
+
+    One row (pk=1) holds the version policy for both the Hongwen (泓问) customer
+    mini-program and the staff inspection mini-program, so a release can force
+    old clients to update without a deploy. The public client-config endpoints
+    read this row anonymously before login.
+    """
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    hongwen_min_version = models.CharField(max_length=32, blank=True, verbose_name=_('Hongwen Min Version'))
+    hongwen_force_update = models.BooleanField(default=False, verbose_name=_('Hongwen Force Update'))
+    hongwen_latest_version = models.CharField(max_length=32, blank=True, verbose_name=_('Hongwen Latest Version'))
+    staff_min_version = models.CharField(max_length=32, blank=True, verbose_name=_('Staff Min Version'))
+    staff_force_update = models.BooleanField(default=False, verbose_name=_('Staff Force Update'))
+    staff_latest_version = models.CharField(max_length=32, blank=True, verbose_name=_('Staff Latest Version'))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=_('Updated At'))
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='hongwen_client_config_updates',
+        verbose_name=_('Updated By'),
+    )
+
+    class Meta:
+        verbose_name = _('Hongwen Client Config')
+        verbose_name_plural = _('Hongwen Client Config')
+
+    def __str__(self):
+        return str(_('Hongwen Client Config'))
+
+    @classmethod
+    def get_solo(cls):
+        return cls.objects.filter(pk=1).first() or cls(pk=1)
