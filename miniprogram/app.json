@@ -6,8 +6,7 @@
     "pages/device-verify/device-verify",
     "pages/rack-network/rack-network",
     "pages/issues/issues",
-    "pages/signoff/signoff",
-    "pages/sync/sync"
+    "pages/signoff/signoff"
   ],
   "window": {
     "navigationBarBackgroundColor": "#2F6FED",
@@ -17,7 +16,8 @@
     "backgroundTextStyle": "dark"
   },
   "usingComponents": {
-    "home-button": "/components/home-button/home-button"
+    "home-button": "/components/home-button/home-button",
+    "sync-modal": "/components/sync-modal/sync-modal"
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json"

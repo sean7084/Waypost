@@ -8,7 +8,8 @@ from datetime import date
 
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
@@ -18,8 +19,9 @@ from accounts.models import AdminRole
 from companies.models import Company, Location
 from inspections.forms import WifiWeakPointFormSet
 from inspections.models import (
-    InspectionBatch, InspectionDevice, InspectionWifiWeakPoint, StoreInspection,
+    InspectionBatch, InspectionDevice, InspectionPhoto, InspectionWifiWeakPoint, StoreInspection,
 )
+from tests.storage import IsolatedMediaTestCase, png_bytes
 
 User = get_user_model()
 
@@ -190,23 +192,33 @@ class WifiWeakPointTests(Iteration2FixtureMixin, TestCase):
 
 
 class DeviceNoteValidationTests(Iteration2FixtureMixin, TestCase):
-    def test_not_in_store_requires_comment(self):
+    def test_mp_upsert_forces_in_store_ignoring_status_and_comment(self):
         self.api.force_authenticate(self.engineer)
         response = self.api.post(
             f"/api/v1/inspections/{self.inspection.id}/devices/",
             {'client_device_uid': 'nf1', 'status': 'not_in_store', 'comment': ''},
             format='json',
         )
-        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.status_code, 201, response.content)
+        device = InspectionDevice.objects.get(client_device_uid='nf1')
+        self.assertEqual(device.status, InspectionDevice.Status.IN_STORE)
 
-    def test_not_in_store_with_comment_ok(self):
+    def test_mp_upsert_not_in_store_with_comment_also_forced_in_store(self):
         self.api.force_authenticate(self.engineer)
         response = self.api.post(
             f"/api/v1/inspections/{self.inspection.id}/devices/",
             {'client_device_uid': 'nf2', 'status': 'not_in_store', 'comment': 'missing from store'},
             format='json',
         )
-        self.assertIn(response.status_code, (200, 201), response.content)
+        self.assertEqual(response.status_code, 201, response.content)
+        device = InspectionDevice.objects.get(client_device_uid='nf2')
+        self.assertEqual(device.status, InspectionDevice.Status.IN_STORE)
+
+    def test_serializer_still_requires_comment_for_not_in_store(self):
+        from api.inspection_serializers import InspectionDeviceSerializer
+        serializer = InspectionDeviceSerializer(data={'status': 'not_in_store', 'comment': ''})
+        self.assertFalse(serializer.is_valid())
+        self.assertIn('comment', serializer.errors)
 
 
 class AssignFeTests(Iteration2FixtureMixin, TestCase):
@@ -523,3 +535,133 @@ class BundleExportTests(Iteration2FixtureMixin, TestCase):
         self.assertEqual(len(names), len(set(names)), f'duplicate zip entries: {names}')
         self.assertTrue(any('2026-10-05 AM' in name for name in names), names)
         self.assertTrue(any('2026-10-05 PM' in name for name in names), names)
+
+
+class InlineEditAndPhotoUploadTests(Iteration2FixtureMixin, IsolatedMediaTestCase):
+    def _edit(self, target, field, value, obj_id=''):
+        return self.client.post(
+            reverse('inspections:inspection_inline_edit', args=[self.inspection.pk]),
+            {'target': target, 'field': field, 'id': obj_id, 'value': value},
+        )
+
+    def test_engineer_cannot_inline_edit(self):
+        self.client.force_login(self.engineer)
+        res = self._edit('inspection', 'notes', 'nope')
+        self.assertEqual(res.status_code, 403)
+
+    def test_inline_edit_updates_summary_fields(self):
+        self.client.force_login(self.superadmin)
+        res = self._edit('inspection', 'it_support_rating', 'satisfied')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.inspection.refresh_from_db()
+        self.assertEqual(self.inspection.it_support_rating, 'satisfied')
+
+        res = self._edit('inspection', 'store_issue_found_count', '3')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.inspection.refresh_from_db()
+        self.assertEqual(self.inspection.store_issue_found_count, 3)
+
+        res = self._edit('inspection', 'arriving_time', '10:30')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.inspection.refresh_from_db()
+        self.assertEqual(self.inspection.arriving_time.strftime('%H:%M'), '10:30')
+
+        res = self._edit('inspection', 'notes', 'line one')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.inspection.refresh_from_db()
+        self.assertEqual(self.inspection.notes, 'line one')
+
+    def test_inline_edit_rejects_unknown_field_and_bad_value(self):
+        device = self.make_device()
+        self.client.force_login(self.superadmin)
+        self.assertEqual(self._edit('inspection', 'bogus', 'x').status_code, 400)
+        self.assertEqual(self._edit('inspection', 'it_support_rating', 'great').status_code, 400)
+        self.assertEqual(self._edit('device', 'status', 'weird', obj_id=device.client_device_uid).status_code, 400)
+        self.assertEqual(self._edit('device', 'bogus', 'x', obj_id=device.client_device_uid).status_code, 400)
+        self.assertEqual(self._edit('engineer', 'username', 'x').status_code, 400)
+
+    def test_inline_edit_updates_device_fields(self):
+        device = self.make_device(category='laptop')
+        self.client.force_login(self.superadmin)
+        res = self._edit('device', 'sn', 'SN-NEW', obj_id=device.client_device_uid)
+        self.assertEqual(res.status_code, 200, res.content)
+        device.refresh_from_db()
+        self.assertEqual(device.sn, 'SN-NEW')
+
+        res = self._edit('device', 'status', 'not_in_store', obj_id=device.client_device_uid)
+        self.assertEqual(res.status_code, 200, res.content)
+        device.refresh_from_db()
+        self.assertEqual(device.status, 'not_in_store')
+
+        res = self._edit('device', 'intact_asset_tag', 'Y', obj_id=device.client_device_uid)
+        self.assertEqual(res.status_code, 200, res.content)
+        device.refresh_from_db()
+        self.assertEqual(device.intact_asset_tag, 'Y')
+
+        res = self._edit('device', 'category', 'iPhone', obj_id=device.client_device_uid)
+        self.assertEqual(res.status_code, 200, res.content)
+        device.refresh_from_db()
+        self.assertEqual(device.category, 'IOS_Device')
+
+    def test_inline_edit_engineer_rating(self):
+        self.client.force_login(self.superadmin)
+        res = self._edit('engineer', 'fe_rating', '4')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.engineer.refresh_from_db()
+        self.assertEqual(self.engineer.fe_rating, 4)
+        self.assertEqual(self._edit('engineer', 'fe_rating', '9').status_code, 400)
+        res = self._edit('engineer', 'fe_rating', '')
+        self.assertEqual(res.status_code, 200)
+        self.engineer.refresh_from_db()
+        self.assertIsNone(self.engineer.fe_rating)
+
+    def test_device_photo_upload_replaces_same_kind(self):
+        device = self.make_device()
+        self.client.force_login(self.superadmin)
+        url = reverse('inspections:device_photo_upload', args=[self.inspection.pk, device.client_device_uid])
+        upload = SimpleUploadedFile('overall.png', png_bytes(), content_type='image/png')
+        res = self.client.post(url, {'kind': 'overall', 'image': upload})
+        self.assertEqual(res.status_code, 200, res.content)
+        data = res.json()
+        self.assertTrue(data['ok'])
+        self.assertTrue(data['thumbnail_url'])
+        photo = InspectionPhoto.objects.get(device=device, kind='overall')
+        self.assertTrue(photo.image.name)
+
+        upload2 = SimpleUploadedFile('overall2.png', png_bytes(color='blue'), content_type='image/png')
+        res = self.client.post(url, {'kind': 'overall', 'image': upload2})
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(InspectionPhoto.objects.filter(device=device, kind='overall').count(), 1)
+
+        res = self.client.post(url, {'kind': 'rack1', 'image': upload2})
+        self.assertEqual(res.status_code, 400)
+
+    @override_settings(MAX_UPLOAD_SIZE=10)
+    def test_device_photo_upload_rejects_oversized(self):
+        device = self.make_device()
+        self.client.force_login(self.superadmin)
+        url = reverse('inspections:device_photo_upload', args=[self.inspection.pk, device.client_device_uid])
+        upload = SimpleUploadedFile('big.png', png_bytes(), content_type='image/png')
+        res = self.client.post(url, {'kind': 'serial', 'image': upload})
+        self.assertEqual(res.status_code, 400)
+
+    def test_engineer_cannot_upload_photo(self):
+        device = self.make_device()
+        self.client.force_login(self.engineer)
+        url = reverse('inspections:device_photo_upload', args=[self.inspection.pk, device.client_device_uid])
+        upload = SimpleUploadedFile('overall.png', png_bytes(), content_type='image/png')
+        res = self.client.post(url, {'kind': 'overall', 'image': upload})
+        self.assertEqual(res.status_code, 403)
+
+    def test_detail_page_renders_editable_controls_and_issue_list(self):
+        self.make_device()
+        self.client.force_login(self.superadmin)
+        response = self.client.get(reverse('inspections:inspection_detail', args=[self.inspection.pk]))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn('issue-list-card', html)
+        self.assertIn('data-target="inspection"', html)
+        self.assertIn('data-target="device"', html)
+        self.assertIn('data-target="engineer"', html)
+        self.assertIn('data-upload-zone', html)
+        self.assertIn('data-skip-empty="1"', html)

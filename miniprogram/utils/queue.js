@@ -38,10 +38,12 @@ function pending() {
   return readQueue().filter((i) => i.status !== 'done');
 }
 
-function markDone(itemUid) {
+function markDone(itemUid, createdAt) {
   const items = readQueue();
   const item = items.find((i) => i.uid === itemUid);
-  if (item) item.status = 'done';
+  // A re-save during an in-flight flush replaces the entry (same uid, new
+  // createdAt); leave it pending so the newer payload still gets uploaded.
+  if (item && (createdAt === undefined || item.createdAt === createdAt)) item.status = 'done';
   writeQueue(items);
 }
 

@@ -1,0 +1,35 @@
+/* Sync queue modal. Colours come from the shared design tokens; do not
+   hardcode colours here. */
+.sync-backdrop {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--wp-color-overlay);
+  z-index: var(--wp-z-modal-backdrop);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--wp-space-4);
+}
+
+.sync-panel {
+  width: 100%;
+  max-height: 70vh;
+  overflow-y: auto;
+  background: var(--wp-color-surface);
+  border-radius: var(--wp-radius-lg);
+  padding: var(--wp-space-4);
+  box-shadow: var(--wp-shadow-3);
+  z-index: var(--wp-z-modal);
+}
+
+.sync-progress {
+  margin-top: var(--wp-space-3);
+}
+
+.sync-item {
+  border-top: var(--wp-control-border-width) solid var(--wp-color-border);
+  padding: var(--wp-space-3) 0;
+}

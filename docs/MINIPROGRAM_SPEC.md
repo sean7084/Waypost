@@ -52,7 +52,12 @@ rows.
   asset_id_text/usage/warranty_start/photo_required/outline/device_notes) and
   collected readings (status, ip_address, cpu, memory, hdd, windows_version,
   ios_version, drive_c_free_space, intact_asset_tag, comment, is_new_device).
-  Unique `(store_inspection, client_device_uid)`.
+  Unique `(store_inspection, client_device_uid)`. The mini-program device upsert
+  always stores `status = in_store`: whatever an engineer creates or collects
+  during an inspection is in store; `not_in_store` is only set by the web review
+  flow. The offline cache payload (`InspectionDeviceCacheSerializer`) includes
+  the collected readings (`collected_at`, `intact_asset_tag`, `comment`, CPU/IP/…
+  fields) so the device form can prefill and preserve existing values.
 - `InspectionPhoto`: kind (overall/serial/rack1..3/router/switch/patchpanel/
   speedtest_ethernet/speedtest_wifi/issue/cash_drawer), image, `client_photo_uid`
   (idempotency), computed `display_name`. Unique `(store_inspection, client_photo_uid)`.
@@ -101,7 +106,7 @@ silent automatic login when the WeChat openid is already bound.
 | GET | `/inspections/` | Inspections assigned to the caller |
 | GET | `/inspections/{id}/` | Detail incl. `devices` + `issues` (offline payload) |
 | PATCH | `/inspections/{id}/` | Store-level fields (times, wifi, rating, counts) |
-| GET | `/inspections/checklist/` | Kering checklist + per-category capture fields + confirmation labels |
+| GET | `/inspections/checklist/` | Kering checklist + per-category capture fields + picker options (`field_options`, `category_options`, `usage_options`) + confirmation labels |
 | GET/POST | `/inspections/{id}/devices/` | List devices / idempotent upsert (multipart w/ photos) |
 | POST | `/inspections/{id}/photos/` | Rack/network/issue photos |
 | GET/POST | `/inspections/{id}/issues/` | Issue list |
@@ -111,20 +116,31 @@ silent automatic login when the WeChat openid is already bound.
 Authorization: engineers act only on inspections assigned to them
 (`User.can_run_inspection`); writes are rejected once `status == submitted`.
 
-Localization: the client renders device `category` and `usage` values in Simplified
-Chinese via `miniprogram/utils/i18n.wxs` (`categoryZh` / `usageZh`, called from
-WXML); combined usage codes (e.g. `SK/AD/KPI`) translate part-by-part. Canonical
-English values are unchanged on the server, so the report contract still holds.
+Localization: the client renders device `category` / `usage`, inspection `status` /
+`slot`, and sync-queue types / statuses in Simplified Chinese via
+`miniprogram/utils/i18n.wxs` (`categoryZh` / `usageZh` / `statusZh` / `slotZh` /
+`queueTypeZh` / `queueStatusZh`, called from WXML); combined usage codes (e.g.
+`SK/AD/KPI`) translate part-by-part. Canonical English values are unchanged on
+the server, so the report contract still holds.
 
 ## 7. Offline-first + idempotency contract
 
-- The client caches the checklist and each inspection (`utils/db.js`).
+- The client caches the checklist and each inspection (`utils/db.js`). 下载离线数据
+  shows a progress bar while the two requests run and persists a download
+  timestamp (`cache:download_meta:{id}`) rendered as the 已下载 indicator.
 - Every mutation is enqueued (`utils/queue.js`) with a stable `dedupeKey`; device
   writes carry `client_device_uid`, photos carry `client_photo_uid`. The server
   upserts on these, so re-syncing never duplicates rows.
-- The sync engine (`utils/sync.js`) flushes FIFO; on a network error it stops and
-  leaves the remainder pending. A device's first photo travels with the multipart
-  device upsert; extra photos follow on `/photos/`.
+- Saving a form auto-syncs immediately (`utils/sync.js` `autoSync`, single-flight:
+  concurrent saves share the in-flight flush, and a re-save during the flush is
+  not marked done via the `createdAt` guard). Only a network failure leaves items
+  pending; they stay in the queue for the next save or the home-page 同步 modal.
+- The sync engine flushes FIFO; on a network error it stops and leaves the
+  remainder pending. A device's first photo travels with the multipart device
+  upsert; extra photos follow on `/photos/`.
+- 完成并提交 flushes, then refetches the inspection: it only reports success (and
+  re-launches the list) when the server reports `status == submitted`; pending or
+  failed items open the sync modal instead of claiming success.
 
 ## 8. Report + photo output contract
 
@@ -147,10 +163,12 @@ golden `22149 Gucci SZOL` output (report parity test, plan issue 13).
 
 ## 9. Mini program pages
 
-`login` (bind) · `inspections` (list) · `inspection-detail` (progress, scan,
-offline download, workflow nav) · `device-verify` (category-driven fields +
-photos) · `rack-network` · `issues` · `confirmation` (counts/wifi/rating) ·
-`signoff` (signature canvas) · `report` (generate/download) · `sync` (queue).
+`login` (bind) · `inspections` (list + home 同步 modal) · `inspection-detail`
+(progress, scan, category/model/SN picker, offline download with progress,
+workflow nav) · `device-verify` (category-driven fields + photos, identity
+pickers, 资产标签完整 yes/no) · `rack-network` · `issues` · `signoff` (signature
+canvas, submits). `components/sync-modal` shows the sync queue, progress bar and
+result on the home page (there is no separate sync page).
 
 ## 10. Deployment prerequisites
 

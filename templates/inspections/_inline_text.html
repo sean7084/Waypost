@@ -1,0 +1,1 @@
+{% if can_manage %}<input type="text" class="form-control form-control-sm" data-edit data-target="{{ target }}" data-field="{{ field }}" data-id="{{ obj_id }}" value="{{ value }}">{% else %}<span class="small">{{ value|default:"-" }}</span>{% endif %}

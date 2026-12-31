@@ -14,6 +14,7 @@ Access model:
 import json
 from datetime import date, timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.db import transaction
@@ -58,6 +59,7 @@ from inspections.services.asset_list_export import export_asset_list
 from inspections.services.engineer_assign import resolve_or_create_engineer
 from inspections.services.kering_import import import_kering_master
 from inspections.services.sample_files import SAMPLES
+from inspections.services.thumbnails import ensure_thumbnail
 
 # FullCalendar event colors keyed by StoreInspection.Status.
 _STATUS_COLORS = {
@@ -678,6 +680,9 @@ class StoreInspectionDetailView(InspectionAccessMixin, DetailView):
             'completion_pct': inspection.get_completion_percentage(),
             'can_manage': self.request.user.can_manage_inspections(),
             'issue_status_choices': InspectionIssue.Status.choices,
+            'wifi_choices': StoreInspection.WifiCoverage.choices,
+            'it_rating_choices': StoreInspection.ItSupportRating.choices,
+            'device_status_choices': InspectionDevice.Status.choices,
             'wifi_weak_points': inspection.wifi_weak_points.all(),
             'comments': inspection.comments.select_related('author'),
             'fe_options_json': json.dumps(self.field_engineer_options(), ensure_ascii=False),
@@ -863,6 +868,157 @@ class EngineerAssignView(InspectionManageMixin, View):
             'fe': fe.get_display_name() or fe.username,
         })
         return redirect('inspections:inspection_detail', pk=pk)
+
+
+class InspectionInlineEditView(InspectionManageMixin, View):
+    """Excel-like inline edits: one JSON field update per request.
+
+    Strict per-target allowlists keep the surface small; Ctrl+Z on the client
+    replays the previous value through the same endpoint.
+    """
+
+    INSPECTION_FIELDS = {
+        'arriving_time', 'leaving_time', 'wifi_coverage',
+        'it_support_rating', 'it_support_comment', 'notes',
+        'error_setting_fixed_count', 'store_issue_found_count', 'issue_to_follow_count',
+    }
+    DEVICE_FIELDS = {
+        'category', 'brand_model', 'sn', 'asset_id_text', 'usage',
+        'windows_version', 'ios_version', 'ip_address', 'cpu', 'memory', 'hdd',
+        'drive_c_free_space', 'status', 'intact_asset_tag', 'comment',
+    }
+
+    def post(self, request, pk):
+        inspection = get_object_or_404(scoped_inspections(request.user), pk=pk)
+        target = (request.POST.get('target') or '').strip()
+        field = (request.POST.get('field') or '').strip()
+        value = request.POST.get('value', '')
+
+        if target == 'inspection':
+            if field not in self.INSPECTION_FIELDS:
+                return JsonResponse({'ok': False, 'error': 'Unknown field.'}, status=400)
+            return self._save_inspection(inspection, field, value)
+        if target == 'device':
+            if field not in self.DEVICE_FIELDS:
+                return JsonResponse({'ok': False, 'error': 'Unknown field.'}, status=400)
+            uid = (request.POST.get('id') or '').strip()
+            device = inspection.devices.filter(client_device_uid=uid).first()
+            if device is None:
+                return JsonResponse({'ok': False, 'error': 'Device not found.'}, status=404)
+            return self._save_device(device, field, value)
+        if target == 'engineer':
+            if field != 'fe_rating':
+                return JsonResponse({'ok': False, 'error': 'Unknown field.'}, status=400)
+            return self._save_engineer_rating(inspection, value)
+        return JsonResponse({'ok': False, 'error': 'Unknown target.'}, status=400)
+
+    def _save_inspection(self, inspection, field, value):
+        raw = str(value or '').strip()
+        model_field = inspection._meta.get_field(field)
+        choices = list(getattr(model_field, 'choices', None) or [])
+        if choices and raw:
+            allowed = {c[0] for c in choices}
+            if raw not in allowed:
+                return JsonResponse({'ok': False, 'error': 'Invalid value.'}, status=400)
+        if raw == '':
+            if model_field.null:
+                new_value = None
+            elif model_field.get_internal_type() in ('PositiveIntegerField', 'IntegerField'):
+                new_value = 0
+            else:
+                new_value = ''
+        else:
+            try:
+                new_value = model_field.to_python(raw)
+            except Exception:
+                return JsonResponse({'ok': False, 'error': 'Invalid value.'}, status=400)
+        setattr(inspection, field, new_value)
+        inspection.save(update_fields=[field, 'updated_at'])
+        saved = getattr(inspection, field)
+        if choices:
+            display = dict(choices).get(saved, saved or '')
+        else:
+            display = '' if saved is None else str(saved)
+        return JsonResponse({'ok': True, 'value': '' if saved is None else str(saved), 'display': str(display)})
+
+    def _save_device(self, device, field, value):
+        raw = str(value or '').strip()
+        if field == 'status':
+            if raw not in set(InspectionDevice.Status.values):
+                return JsonResponse({'ok': False, 'error': 'Invalid status.'}, status=400)
+            device.status = raw
+        elif field == 'intact_asset_tag':
+            if raw not in ('', 'Y', 'N'):
+                return JsonResponse({'ok': False, 'error': 'Invalid tag value.'}, status=400)
+            device.intact_asset_tag = raw
+        else:
+            max_length = device._meta.get_field(field).max_length
+            if max_length and len(raw) > max_length:
+                return JsonResponse({'ok': False, 'error': 'Value is too long.'}, status=400)
+            setattr(device, field, raw)
+        device.save()
+        device.refresh_from_db()
+        saved = getattr(device, field) or ''
+        return JsonResponse({'ok': True, 'value': saved, 'display': saved})
+
+    def _save_engineer_rating(self, inspection, value):
+        engineer = inspection.engineer
+        if engineer is None:
+            return JsonResponse({'ok': False, 'error': 'No engineer assigned.'}, status=400)
+        raw = str(value or '').strip()
+        if raw == '':
+            rating = None
+        else:
+            try:
+                rating = int(raw)
+            except ValueError:
+                return JsonResponse({'ok': False, 'error': 'Rating must be 1-5.'}, status=400)
+            if rating < 1 or rating > 5:
+                return JsonResponse({'ok': False, 'error': 'Rating must be 1-5.'}, status=400)
+        engineer.fe_rating = rating
+        engineer.save(update_fields=['fe_rating'])
+        return JsonResponse({'ok': True, 'value': '' if rating is None else str(rating),
+                             'display': '' if rating is None else str(rating)})
+
+
+class DevicePhotoUploadView(InspectionManageMixin, View):
+    """Web upload of a device's overall/serial photo (click, paste, drag-drop)."""
+
+    KINDS = {'overall': InspectionPhoto.Kind.OVERALL, 'serial': InspectionPhoto.Kind.SERIAL}
+
+    def post(self, request, pk, uid):
+        inspection = get_object_or_404(scoped_inspections(request.user), pk=pk)
+        device = inspection.devices.filter(client_device_uid=uid).first()
+        if device is None:
+            return JsonResponse({'ok': False, 'error': 'Device not found.'}, status=404)
+        kind = self.KINDS.get((request.POST.get('kind') or '').strip())
+        if kind is None:
+            return JsonResponse({'ok': False, 'error': 'Invalid photo kind.'}, status=400)
+        upload = request.FILES.get('image')
+        if upload is None:
+            return JsonResponse({'ok': False, 'error': 'No image provided.'}, status=400)
+        cap = getattr(settings, 'MAX_UPLOAD_SIZE', 0)
+        if cap and upload.size > cap:
+            return JsonResponse({'ok': False, 'error': 'Image is too large.'}, status=400)
+        photo = (
+            InspectionPhoto.objects.filter(store_inspection=inspection, device=device, kind=kind)
+            .order_by('created_at').first()
+        )
+        if photo is None:
+            photo = InspectionPhoto(store_inspection=inspection, device=device, kind=kind)
+        photo.image = upload
+        if not photo.uploaded_by_id:
+            photo.uploaded_by = request.user
+        photo.save()
+        try:
+            ensure_thumbnail(photo)
+        except Exception:
+            pass
+        return JsonResponse({
+            'ok': True, 'kind': kind,
+            'thumbnail_url': photo.thumbnail_url,
+            'image_url': photo.image.url,
+        })
 
 
 class InspectionListColumnsView(InspectionAccessMixin, View):

@@ -3,6 +3,7 @@
 const db = require('../../utils/db');
 const queue = require('../../utils/queue');
 const request = require('../../utils/request');
+const sync = require('../../utils/sync');
 
 const STATUSES = [
   { value: 'to_be_followed', label: '待跟进' },
@@ -50,6 +51,9 @@ Page({
       fields,
     });
     this.setData({ description: '', issues: this.data.issues.concat([{ ...fields, pending: true }]) });
-    wx.showToast({ title: '已加入同步队列', icon: 'success' });
+    wx.showToast({ title: '已保存', icon: 'success' });
+    sync.autoSync()
+      .then((res) => { if (res && res.remaining === 0) this.load(); })
+      .catch(() => {});
   },
 });

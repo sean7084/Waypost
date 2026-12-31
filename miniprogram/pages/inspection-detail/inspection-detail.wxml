@@ -6,21 +6,63 @@
       <view class="page-header__titles">
         <view class="page-header__title">{{inspection.store_label}}</view>
         <view class="page-header__desc">
-          {{inspection.inspection_date}} · 进度 {{inspection.completion_percentage}}%
+          {{inspection.inspection_date}} · {{inspection.slot ? i18n.slotZh(inspection.slot) + ' · ' : ''}}进度 {{inspection.completion_percentage}}%
           ({{inspection.device_collected}}/{{inspection.device_total}})
         </view>
       </view>
       <view class="page-header__actions">
-        <view class="tag">{{inspection.status_display}}</view>
+        <view class="tag">{{i18n.statusZh(inspection.status)}}</view>
       </view>
     </view>
     <view wx:if="{{offline}}" class="tag tag-warn mt-2">离线模式</view>
-    <view class="btn" bindtap="downloadOffline">下载离线数据</view>
+    <view wx:if="{{downloadedAt}}" class="tag tag-ok mt-2">离线数据已下载 · {{downloadedAt}}</view>
+    <view class="btn {{downloading ? 'btn-disabled' : ''}}" bindtap="downloadOffline">
+      {{downloading ? '下载中…' : (downloadedAt ? '重新下载离线数据' : '下载离线数据')}}
+    </view>
+    <view wx:if="{{downloading}}" class="mt-2">
+      <view class="progress-track">
+        <view class="progress-fill" style="width: {{downloadProgress}}%"></view>
+      </view>
+      <view class="muted mt-1">下载中… {{downloadProgress}}%</view>
+    </view>
   </view>
 
   <view class="row mt-1 mb-2">
     <view class="btn flex-1 btn-inline" bindtap="scan">扫码查找设备</view>
     <view class="btn flex-1 btn-inline ml-2" bindtap="addDevice">新增设备</view>
+  </view>
+
+  <view wx:if="{{inspection && inspection.status !== 'submitted'}}" class="btn btn-secondary mb-2" bindtap="togglePicker">
+    {{showPicker ? '收起分类选择' : '按分类/型号/SN 选择设备'}}
+  </view>
+  <view class="card" wx:if="{{showPicker}}">
+    <view class="field">
+      <text class="field-label">类别</text>
+      <picker mode="selector" range="{{pickerCats}}" range-key="label" value="{{pickerCatIndex >= 0 ? pickerCatIndex : 0}}" bindchange="onPickCategory">
+        <view class="input row">
+          <text>{{pickerCatIndex >= 0 ? pickerCats[pickerCatIndex].label : '请选择类别'}}</text>
+          <text class="muted">▾</text>
+        </view>
+      </picker>
+    </view>
+    <view class="field" wx:if="{{pickerCatIndex >= 0}}">
+      <text class="field-label">型号</text>
+      <picker mode="selector" range="{{pickerModels}}" range-key="label" value="{{pickerModelIndex >= 0 ? pickerModelIndex : 0}}" bindchange="onPickModel">
+        <view class="input row">
+          <text>{{pickerModelIndex >= 0 ? pickerModels[pickerModelIndex].label : '请选择型号'}}</text>
+          <text class="muted">▾</text>
+        </view>
+      </picker>
+    </view>
+    <view class="field" wx:if="{{pickerModelIndex >= 0}}">
+      <text class="field-label">序列号</text>
+      <picker mode="selector" range="{{pickerSns}}" range-key="label" value="{{pickerSnIndex >= 0 ? pickerSnIndex : 0}}" bindchange="onPickSn">
+        <view class="input row">
+          <text>{{pickerSnIndex >= 0 ? pickerSns[pickerSnIndex].label : '请选择序列号'}}</text>
+          <text class="muted">▾</text>
+        </view>
+      </picker>
+    </view>
   </view>
 
   <!-- Blind-count (盲盘) progress: recorded / expected. The master asset list is
@@ -55,9 +97,6 @@
     </view>
     <view class="muted mt-1">序列号: {{item.sn || '—'}} · 资产编号: {{item.asset_id_text || '—'}}</view>
     <view class="muted">用途: {{item.usage ? i18n.usageZh(item.usage) : '—'}}</view>
-    <view class="muted" wx:if="{{colPrefs.status}}">
-      状态: {{item.status === 'not_in_store' ? '缺失 Not In Store' : '在店 In Store'}}
-    </view>
     <view class="muted" wx:if="{{colPrefs.windows_version && item.windows_version}}">Windows 版本: {{item.windows_version}}</view>
     <view class="muted" wx:if="{{colPrefs.ios_version && item.ios_version}}">iOS 版本: {{item.ios_version}}</view>
     <view class="muted" wx:if="{{colPrefs.ip_address && item.ip_address}}">IP 地址: {{item.ip_address}}</view>
@@ -80,5 +119,7 @@
     </view>
   </view>
 
-  <view class="btn" bindtap="finishAndSubmit">完成并提交</view>
+  <view wx:if="{{inspection && inspection.status === 'submitted'}}" class="btn btn-secondary" bindtap="goHome">返回首页</view>
+  <view wx:else class="btn" bindtap="finishAndSubmit">完成并提交</view>
 </view>
+<sync-modal id="syncModal" show="{{showSyncModal}}" bind:close="onSyncModalClose" bind:synced="onSynced" />

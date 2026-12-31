@@ -6,9 +6,9 @@
 
   <!-- Step 1: email / phone -->
   <view class="card" wx:if="{{stage === 'name'}}">
-    <view class="row mb-2">
-      <view class="tag {{lookupMode==='email'?'tag-ok':''}}" data-mode="email" bindtap="onSetMode">邮箱</view>
-      <view class="tag {{lookupMode==='phone'?'tag-ok':''}} ml-2" data-mode="phone" bindtap="onSetMode">手机号</view>
+    <view class="tag-group mb-2">
+      <view class="tag-btn {{lookupMode==='email'?'tag-ok':''}}" data-mode="email" bindtap="onSetMode">邮箱</view>
+      <view class="tag-btn {{lookupMode==='phone'?'tag-ok':''}}" data-mode="phone" bindtap="onSetMode">手机号</view>
     </view>
 
     <!-- Email + password -->

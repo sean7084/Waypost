@@ -422,6 +422,56 @@ class InspectionApiTests(TestCase):
         self.assertIn('capture_fields', res.data)
         self.assertIn('confirmation_count_labels', res.data)
         self.assertTrue(res.data['checklist'])
+        self.assertIn('Desktop', res.data['category_options'])
+        self.assertIn('Other', res.data['category_options'])
+        self.assertIn('Xstore', res.data['usage_options'])
+        self.assertIn('SM/VM/TM', res.data['usage_options'])
+
+    def test_upsert_forces_in_store_on_create(self):
+        self.client.force_authenticate(self.engineer)
+        url = f'/api/v1/inspections/{self.inspection.id}/devices/'
+        res = self.client.post(url, {
+            'client_device_uid': 'force-new', 'category': 'Monitor',
+            'status': 'not_in_store', 'comment': '',
+        }, format='json')
+        self.assertEqual(res.status_code, 201, res.content)
+        device = InspectionDevice.objects.get(client_device_uid='force-new')
+        self.assertEqual(device.status, InspectionDevice.Status.IN_STORE)
+
+    def test_upsert_forces_in_store_on_update(self):
+        expected = InspectionDevice.objects.create(
+            store_inspection=self.inspection, client_device_uid='expected-1',
+            category='Desktop', sn='PC-FORCE', status=InspectionDevice.Status.NOT_IN_STORE,
+        )
+        self.client.force_authenticate(self.engineer)
+        res = self.client.post(
+            f'/api/v1/inspections/{self.inspection.id}/devices/',
+            {
+                'client_device_uid': 'expected-1', 'category': 'Desktop',
+                'sn': 'PC-FORCE', 'cpu': 'Intel i5',
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        expected.refresh_from_db()
+        self.assertEqual(expected.status, InspectionDevice.Status.IN_STORE)
+        self.assertEqual(expected.cpu, 'Intel i5')
+
+    def test_detail_devices_include_collected_readings(self):
+        self.client.force_authenticate(self.engineer)
+        url = f'/api/v1/inspections/{self.inspection.id}/devices/'
+        res = self.client.post(url, {
+            'client_device_uid': 'readings-1', 'category': 'Desktop', 'sn': 'PC-R1',
+            'cpu': 'Intel i5', 'intact_asset_tag': 'Y', 'comment': 'ok',
+        }, format='json')
+        self.assertEqual(res.status_code, 201, res.content)
+        detail = self.client.get(f'/api/v1/inspections/{self.inspection.id}/')
+        self.assertEqual(detail.status_code, 200)
+        row = next(d for d in detail.data['devices'] if d['client_device_uid'] == 'readings-1')
+        self.assertIsNotNone(row['collected_at'])
+        self.assertEqual(row['cpu'], 'Intel i5')
+        self.assertEqual(row['intact_asset_tag'], 'Y')
+        self.assertEqual(row['comment'], 'ok')
 
 
 class InspectionWorkflowApiTests(IsolatedMediaTestCase):

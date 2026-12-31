@@ -12,38 +12,76 @@ var CATEGORY_ZH = {
   other: '其他'
 };
 
-// Usage values, keyed by the case-folded abbreviation. Combined codes such as
-// "SK/AD/KPI" are translated part-by-part (see usageZh). Confirmed with the
-// business: SK/AD = 库管/小蜜, SD/DM = 店铺主管/部门主管,
-// KPI = KPI展示电脑/显示屏, AR/S2S/PI = 盘点设备.
-// SM / VM / TM are ONE unified tagging group (see SMVMTM below), so they are
-// deliberately NOT listed here as separate abbreviations.
+// Usage values, keyed by the case-folded canonical value. Authoritative usage
+// list (display labels only — the server stays English): Xstore, Public,
+// SM/VM/TM, SK/AD, Tax, AIO, A4, Label, AR/S2S/PI, Music, Network.
 var USAGE_ZH = {
-  public: '公共',
-  xstore: '收银',
-  tax: '税控',
-  label: '标签',
-  aio: '一体机',
-  a4: 'A4',
-  personal: '个人',
-  wh: '仓库',
-  'stock keeper': '库管',
-  sk: '库管',
-  ad: '小蜜',
-  sd: '店铺主管',
-  dm: '部门主管',
-  kpi: 'KPI展示电脑/显示屏'
+  xstore: 'XStore收银',
+  public: '公用设备',
+  'sm/vm/tm': '店长/VM/TM',
+  'sk/ad': '库管/AD',
+  tax: '税控设备',
+  aio: '一体式打印机',
+  a4: 'A4打印机',
+  label: '标签打印机',
+  'ar/s2s/pi': '盘点设备',
+  music: '音乐播放',
+  network: '网络设备'
 };
 
-// SM / VM / TM always travel together as the single unified tag "SM/VM/TM"
-// (店经理/陈列经理/团队经理). Any combination of these tokens maps to it.
-var SMVMTM = { sm: 1, vm: 1, tm: 1 };
-var SMVMTM_ZH = '店经理/陈列经理/团队经理';
-
-// Whole-string overrides for multi-part codes that name a single concept
-// (i.e. not decomposable part-by-part).
+// Retired whole-string values that still exist on older rows.
 var USAGE_PHRASE_ZH = {
-  'ar/s2s/pi': '盘点设备'
+  'black/white': 'A4打印机'
+};
+
+// Single tokens for part-by-part translation of legacy / combined codes
+// (e.g. "SK/AD/KPI" -> "库管/AD/KPI").
+var USAGE_TOKEN_ZH = {
+  xstore: 'XStore收银',
+  public: '公用设备',
+  sm: '店长',
+  vm: 'VM',
+  tm: 'TM',
+  sk: '库管',
+  ad: 'AD',
+  tax: '税控设备',
+  aio: '一体式打印机',
+  a4: 'A4打印机',
+  label: '标签打印机',
+  music: '音乐播放',
+  network: '网络设备',
+  kpi: 'KPI展示电脑/显示屏',
+  personal: '个人',
+  sd: '店铺主管',
+  dm: '部门主管',
+  wh: '仓库'
+};
+
+var STATUS_ZH = {
+  planned: '已计划',
+  in_progress: '进行中',
+  completed: '已完成',
+  submitted: '已提交'
+};
+
+var SLOT_ZH = {
+  am: '上午',
+  pm: '下午'
+};
+
+var QUEUE_TYPE_ZH = {
+  device: '设备',
+  photo: '照片',
+  issue: '问题',
+  inspection: '巡检信息',
+  signoff: '签字提交',
+  wifi_weak_points: 'WiFi 弱点'
+};
+
+var QUEUE_STATUS_ZH = {
+  pending: '待同步',
+  failed: '同步失败',
+  done: '已同步'
 };
 
 // WXS has no regex-literal syntax (/.../); build patterns with getRegExp().
@@ -65,14 +103,28 @@ function categoryZh(v) {
   return CATEGORY_ZH[key] || v;
 }
 
-function isSmVmTm(key) {
-  if (!key) return false;
-  var parts = key.split('/');
-  for (var i = 0; i < parts.length; i++) {
-    var p = trim(parts[i]);
-    if (!p || !SMVMTM[p]) return false;
-  }
-  return true;
+function statusZh(v) {
+  var key = norm(v);
+  if (!key) return '';
+  return STATUS_ZH[key] || v;
+}
+
+function slotZh(v) {
+  var key = norm(v);
+  if (!key) return '';
+  return SLOT_ZH[key] || v;
+}
+
+function queueTypeZh(v) {
+  var key = norm(v);
+  if (!key) return '';
+  return QUEUE_TYPE_ZH[key] || v;
+}
+
+function queueStatusZh(v) {
+  var key = norm(v);
+  if (!key) return '';
+  return QUEUE_STATUS_ZH[key] || v;
 }
 
 function usageZh(v) {
@@ -80,23 +132,26 @@ function usageZh(v) {
   var raw = trim(v);
   if (!raw) return '';
   var key = raw.toLowerCase();
-  if (USAGE_PHRASE_ZH[key]) return USAGE_PHRASE_ZH[key];
-  if (isSmVmTm(key)) return SMVMTM_ZH;
   if (USAGE_ZH[key]) return USAGE_ZH[key];
+  if (USAGE_PHRASE_ZH[key]) return USAGE_PHRASE_ZH[key];
   // Combined code (e.g. "SK/AD/KPI"): translate each part, keep unknown as-is.
   if (raw.indexOf('/') > -1) {
     var parts = raw.split('/');
     var out = [];
     for (var i = 0; i < parts.length; i++) {
       var pk = trim(parts[i]).toLowerCase();
-      out.push(USAGE_ZH[pk] || parts[i]);
+      out.push(USAGE_TOKEN_ZH[pk] || parts[i]);
     }
     return out.join('/');
   }
-  return raw;
+  return USAGE_TOKEN_ZH[key] || raw;
 }
 
 module.exports = {
   categoryZh: categoryZh,
-  usageZh: usageZh
+  usageZh: usageZh,
+  statusZh: statusZh,
+  slotZh: slotZh,
+  queueTypeZh: queueTypeZh,
+  queueStatusZh: queueStatusZh
 };

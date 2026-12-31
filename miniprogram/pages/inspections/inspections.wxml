@@ -1,8 +1,9 @@
+<wxs module="i18n" src="../../utils/i18n.wxs" />
 <home-button />
 <view class="container">
   <view class="row mb-2">
     <view class="title">我的巡检任务</view>
-    <view class="tag {{pendingCount ? 'tag-warn' : ''}}" bindtap="goSync">
+    <view class="tag {{pendingCount ? 'tag-warn' : ''}}" bindtap="openSyncModal">
       同步{{pendingCount ? ' (' + pendingCount + ')' : ''}}
     </view>
   </view>
@@ -19,7 +20,7 @@
   <view wx:for="{{inspections}}" wx:key="id" class="card" data-id="{{item.id}}" bindtap="openDetail">
     <view class="row">
       <view class="title fs-md">{{item.store_label}}</view>
-      <view class="tag {{item.status === 'submitted' ? 'tag-ok' : ''}}">{{item.status_display}}</view>
+      <view class="tag {{item.status === 'submitted' ? 'tag-ok' : ''}}">{{i18n.statusZh(item.status)}}</view>
     </view>
     <view class="muted mt-1">
       {{item.inspection_date}} · 工程师 {{item.engineer_name || '—'}}
@@ -33,3 +34,4 @@
     <view class="empty__title">暂无巡检任务</view>
   </view>
 </view>
+<sync-modal id="syncModal" show="{{showSyncModal}}" bind:close="onSyncModalClose" bind:synced="onSynced" />

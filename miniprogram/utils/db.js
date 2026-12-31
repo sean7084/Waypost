@@ -20,6 +20,7 @@ function getInspection(id) {
 
 function removeInspection(id) {
   wx.removeStorageSync(`${PREFIX}inspection:${id}`);
+  wx.removeStorageSync(`${PREFIX}download_meta:${id}`);
   wx.setStorageSync(IDS_KEY, listCachedInspectionIds().filter((x) => x !== id));
 }
 
@@ -35,6 +36,14 @@ function getChecklist() {
   return wx.getStorageSync(`${PREFIX}checklist`) || null;
 }
 
+function setDownloadMeta(id, meta) {
+  wx.setStorageSync(`${PREFIX}download_meta:${id}`, meta || {});
+}
+
+function getDownloadMeta(id) {
+  return wx.getStorageSync(`${PREFIX}download_meta:${id}`) || null;
+}
+
 module.exports = {
   setInspection,
   getInspection,
@@ -42,4 +51,6 @@ module.exports = {
   listCachedInspectionIds,
   setChecklist,
   getChecklist,
+  setDownloadMeta,
+  getDownloadMeta,
 };
