@@ -1,9 +1,10 @@
+<wxs module="i18n" src="../../utils/i18n.wxs" />
 <home-button />
 <view class="container">
   <view class="card">
     <view class="page-header">
       <view class="page-header__titles">
-        <view class="page-header__title">签字确认 Signoff</view>
+        <view class="page-header__title">签字确认</view>
         <view class="page-header__desc">提交后巡检将标记为已提交（不可再修改）。</view>
       </view>
     </view>
@@ -14,17 +15,19 @@
     <view class="title fs-md">确认概要</view>
     <view class="muted mt-1" wx:if="{{categoryCounts.length}}">
       <view wx:for="{{categoryCounts}}" wx:key="category" class="mt-1">
-        {{item.category}}: {{item.count}}
+        {{i18n.categoryZh(item.category)}}: {{item.count}}
       </view>
     </view>
     <view wx:else class="empty">
       <view class="empty__title">暂无已记录设备</view>
     </view>
     <view class="row mt-2">
-      <text class="field-label">IT 服务评价</text>
-      <view class="tag {{itRating==='satisfied'?'tag-ok':''}}" data-value="satisfied" bindtap="setItRating">满意</view>
-      <view class="tag {{itRating==='normal'?'':'tag-warn'}} ml-2" data-value="normal" bindtap="setItRating">一般</view>
-      <view class="tag {{itRating==='unsatisfied'?'tag-warn':''}} ml-2" data-value="unsatisfied" bindtap="setItRating">不满意</view>
+      <text class="field-label field-label-inline">IT 服务评价</text>
+      <view class="tag-group">
+        <view class="tag-btn {{itRating==='satisfied'?'tag-ok':''}}" data-value="satisfied" bindtap="setItRating">满意</view>
+        <view class="tag-btn {{itRating==='normal'?'':'tag-warn'}}" data-value="normal" bindtap="setItRating">一般</view>
+        <view class="tag-btn {{itRating==='unsatisfied'?'tag-warn':''}}" data-value="unsatisfied" bindtap="setItRating">不满意</view>
+      </view>
     </view>
     <view class="row mt-2">
       <text class="field-label">WiFi 覆盖</text>
@@ -50,5 +53,5 @@
             bindtouchstart="engStart" bindtouchmove="engMove"></canvas>
   </view>
 
-  <view class="btn" bindtap="save">提交签字（待同步）</view>
+  <view class="btn" bindtap="save">提交签字</view>
 </view>

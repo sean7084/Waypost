@@ -2,15 +2,17 @@
 <view class="container">
   <view class="card">
     <view class="title">机柜与网络照片</view>
-    <view class="muted mt-1">拍照 / 选择后点击底部“保存”加入同步队列。</view>
+    <view class="muted mt-1">保存后自动同步；无网络时保留在本地待同步。</view>
   </view>
 
   <!-- WiFi coverage: good OR N weak points (location + description). -->
   <view class="card">
-    <view class="title fs-md">WiFi 覆盖</view>
-    <view class="row mt-2">
-      <view class="tag {{wifiMode==='good' ? 'tag-ok' : ''}}" bindtap="setWifiGood">覆盖良好</view>
-      <view class="tag {{wifiMode==='weak' ? 'tag-warn' : ''}} ml-2" bindtap="setWifiWeak">存在弱点</view>
+    <view class="row">
+      <view class="title fs-md">WiFi 覆盖</view>
+      <view class="tag-group">
+        <view class="tag-btn {{wifiMode==='good' ? 'tag-ok' : ''}}" bindtap="setWifiGood">覆盖良好</view>
+        <view class="tag-btn {{wifiMode==='weak' ? 'tag-warn' : ''}}" bindtap="setWifiWeak">存在弱点</view>
+      </view>
     </view>
     <block wx:if="{{wifiMode==='weak'}}">
       <view wx:for="{{weakPoints}}" wx:key="index" class="card mt-2">
@@ -37,5 +39,5 @@
     </view>
   </view>
 
-  <view class="btn" bindtap="save">保存（待同步）</view>
+  <view class="btn" bindtap="save">保存</view>
 </view>

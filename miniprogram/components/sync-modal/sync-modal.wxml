@@ -1,0 +1,40 @@
+<wxs module="i18n" src="../../utils/i18n.wxs" />
+<view wx:if="{{show}}" class="sync-backdrop" catchtap="close">
+  <view class="sync-panel" catchtap="noop">
+    <view class="row">
+      <view class="title">同步队列</view>
+      <view class="tag">{{items.length}} 项</view>
+    </view>
+    <view class="sync-progress" wx:if="{{syncing || progress}}">
+      <view class="progress-track">
+        <view class="progress-fill" style="width: {{progressPct}}%"></view>
+      </view>
+      <view class="muted mt-1" wx:if="{{progress}}">
+        进度：{{progress.synced + progress.failed}}/{{progress.total}}
+      </view>
+    </view>
+    <view class="btn {{syncing ? 'btn-disabled' : ''}}" bindtap="doSync">
+      {{syncing ? '同步中…' : '立即同步'}}
+    </view>
+    <view wx:if="{{result}}" class="muted mt-2">
+      成功 {{result.synced}} · 失败 {{result.failed}} · 剩余 {{result.remaining}}
+    </view>
+    <view wx:for="{{items}}" wx:key="uid" class="sync-item">
+      <view class="row">
+        <view class="text-strong">{{i18n.queueTypeZh(item.type)}}</view>
+        <view class="tag {{item.status === 'failed' ? 'tag-warn' : (item.status === 'done' ? 'tag-ok' : '')}}">
+          {{i18n.queueStatusZh(item.status)}}
+        </view>
+      </view>
+      <view class="muted">巡检: {{item.inspectionId}}</view>
+      <view class="muted" wx:if="{{item.client_device_uid}}">设备: {{item.client_device_uid}}</view>
+      <view class="muted" wx:if="{{item.lastError}}">错误: {{item.lastError}}</view>
+    </view>
+    <view wx:if="{{!items.length}}" class="empty">
+      <view class="empty__title">队列为空，所有改动已同步</view>
+    </view>
+    <view class="btn btn-secondary {{syncing ? 'btn-disabled' : ''}}" bindtap="close">
+      {{syncing ? '同步中…' : '关闭'}}
+    </view>
+  </view>
+</view>

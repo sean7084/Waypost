@@ -6,31 +6,49 @@
     <view class="muted mt-1">序列号: {{device.sn || '—'}} · 资产编号: {{device.asset_id_text || '—'}}</view>
   </view>
 
-  <!-- Identity (new device): SN / Asset ID accept 1D barcode scans -->
-  <view class="card" wx:if="{{isNew}}">
-    <view class="field"><text class="field-label">类别</text>
-      <input class="input" data-field="category" value="{{device.category}}" bindinput="onIdentity" placeholder="Desktop / Monitor / Printer …" /></view>
-    <view class="field"><text class="field-label">型号</text>
-      <input class="input" data-field="brand_model" value="{{device.brand_model}}" bindinput="onIdentity" /></view>
-    <view class="field"><text class="field-label">序列号 (SN)</text>
+  <!-- Identity: category / model / usage pickers; SN / Asset ID accept barcode scans -->
+  <view class="card">
+    <view class="field">
+      <text class="field-label">类别</text>
+      <picker mode="selector" range="{{categoryOptions}}" range-key="label" value="{{categoryIndex >= 0 ? categoryIndex : 0}}" bindchange="onCategoryChange">
+        <view class="input row">
+          <text>{{categoryIndex >= 0 ? categoryOptions[categoryIndex].label : '请选择类别'}}</text>
+          <text class="muted">▾</text>
+        </view>
+      </picker>
+    </view>
+    <view class="field">
+      <text class="field-label">型号</text>
+      <picker mode="selector" range="{{modelOptions}}" range-key="label" value="{{modelIndex}}" bindchange="onModelChange">
+        <view class="input row">
+          <text>{{modelOtherMode ? (device.brand_model || '请输入型号') : (modelIndex >= 0 ? modelOptions[modelIndex].label : '请选择型号')}}</text>
+          <text class="muted">▾</text>
+        </view>
+      </picker>
+      <input wx:if="{{modelOtherMode}}" class="input mt-1" data-field="brand_model" value="{{device.brand_model}}" bindinput="onIdentity" placeholder="请输入型号" />
+    </view>
+    <view class="field">
+      <text class="field-label">序列号</text>
       <view class="row">
-        <input class="input flex-1" data-field="sn" value="{{device.sn}}" bindinput="onIdentity" placeholder="输入或扫码" />
+        <input class="input flex-1" data-field="sn" value="{{device.sn}}" bindinput="onIdentity" />
         <view class="btn btn-inline ml-2" data-field="sn" bindtap="scanField">扫码</view>
-      </view></view>
-    <view class="field"><text class="field-label">资产编号 (Asset ID)</text>
+      </view>
+    </view>
+    <view class="field">
+      <text class="field-label">资产编号</text>
       <view class="row">
         <input class="input flex-1" data-field="asset_id_text" value="{{device.asset_id_text}}" bindinput="onIdentity" placeholder="输入或扫码" />
         <view class="btn btn-inline ml-2" data-field="asset_id_text" bindtap="scanField">扫码</view>
-      </view></view>
-    <view class="field"><text class="field-label">用途 (Usage)</text>
-      <input class="input" data-field="usage" value="{{device.usage}}" bindinput="onIdentity" placeholder="收银 / 标签 / 公共 …" /></view>
-  </view>
-
-  <view class="card">
-    <text class="field-label">状态 Status</text>
-    <view class="row">
-      <view class="tag {{status === 'in_store' ? 'tag-ok' : ''}}" data-status="in_store" bindtap="onStatus">在店 In Store</view>
-      <view class="tag {{status === 'not_in_store' ? 'tag-warn' : ''}}" data-status="not_in_store" bindtap="onStatus">缺失 Not In Store</view>
+      </view>
+    </view>
+    <view class="field">
+      <text class="field-label">用途</text>
+      <picker mode="selector" range="{{usageOptions}}" range-key="label" value="{{usageIndex >= 0 ? usageIndex : 0}}" bindchange="onUsageChange">
+        <view class="input row">
+          <text>{{usageIndex >= 0 ? usageOptions[usageIndex].label : '请选择用途'}}</text>
+          <text class="muted">▾</text>
+        </view>
+      </picker>
     </view>
   </view>
 
@@ -74,6 +92,17 @@
         <image wx:if="{{serialPhoto}}" src="{{serialPhoto}}" mode="aspectFill" class="photo-preview mt-2" />
       </view>
 
+      <!-- Asset tag intact: 是/否 tap control (stores Y / N) -->
+      <view class="field" wx:elif="{{f === 'intact_asset_tag'}}">
+        <view class="row">
+          <text class="field-label field-label-inline">{{fieldLabels[f]}}{{requiredFlags[f] ? ' *' : ''}}</text>
+          <view class="tag-group">
+            <view class="tag-btn {{fields.intact_asset_tag === 'Y' ? 'tag-ok' : ''}}" data-value="Y" bindtap="onIntactTag">是</view>
+            <view class="tag-btn {{fields.intact_asset_tag === 'N' ? 'tag-ok' : ''}}" data-value="N" bindtap="onIntactTag">否</view>
+          </view>
+        </view>
+      </view>
+
       <!-- Plain-text reading -->
       <view class="field" wx:elif="{{fieldLabels[f]}}">
         <text class="field-label">{{fieldLabels[f]}}{{requiredFlags[f] ? ' *' : ''}}</text>
@@ -82,5 +111,5 @@
     </block>
   </view>
 
-  <view class="btn" bindtap="onSave">保存（待同步）</view>
+  <view class="btn" bindtap="onSave">保存</view>
 </view>

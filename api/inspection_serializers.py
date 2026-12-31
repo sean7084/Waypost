@@ -97,6 +97,9 @@ class InspectionDeviceCacheSerializer(serializers.ModelSerializer):
             'brand_model', 'sn', 'usage', 'warranty_start', 'photo_required',
             'outline', 'device_notes', 'status', 'is_new_device',
             'is_company_phone', 'user_email',
+            'collected_at', 'ip_address', 'cpu', 'memory', 'hdd',
+            'windows_version', 'ios_version', 'drive_c_free_space',
+            'intact_asset_tag', 'comment',
         ]
 
 

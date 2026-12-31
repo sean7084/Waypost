@@ -23,7 +23,6 @@ from django.db.models import Count, Q
 from django.utils import timezone
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
@@ -33,12 +32,14 @@ from hongwen.models import HongwenClientConfig
 
 from inspections.constants import (
     CATEGORY_CAPTURE_FIELDS,
+    CATEGORY_OPTIONS,
     CATEGORY_REQUIRED_FIELDS,
     CONFIRMATION_COUNT_LABELS,
     DEFAULT_CAPTURE_FIELDS,
     DEFAULT_REQUIRED_FIELDS,
     FIELD_OPTIONS,
     KERING_CHECKLIST,
+    USAGE_OPTIONS,
 )
 from inspections.models import (
     InspectionDevice,
@@ -66,7 +67,7 @@ LOGGER = logging.getLogger(__name__)
 
 # Reading fields the client may submit on a device upsert.
 DEVICE_READING_FIELDS = (
-    'category', 'brand_model', 'sn', 'asset_id_text', 'usage', 'status',
+    'category', 'brand_model', 'sn', 'asset_id_text', 'usage',
     'ip_address', 'cpu', 'memory', 'hdd', 'windows_version', 'ios_version',
     'is_company_phone', 'user_email',
     'drive_c_free_space', 'intact_asset_tag', 'comment',
@@ -184,6 +185,8 @@ class StoreInspectionViewSet(viewsets.ModelViewSet):
             'capture_fields': CATEGORY_CAPTURE_FIELDS,
             'default_capture_fields': DEFAULT_CAPTURE_FIELDS,
             'field_options': FIELD_OPTIONS,
+            'category_options': CATEGORY_OPTIONS,
+            'usage_options': USAGE_OPTIONS,
             'required_fields': CATEGORY_REQUIRED_FIELDS,
             'default_required_fields': DEFAULT_REQUIRED_FIELDS,
             'confirmation_count_labels': CONFIRMATION_COUNT_LABELS,
@@ -268,14 +271,8 @@ class StoreInspectionViewSet(viewsets.ModelViewSet):
 
         device.collected_by = request.user
         device.collected_at = timezone.now()
-
-        # A device reported not-found during the inspection must carry a note.
-        # Enforced here (not only in the serializer) because this upsert path
-        # writes model fields directly; the mini program also blocks it client-side.
-        if device.status == InspectionDevice.Status.NOT_IN_STORE and not (device.comment or '').strip():
-            raise ValidationError({
-                'comment': 'A note is mandatory when the device was not found during the inspection.'
-            })
+        # Anything a field engineer creates or collects during an inspection is in store.
+        device.status = InspectionDevice.Status.IN_STORE
 
         device.save()
 

@@ -12,6 +12,8 @@ command (device-category normalization) and the report generator (labels/counts)
 """
 from django.utils.translation import gettext_lazy as _
 
+from inspections.services.model_aliases import USAGE_ALIASES
+
 # ---------------------------------------------------------------------------
 # Device-category normalization (ported from EUS DEVICE_CATEGORY_REPLACEMENTS)
 # ---------------------------------------------------------------------------
@@ -233,6 +235,10 @@ FIELD_OPTIONS = {
     'hdd': HDD_OPTIONS,
     'windows_version': WINDOWS_OPTIONS,
 }
+
+# Identity pickers on the device form: canonical categories + canonical usage values.
+CATEGORY_OPTIONS = list(CATEGORY_CAPTURE_FIELDS)
+USAGE_OPTIONS = list(dict.fromkeys(USAGE_ALIASES.values()))
 
 # Readings that must be filled before a device can be saved, per category.
 # (Company-phone user_email is required conditionally when is_company_phone.)

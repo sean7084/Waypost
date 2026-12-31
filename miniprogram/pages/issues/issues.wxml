@@ -1,17 +1,19 @@
 <home-button />
 <view class="container">
   <view class="card">
-    <view class="title">问题列表 Issue List</view>
+    <view class="title">问题列表</view>
     <view class="field mt-2">
       <text class="field-label">问题描述</text>
       <textarea class="input textarea-lg" value="{{description}}" bindinput="onDesc" placeholder="描述发现的问题" />
     </view>
-    <text class="field-label">状态</text>
     <view class="row">
-      <view wx:for="{{statuses}}" wx:key="value" class="tag {{status === item.value ? 'tag-ok' : ''}}"
-            data-value="{{item.value}}" bindtap="onStatus">{{item.label}}</view>
+      <text class="field-label field-label-inline">状态</text>
+      <view class="tag-group">
+        <view wx:for="{{statuses}}" wx:key="value" class="tag-btn {{status === item.value ? 'tag-ok' : ''}}"
+              data-value="{{item.value}}" bindtap="onStatus">{{item.label}}</view>
+      </view>
     </view>
-    <view class="btn" bindtap="addIssue">添加问题（待同步）</view>
+    <view class="btn" bindtap="addIssue">添加问题</view>
   </view>
 
   <view wx:for="{{issues}}" wx:key="index" class="card">

@@ -28,6 +28,7 @@ from inspections.constants import (
     normalize_device_status,
 )
 from inspections.models import InspectionBatch, InspectionDevice, StoreInspection
+from inspections.services.model_aliases import canonical_usage
 from inspections.services.schedule_arranger import (
     ScheduleCapacityError,
     arrange,
@@ -566,7 +567,7 @@ def import_kering_master(schedule_file, assets_file=None, *,
                     'category': category_norm,
                     'brand_model': brand_model,
                     'sn': device_sn,
-                    'usage': _clean(_get(row, ASSET_COLUMNS['usage'])),
+                    'usage': canonical_usage(_clean(_get(row, ASSET_COLUMNS['usage'])))[:50],
                     'warranty_start': _parse_date(_get(row, ASSET_COLUMNS['warranty_start'])),
                     'photo_required': photo_required,
                     'outline': _clean(_get(row, ASSET_COLUMNS['outline'])),

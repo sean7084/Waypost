@@ -290,9 +290,11 @@ curl -H "Authorization: Bearer $ACCESS" \
 #    -> application/zip attachment "<store> Photo.zip".
 ```
 
-On-device: bind → see assigned store → scan a device barcode → capture readings +
-photos offline → reconnect → sync (queue drains, no duplicates) → signoff →
-generate → download/share the report.
+On-device: bind → see assigned store → download offline data (progress bar +
+已下载 indicator) → scan or pick a device by 类别/型号/SN → capture readings +
+photos (each save auto-syncs; network failures stay pending and flush from the
+home-page 同步 modal) → signoff → 完成并提交 refreshes the inspection status to
+已提交 → generate → download/share the report.
 
 ---
 

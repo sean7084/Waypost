@@ -103,16 +103,28 @@ MODEL_BRAND_HINTS = {
     'smart1000': 'APAC', 'smartc1000': 'APAC',
 }
 
-# Usage: casefold -> canonical. Report side lowercases usage and matches
-# 'xstore'/'label'/'aio'/'a4' (transforms.build_cover_page_summary_counts); every
-# canonical value round-trips to one of those, so counts survive normalization.
+# Usage: casefold -> canonical (authoritative vocabulary, in display order):
+# Xstore, Public, SM/VM/TM, SK/AD, Tax, AIO, A4, Label, AR/S2S/PI, Music, Network.
+# Report side lowercases usage and matches 'xstore'/'label'/'aio'/'a4'
+# (transforms.build_cover_page_summary_counts); those canonical values are kept
+# unchanged so counts survive normalization. Legacy values are remapped
+# (Black/White -> A4, standalone S2S -> AR/S2S/PI); Chinese labels are accepted
+# as aliases for bulk imports.
 USAGE_ALIASES = {
-    'xstore': 'Xstore', 'tax': 'Tax', 'public': 'Public', 'pulic': 'Public',
-    'music': 'Music', 'aio': 'AIO', 'label': 'Label', 'a4': 'A4',
-    'black/white': 'Black/White', 'bw': 'Black/White', 'b/w': 'Black/White',
+    'xstore': 'Xstore', '收银': 'Xstore', 'xstore收银': 'Xstore',
+    'public': 'Public', 'pulic': 'Public', '公用设备': 'Public', '公用': 'Public',
+    'sm/vm/tm': 'SM/VM/TM', 'sm/vtm': 'SM/VM/TM', '店长/vm/tm': 'SM/VM/TM',
+    'sm': 'SM/VM/TM', 'vm': 'SM/VM/TM', 'vm/tm': 'SM/VM/TM', 'tm': 'SM/VM/TM',
+    'sk/ad': 'SK/AD', '库管/ad': 'SK/AD', 'sk': 'SK/AD', 'ad': 'SK/AD',
+    'stock keeper': 'SK/AD', '库管': 'SK/AD',
+    'tax': 'Tax', '税控设备': 'Tax', '税控': 'Tax',
+    'aio': 'AIO', '一体式打印机': 'AIO',
+    'a4': 'A4', 'a4打印机': 'A4', 'black/white': 'A4', 'bw': 'A4', 'b/w': 'A4', '黑白': 'A4',
+    'label': 'Label', '标签打印机': 'Label',
     'ar/s2s/pi': 'AR/S2S/PI', 'ar-s2s-pi': 'AR/S2S/PI', 'ar s2s pi': 'AR/S2S/PI',
-    'ar/s6s/pi': 'AR/S2S/PI', 's2s': 'S2S',
-    'sm/vm/tm': 'SM/VM/TM', 'sm/vtm': 'SM/VM/TM',
+    'ar/s6s/pi': 'AR/S2S/PI', 's2s': 'AR/S2S/PI', '盘点设备': 'AR/S2S/PI',
+    'music': 'Music', '音乐播放': 'Music', '音乐': 'Music',
+    'network': 'Network', '网络设备': 'Network', '网络': 'Network',
 }
 
 

@@ -166,6 +166,45 @@ page {
 .tag-info    { background: var(--wp-color-info-subtle);    color: var(--wp-color-info); }
 .tag-warning { background: var(--wp-color-warning-subtle); color: var(--wp-color-warning); }
 
+/* Tappable single-select controls: uniform touch-target size, same row as label. */
+.tag-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--wp-control-touch-target);
+  padding: 0 var(--wp-space-4);
+  border-radius: var(--wp-radius-md);
+  background: var(--wp-color-surface-sunken);
+  color: var(--wp-color-text-muted);
+  font-size: var(--wp-font-size-md);
+  font-weight: var(--wp-font-weight-semibold);
+  border: var(--wp-control-border-width) solid var(--wp-color-border-strong);
+}
+
+.tag-btn.tag-ok {
+  background: var(--wp-color-success-subtle);
+  color: var(--wp-color-success);
+  border-color: var(--wp-color-success);
+}
+
+.tag-btn.tag-warn {
+  background: var(--wp-color-danger-subtle);
+  color: var(--wp-color-danger);
+  border-color: var(--wp-color-danger);
+}
+
+.tag-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wp-space-2);
+}
+
+.field-label-inline {
+  margin-bottom: 0;
+  margin-right: var(--wp-space-2);
+}
+
 /* --- Shared layout helpers (mirrors the web vocabulary) ------------------ */
 .flex-1 { flex: 1; min-width: 0; }
 
@@ -244,4 +283,19 @@ page {
   font-weight: var(--wp-font-weight-semibold);
   color: var(--wp-color-text);
   margin-bottom: var(--wp-space-1);
+}
+
+/* --- Progress bar -------------------------------------------------------- */
+.progress-track {
+  height: var(--wp-space-2);
+  background: var(--wp-color-surface-sunken);
+  border-radius: var(--wp-radius-pill);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--wp-color-primary);
+  border-radius: var(--wp-radius-pill);
+  transition: width var(--wp-motion-duration-base) var(--wp-motion-easing-standard);
 }

@@ -16,7 +16,7 @@
         </ol>
     </nav>
 
-    <div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
+    <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2">
         <div>
             <h1 class="h3 mb-1">
                 <i class="fas fa-store text-primary me-2"></i>
@@ -56,41 +56,13 @@
         </div>
     </div>
 
-    <!-- Progress + summary tiles -->
-    <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="card text-center h-100">
-                <div class="card-body py-3">
-                    <div class="h2 mb-0">{{ completion_pct }}%</div>
-                    <div class="small text-muted text-uppercase">{% trans "Collected" %}</div>
-                    <div class="small text-muted">{{ device_collected }} / {{ device_total }}</div>
-                </div>
-            </div>
+    <!-- 已采集进度（标题行下方） -->
+    <div class="d-flex align-items-center gap-2 mb-3 small">
+        <span class="fw-semibold">{% trans "Collected" %}</span>
+        <div class="progress flex-grow-1" style="max-width: 240px; height: 8px;">
+            <div class="progress-bar bg-success" role="progressbar" style="width: {{ completion_pct }}%;" aria-valuenow="{{ completion_pct }}" aria-valuemin="0" aria-valuemax="100"></div>
         </div>
-        <div class="col-md-3">
-            <div class="card text-center h-100">
-                <div class="card-body py-3">
-                    <div class="h2 mb-0">{{ inspection.error_setting_fixed_count }}</div>
-                    <div class="small text-muted text-uppercase">{% trans "Errors Fixed" %}</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card text-center h-100">
-                <div class="card-body py-3">
-                    <div class="h2 mb-0">{{ inspection.store_issue_found_count }}</div>
-                    <div class="small text-muted text-uppercase">{% trans "Issues Found" %}</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card text-center h-100">
-                <div class="card-body py-3">
-                    <div class="h2 mb-0">{{ inspection.issue_to_follow_count }}</div>
-                    <div class="small text-muted text-uppercase">{% trans "To Follow Up" %}</div>
-                </div>
-            </div>
-        </div>
+        <span class="text-muted">{{ device_collected }} / {{ device_total }} · {{ completion_pct }}%</span>
     </div>
 
     <div class="row g-4">
@@ -101,13 +73,29 @@
                     <h5 class="card-title mb-0"><i class="fas fa-id-card me-2"></i>{% trans "Inspection Summary" %}</h5>
                 </div>
                 <div class="card-body">
-                    <dl class="row small mb-0">
+                    <dl class="row small mb-0 align-items-center">
                         <dt class="col-6">{% trans "Arriving" %}</dt>
-                        <dd class="col-6">{{ inspection.arriving_time|default:"-" }}</dd>
+                        <dd class="col-6">
+                            {% if can_manage %}
+                            <input type="time" class="form-control form-control-sm" data-edit data-target="inspection" data-field="arriving_time" value="{{ inspection.arriving_time|time:'H:i' }}">
+                            {% else %}{{ inspection.arriving_time|default:"-" }}{% endif %}
+                        </dd>
                         <dt class="col-6">{% trans "Leaving" %}</dt>
-                        <dd class="col-6">{{ inspection.leaving_time|default:"-" }}</dd>
+                        <dd class="col-6">
+                            {% if can_manage %}
+                            <input type="time" class="form-control form-control-sm" data-edit data-target="inspection" data-field="leaving_time" value="{{ inspection.leaving_time|time:'H:i' }}">
+                            {% else %}{{ inspection.leaving_time|default:"-" }}{% endif %}
+                        </dd>
                         <dt class="col-6">{% trans "WiFi Coverage" %}</dt>
-                        <dd class="col-6">{{ inspection.get_wifi_coverage_display|default:"-" }}</dd>
+                        <dd class="col-6">
+                            {% if can_manage %}
+                            <select class="form-select form-select-sm" data-edit data-target="inspection" data-field="wifi_coverage">
+                                {% for value, label in wifi_choices %}
+                                <option value="{{ value }}" {% if inspection.wifi_coverage == value %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                            {% else %}{{ inspection.get_wifi_coverage_display|default:"-" }}{% endif %}
+                        </dd>
                         <dt class="col-6">{% trans "WiFi Weak Points" %}</dt>
                         <dd class="col-6">
                             {% if wifi_weak_points %}
@@ -121,11 +109,22 @@
                             {% endif %}
                         </dd>
                         <dt class="col-6">{% trans "IT Support Rating" %}</dt>
-                        <dd class="col-6">{{ inspection.get_it_support_rating_display|default:"-" }}</dd>
-                        {% if inspection.it_support_comment %}
-                        <dt class="col-6">{% trans "IT Comment" %}</dt>
-                        <dd class="col-6">{{ inspection.it_support_comment|truncatechars:80 }}</dd>
-                        {% endif %}
+                        <dd class="col-6">
+                            {% if can_manage %}
+                            <select class="form-select form-select-sm" data-edit data-target="inspection" data-field="it_support_rating">
+                                <option value="" {% if not inspection.it_support_rating %}selected{% endif %}>-</option>
+                                {% for value, label in it_rating_choices %}
+                                <option value="{{ value }}" {% if inspection.it_support_rating == value %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                            {% else %}{{ inspection.get_it_support_rating_display|default:"-" }}{% endif %}
+                        </dd>
+                        <dt class="col-6 align-self-start pt-2">{% trans "IT Comment" %}</dt>
+                        <dd class="col-6">
+                            {% if can_manage %}
+                            <textarea rows="2" class="form-control form-control-sm" data-edit data-target="inspection" data-field="it_support_comment">{{ inspection.it_support_comment }}</textarea>
+                            {% else %}{{ inspection.it_support_comment|default:"-" }}{% endif %}
+                        </dd>
                         {% if inspection.signed_at %}
                         <dt class="col-6">{% trans "Signed At" %}</dt>
                         <dd class="col-6">{{ inspection.signed_at|date:"SHORT_DATETIME_FORMAT" }}</dd>
@@ -160,14 +159,21 @@
                     <h5 class="card-title mb-0"><i class="fas fa-user-cog me-2"></i>{% trans "Field Engineer" %}</h5>
                 </div>
                 <div class="card-body">
-                    <dl class="row small mb-3">
+                    <dl class="row small mb-3 align-items-center">
                         {% if inspection.engineer %}
                         <dt class="col-5">{% trans "Assigned" %}</dt>
                         <dd class="col-7">{{ inspection.engineer.get_display_name }}</dd>
                         <dt class="col-5">{% trans "Phone" %}</dt>
                         <dd class="col-7">{{ inspection.engineer.phone_number|default:"-" }}</dd>
                         <dt class="col-5">{% trans "Rating" %}</dt>
-                        <dd class="col-7">{{ inspection.engineer.fe_rating|default:"-" }} / 5</dd>
+                        <dd class="col-7">
+                            <select class="form-select form-select-sm" data-edit data-target="engineer" data-field="fe_rating">
+                                <option value="" {% if not inspection.engineer.fe_rating %}selected{% endif %}>-</option>
+                                {% for n in "12345" %}
+                                <option value="{{ n }}" {% if inspection.engineer.fe_rating|stringformat:"s" == n %}selected{% endif %}>{{ n }} / 5</option>
+                                {% endfor %}
+                            </select>
+                        </dd>
                         {% if inspection.engineer.fe_notes %}
                         <dt class="col-5">{% trans "Notes" %}</dt>
                         <dd class="col-7">{{ inspection.engineer.fe_notes|truncatechars:120 }}</dd>
@@ -191,6 +197,78 @@
                 </div>
             </div>
             {% endif %}
+
+            <!-- Issue List: 计数 + issue 明细（现场工程师下方） -->
+            <div class="card mb-4" id="issue-list-card">
+                <div class="card-header bg-light">
+                    <h5 class="card-title mb-0"><i class="fas fa-exclamation-triangle me-2"></i>{% trans "Issue List" %}</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-2 mb-3 text-center">
+                        <div class="col-4">
+                            <div class="small text-muted text-uppercase">{% trans "Errors Fixed" %}</div>
+                            {% if can_manage %}
+                            <input type="number" min="0" class="form-control form-control-sm text-center" data-edit data-target="inspection" data-field="error_setting_fixed_count" value="{{ inspection.error_setting_fixed_count }}">
+                            {% else %}<div class="h5 mb-0">{{ inspection.error_setting_fixed_count }}</div>{% endif %}
+                        </div>
+                        <div class="col-4">
+                            <div class="small text-muted text-uppercase">{% trans "Issues Found" %}</div>
+                            {% if can_manage %}
+                            <input type="number" min="0" class="form-control form-control-sm text-center" data-edit data-target="inspection" data-field="store_issue_found_count" value="{{ inspection.store_issue_found_count }}">
+                            {% else %}<div class="h5 mb-0">{{ inspection.store_issue_found_count }}</div>{% endif %}
+                        </div>
+                        <div class="col-4">
+                            <div class="small text-muted text-uppercase">{% trans "To Follow Up" %}</div>
+                            {% if can_manage %}
+                            <input type="number" min="0" class="form-control form-control-sm text-center" data-edit data-target="inspection" data-field="issue_to_follow_count" value="{{ inspection.issue_to_follow_count }}">
+                            {% else %}<div class="h5 mb-0">{{ inspection.issue_to_follow_count }}</div>{% endif %}
+                        </div>
+                    </div>
+                    {% if issues %}
+                    <table class="table table-sm mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 50px;">#</th>
+                                <th>{% trans "Description" %}</th>
+                                <th style="width: 140px;">{% trans "Status" %}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for issue in issues %}
+                            <tr>
+                                <td class="text-muted small">{{ issue.seq }}</td>
+                                <td>
+                                    {% if can_manage %}
+                                    <form method="post" action="{% url 'inspections:issue_update' issue.id %}" class="row g-1 align-items-center">
+                                        {% csrf_token %}
+                                        <div class="col-6"><textarea name="description" rows="1" class="form-control form-control-sm">{{ issue.description }}</textarea></div>
+                                        <div class="col-4">
+                                            <select name="status" class="form-select form-select-sm">
+                                                {% for value, label in issue_status_choices %}
+                                                <option value="{{ value }}" {% if value == issue.status %}selected{% endif %}>{{ label }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div class="col-2"><button class="btn btn-sm btn-outline-primary w-100">{% trans "Save" %}</button></div>
+                                    </form>
+                                    {% else %}
+                                    <span class="small">{{ issue.description }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge bg-{% if issue.status == 'fixed' %}success{% elif issue.status == 'escalated' %}danger{% else %}warning text-dark{% endif %}">
+                                        {{ issue.get_status_display }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% else %}
+                    <p class="text-muted small mb-0">{% trans "No issues recorded." %}</p>
+                    {% endif %}
+                </div>
+            </div>
 
             {% if store_photos %}
             <div class="card">
@@ -217,7 +295,7 @@
             {% endif %}
         </div>
 
-        <!-- Devices + issues -->
+        <!-- Devices -->
         <div class="col-lg-8">
             <div class="card mb-4">
                 <div class="card-header bg-light d-flex justify-content-between align-items-center">
@@ -266,44 +344,98 @@
                                 {% for device in devices %}
                                 <tr>
                                     <td class="text-muted small">{{ forloop.counter }}</td>
-                                    <td class="small">{{ device.category|default:"-" }}</td>
-                                    <td class="small">{{ device.brand_model|default:"-" }}</td>
+                                    <td class="small">{% include "inspections/_inline_text.html" with target="device" field="category" obj_id=device.client_device_uid value=device.category|default:"" %}</td>
+                                    <td class="small">{% include "inspections/_inline_text.html" with target="device" field="brand_model" obj_id=device.client_device_uid value=device.brand_model|default:"" %}</td>
                                     <td class="small">
-                                        {% if device.sn and device.asset_id and device.asset_id in linkable_asset_ids %}
-                                        <a href="{% url 'assets:asset_detail' device.asset_id %}"><code>{{ device.sn }}</code></a>
-                                        {% else %}<code>{{ device.sn|default:"-" }}</code>{% endif %}
+                                        <div class="d-flex align-items-center gap-1">
+                                            {% include "inspections/_inline_text.html" with target="device" field="sn" obj_id=device.client_device_uid value=device.sn|default:"" %}
+                                            {% if device.sn and device.asset_id and device.asset_id in linkable_asset_ids %}
+                                            <a href="{% url 'assets:asset_detail' device.asset_id %}" title="{% trans 'Open asset' %}"><i class="fas fa-external-link-alt"></i></a>
+                                            {% endif %}
+                                        </div>
                                     </td>
                                     <td class="small">
-                                        {% if device.asset_id_text and device.asset_id and device.asset_id in linkable_asset_ids %}
-                                        <a href="{% url 'assets:asset_detail' device.asset_id %}"><code>{{ device.asset_id_text }}</code></a>
-                                        {% else %}<code>{{ device.asset_id_text|default:"-" }}</code>{% endif %}
+                                        <div class="d-flex align-items-center gap-1">
+                                            {% include "inspections/_inline_text.html" with target="device" field="asset_id_text" obj_id=device.client_device_uid value=device.asset_id_text|default:"" %}
+                                            {% if device.asset_id_text and device.asset_id and device.asset_id in linkable_asset_ids %}
+                                            <a href="{% url 'assets:asset_detail' device.asset_id %}" title="{% trans 'Open asset' %}"><i class="fas fa-external-link-alt"></i></a>
+                                            {% endif %}
+                                        </div>
                                     </td>
-                                    <td class="small">{{ device.usage|default:"-" }}</td>
-                                    <td class="small" data-col="version">{{ device.windows_version|default:device.ios_version|default:"-" }}</td>
-                                    <td class="small" data-col="ip">{{ device.ip_address|default:"-" }}</td>
-                                    <td class="small" data-col="specs">{{ device.cpu|default:"-" }} / {{ device.memory|default:"-" }} / {{ device.hdd|default:"-" }}</td>
-                                    <td class="small" data-col="cfree">{{ device.drive_c_free_space|default:"-" }}</td>
+                                    <td class="small">{% include "inspections/_inline_text.html" with target="device" field="usage" obj_id=device.client_device_uid value=device.usage|default:"" %}</td>
+                                    <td class="small" data-col="version">
+                                        <div class="d-flex flex-column gap-1">
+                                            {% include "inspections/_inline_text.html" with target="device" field="windows_version" obj_id=device.client_device_uid value=device.windows_version|default:"" %}
+                                            {% include "inspections/_inline_text.html" with target="device" field="ios_version" obj_id=device.client_device_uid value=device.ios_version|default:"" %}
+                                        </div>
+                                    </td>
+                                    <td class="small" data-col="ip">{% include "inspections/_inline_text.html" with target="device" field="ip_address" obj_id=device.client_device_uid value=device.ip_address|default:"" %}</td>
+                                    <td class="small" data-col="specs">
+                                        <div class="d-flex flex-column gap-1">
+                                            {% include "inspections/_inline_text.html" with target="device" field="cpu" obj_id=device.client_device_uid value=device.cpu|default:"" %}
+                                            {% include "inspections/_inline_text.html" with target="device" field="memory" obj_id=device.client_device_uid value=device.memory|default:"" %}
+                                            {% include "inspections/_inline_text.html" with target="device" field="hdd" obj_id=device.client_device_uid value=device.hdd|default:"" %}
+                                        </div>
+                                    </td>
+                                    <td class="small" data-col="cfree">{% include "inspections/_inline_text.html" with target="device" field="drive_c_free_space" obj_id=device.client_device_uid value=device.drive_c_free_space|default:"" %}</td>
                                     <td>
                                         {% if device.is_new_device %}
                                         <span class="badge bg-warning text-dark">{% trans "NEW" %}</span>
+                                        {% elif can_manage %}
+                                        <select class="form-select form-select-sm" data-edit data-target="device" data-field="status" data-id="{{ device.client_device_uid }}" data-skip-empty="1">
+                                            <option value="" {% if not device.collected_at and device.status == 'in_store' %}selected{% endif %}>-</option>
+                                            {% for value, label in device_status_choices %}
+                                            <option value="{{ value }}" {% if device.status == value and value != 'in_store' or device.collected_at and device.status == value %}selected{% endif %}>{{ label }}</option>
+                                            {% endfor %}
+                                        </select>
                                         {% else %}
-                                        <span class="badge bg-{% if device.status == 'in_store' %}success{% elif device.status == 'not_in_store' %}danger{% else %}secondary{% endif %}">
-                                            {{ device.get_status_display }}
-                                        </span>
+                                            {% if device.collected_at or device.status != 'in_store' %}
+                                            <span class="badge bg-{% if device.status == 'in_store' %}success{% elif device.status == 'not_in_store' %}danger{% else %}secondary{% endif %}">{{ device.get_status_display }}</span>
+                                            {% else %}<span class="text-muted">-</span>{% endif %}
                                         {% endif %}
                                     </td>
                                     <td class="small">
+                                        {% if can_manage %}
+                                        <select class="form-select form-select-sm" data-edit data-target="device" data-field="intact_asset_tag" data-id="{{ device.client_device_uid }}">
+                                            <option value="" {% if not device.intact_asset_tag %}selected{% endif %}>-</option>
+                                            <option value="Y" {% if device.intact_asset_tag == 'Y' %}selected{% endif %}>{% trans "Yes" %}</option>
+                                            <option value="N" {% if device.intact_asset_tag == 'N' %}selected{% endif %}>{% trans "No" %}</option>
+                                        </select>
+                                        {% else %}
                                         {% if device.intact_asset_tag == 'Y' %}
                                         <span class="text-success"><i class="fas fa-check"></i></span>
                                         {% elif device.intact_asset_tag == 'N' %}
                                         <span class="text-danger"><i class="fas fa-times"></i></span>
                                         {% else %}-{% endif %}
+                                        {% endif %}
                                     </td>
-                                    <td class="small" data-col="comment">{{ device.comment|truncatechars:40|default:"-" }}</td>
+                                    <td class="small" data-col="comment">{% include "inspections/_inline_text.html" with target="device" field="comment" obj_id=device.client_device_uid value=device.comment|default:"" %}</td>
                                     <td class="small text-muted">
                                         {% if device.collected_at %}{{ device.collected_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}-{% endif %}
                                     </td>
                                     <td class="small" data-col="photos">
+                                        {% if can_manage %}
+                                        <div class="d-flex gap-2">
+                                            <div class="photo-zone" data-upload-zone data-kind="overall" tabindex="0"
+                                                 data-url="{% url 'inspections:device_photo_upload' inspection.id device.client_device_uid %}"
+                                                 title="{% trans 'Overall photo: click, drag here, or paste' %}">
+                                                {% for photo in device.photos.all %}{% if photo.kind == 'overall' %}
+                                                <img src="{{ photo.thumbnail_url }}" alt="{% trans 'Overall photo' %}" data-photo-img>
+                                                {% endif %}{% endfor %}
+                                                <span class="photo-zone-label">{% trans "Overall" %}</span>
+                                                <input type="file" accept="image/*" hidden>
+                                            </div>
+                                            <div class="photo-zone" data-upload-zone data-kind="serial" tabindex="0"
+                                                 data-url="{% url 'inspections:device_photo_upload' inspection.id device.client_device_uid %}"
+                                                 title="{% trans 'Serial photo: click, drag here, or paste' %}">
+                                                {% for photo in device.photos.all %}{% if photo.kind == 'serial' %}
+                                                <img src="{{ photo.thumbnail_url }}" alt="{% trans 'Serial photo' %}" data-photo-img>
+                                                {% endif %}{% endfor %}
+                                                <span class="photo-zone-label">{% trans "Serial" %}</span>
+                                                <input type="file" accept="image/*" hidden>
+                                            </div>
+                                        </div>
+                                        {% else %}
                                         {% with dphotos=device.photos.all %}
                                         {% if dphotos %}
                                         <div class="d-flex gap-1">
@@ -316,6 +448,7 @@
                                         </div>
                                         {% else %}<span class="text-muted">-</span>{% endif %}
                                         {% endwith %}
+                                        {% endif %}
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -331,63 +464,16 @@
                 </div>
             </div>
 
-            {% if issues %}
-            <div class="card">
-                <div class="card-header bg-light">
-                    <h5 class="card-title mb-0"><i class="fas fa-exclamation-triangle me-2"></i>{% trans "Issues" %}</h5>
-                </div>
-                <div class="card-body p-0">
-                    <table class="table table-sm mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th style="width: 50px;">#</th>
-                                <th>{% trans "Description" %}</th>
-                                <th style="width: 140px;">{% trans "Status" %}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for issue in issues %}
-                            <tr>
-                                <td class="text-muted small">{{ issue.seq }}</td>
-                                <td>
-                                    {% if can_manage %}
-                                    <form method="post" action="{% url 'inspections:issue_update' issue.id %}" class="row g-1 align-items-center">
-                                        {% csrf_token %}
-                                        <div class="col-6"><textarea name="description" rows="1" class="form-control form-control-sm">{{ issue.description }}</textarea></div>
-                                        <div class="col-4">
-                                            <select name="status" class="form-select form-select-sm">
-                                                {% for value, label in issue_status_choices %}
-                                                <option value="{{ value }}" {% if value == issue.status %}selected{% endif %}>{{ label }}</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                        <div class="col-2"><button class="btn btn-sm btn-outline-primary w-100">{% trans "Save" %}</button></div>
-                                    </form>
-                                    {% else %}
-                                    <span class="small">{{ issue.description }}</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <span class="badge bg-{% if issue.status == 'fixed' %}success{% elif issue.status == 'escalated' %}danger{% else %}warning text-dark{% endif %}">
-                                        {{ issue.get_status_display }}
-                                    </span>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            {% endif %}
-
-            {% if inspection.notes %}
             <div class="card mt-4">
                 <div class="card-header bg-light">
                     <h5 class="card-title mb-0"><i class="fas fa-sticky-note me-2"></i>{% trans "Notes" %}</h5>
                 </div>
-                <div class="card-body small">{{ inspection.notes|linebreaksbr }}</div>
+                <div class="card-body">
+                    {% if can_manage %}
+                    <textarea rows="3" class="form-control form-control-sm" data-edit data-target="inspection" data-field="notes">{{ inspection.notes }}</textarea>
+                    {% else %}<div class="small">{{ inspection.notes|linebreaksbr }}</div>{% endif %}
+                </div>
             </div>
-            {% endif %}
 
             <div class="card mt-4">
                 <div class="card-header bg-light">
@@ -432,6 +518,26 @@
 <style>
     /* 吸顶表头只属于其滚动容器，必须低于页面级浮层，否则会盖住列选择弹窗。 */
     thead.sticky-top { z-index: var(--wp-z-raised); }
+    .photo-zone {
+        position: relative;
+        width: 56px;
+        height: 56px;
+        border: 1px dashed var(--wp-color-border-strong);
+        border-radius: var(--wp-radius-md);
+        background: var(--wp-color-surface-sunken);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        overflow: hidden;
+        flex: 0 0 auto;
+    }
+    .photo-zone img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+    .photo-zone-label { font-size: 11px; color: var(--wp-color-text-muted); z-index: 1; }
+    .photo-zone img + .photo-zone-label { display: none; }
+    .photo-zone.dragover { border-color: var(--wp-color-primary); background: var(--wp-color-primary-subtle); }
+    .cell-saved { box-shadow: 0 0 0 2px var(--wp-color-success); }
+    .cell-error { box-shadow: 0 0 0 2px var(--wp-color-danger); }
 </style>
 {% endblock %}
 
@@ -501,6 +607,159 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('fe-query').value = typed;
         }
     });
+});
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const INLINE_URL = "{% url 'inspections:inspection_inline_edit' inspection.id %}";
+    const CSRF = '{{ csrf_token }}';
+    const undoStack = [];
+
+    function toast(msg) {
+        let host = document.getElementById('inline-toast');
+        if (!host) {
+            host = document.createElement('div');
+            host.id = 'inline-toast';
+            host.className = 'position-fixed bottom-0 end-0 m-3 px-3 py-2 rounded small text-bg-dark';
+            document.body.appendChild(host);
+        }
+        host.textContent = msg;
+        host.style.display = 'block';
+        clearTimeout(host._timer);
+        host._timer = setTimeout(function () { host.style.display = 'none'; }, 1800);
+    }
+
+    async function persist(el, value) {
+        const body = new URLSearchParams();
+        body.set('target', el.dataset.target);
+        body.set('field', el.dataset.field);
+        body.set('id', el.dataset.id || '');
+        body.set('value', value);
+        try {
+            const res = await fetch(INLINE_URL, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': CSRF, 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) { throw new Error(data.error || 'save failed'); }
+            el.dataset.savedValue = value;
+            el.classList.add('cell-saved');
+            setTimeout(function () { el.classList.remove('cell-saved'); }, 600);
+            return true;
+        } catch (err) {
+            el.classList.add('cell-error');
+            setTimeout(function () { el.classList.remove('cell-error'); }, 1200);
+            toast((err && err.message) || '{% trans "Save failed" %}');
+            return false;
+        }
+    }
+
+    document.querySelectorAll('[data-edit]').forEach(function (el) {
+        el.dataset.savedValue = el.value != null ? el.value : '';
+        const ev = el.tagName === 'SELECT' ? 'change' : 'blur';
+        el.addEventListener(ev, async function () {
+            const value = el.value != null ? el.value : '';
+            if (el.dataset.skipEmpty === '1' && value === '') { return; }
+            if (value === el.dataset.savedValue) { return; }
+            const prev = el.dataset.savedValue;
+            const ok = await persist(el, value);
+            if (ok) {
+                undoStack.push({ el: el, prev: prev });
+                toast('{% trans "Saved" %}');
+            } else {
+                el.value = prev;
+            }
+        });
+    });
+
+    document.addEventListener('keydown', async function (e) {
+        if (!(e.ctrlKey || e.metaKey) || e.shiftKey || String(e.key).toLowerCase() !== 'z') { return; }
+        if (!undoStack.length) { return; }
+        e.preventDefault();
+        const last = undoStack.pop();
+        last.el.value = last.prev;
+        const ok = await persist(last.el, last.prev);
+        toast(ok ? '{% trans "Undone" %}' : '{% trans "Undo failed" %}');
+    });
+
+    // ---- Device photo upload: click / drag-drop / paste ----
+    const zones = document.querySelectorAll('[data-upload-zone]');
+    if (zones.length) {
+        let activeZone = null;
+
+        async function uploadTo(zone, file) {
+            if (!file || !file.type || file.type.indexOf('image/') !== 0) { return; }
+            const fd = new FormData();
+            fd.append('kind', zone.dataset.kind);
+            fd.append('image', file);
+            try {
+                const res = await fetch(zone.dataset.url, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': CSRF },
+                    body: fd
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) { throw new Error(data.error || 'upload failed'); }
+                let img = zone.querySelector('[data-photo-img]');
+                if (!img) {
+                    img = document.createElement('img');
+                    img.setAttribute('data-photo-img', '');
+                    zone.insertBefore(img, zone.firstChild);
+                }
+                img.src = data.thumbnail_url;
+                toast('{% trans "Photo uploaded" %}');
+            } catch (err) {
+                toast((err && err.message) || '{% trans "Upload failed" %}');
+            }
+        }
+
+        zones.forEach(function (zone) {
+            const input = zone.querySelector('input[type="file"]');
+            zone.addEventListener('click', function () { activeZone = zone; if (input) { input.click(); } });
+            zone.addEventListener('focus', function () { activeZone = zone; });
+            if (input) {
+                input.addEventListener('change', function () {
+                    if (input.files && input.files[0]) { uploadTo(zone, input.files[0]); }
+                    input.value = '';
+                });
+            }
+            ['dragenter', 'dragover'].forEach(function (ev) {
+                zone.addEventListener(ev, function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    zone.classList.add('dragover');
+                });
+            });
+            ['dragleave', 'drop'].forEach(function (ev) {
+                zone.addEventListener(ev, function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    zone.classList.remove('dragover');
+                });
+            });
+            zone.addEventListener('drop', function (e) {
+                if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+                    uploadTo(zone, e.dataTransfer.files[0]);
+                }
+            });
+        });
+
+        document.addEventListener('paste', function (e) {
+            if (!activeZone) { return; }
+            const items = (e.clipboardData && e.clipboardData.items) || [];
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].type && items[i].type.indexOf('image/') === 0) {
+                    const file = items[i].getAsFile();
+                    if (file) {
+                        e.preventDefault();
+                        uploadTo(activeZone, file);
+                        return;
+                    }
+                }
+            }
+        });
+    }
 });
 </script>
 {% endblock %}

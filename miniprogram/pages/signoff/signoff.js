@@ -4,6 +4,7 @@
 const queue = require('../../utils/queue');
 const db = require('../../utils/db');
 const request = require('../../utils/request');
+const sync = require('../../utils/sync');
 
 Page({
   data: {
@@ -129,7 +130,8 @@ Page({
       },
       dedupeKey: `signoff:${this.data.id}`,
     });
-    wx.showToast({ title: '已保存，待同步', icon: 'success' });
+    wx.showToast({ title: '已提交', icon: 'success' });
+    sync.autoSync();
     setTimeout(() => wx.navigateBack(), 700);
   },
 });

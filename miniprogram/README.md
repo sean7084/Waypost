@@ -8,12 +8,14 @@ which regenerates the per-store `Report Per Store.xlsx` + `Photo/` archive.
 ## Status
 
 Full field workflow implemented (P0 + P1): bind/login, assigned-inspection list,
-inspection detail (progress, barcode scan, search, offline download, cover /
-confirmation summary), device verification (category-driven fields + photos, incl.
-onsite-new devices) with an idempotent offline queue, rack/network + speedtest
-photos, issue list, confirmation counts, store/engineer signature signoff,
-on-device report generation / download / share, and a sync-status page. Backend:
-the `inspections` app + JWT API + report generator (tracked under Epic #30).
+inspection detail (progress, barcode scan + category/model/SN picker, offline
+download with progress + persisted 已下载 indicator), device verification
+(category-driven fields + photos, incl. onsite-new devices, identity pickers,
+资产标签完整 是/否) with an idempotent offline queue that auto-syncs after each
+save (network failures stay pending), rack/network + speedtest photos, issue
+list, store/engineer signature signoff, and a home-page sync modal (queue,
+progress, result). Backend: the `inspections` app + JWT API + report generator
+(tracked under Epic #30).
 Deployment: [`docs/DEPLOYMENT_MINIPROGRAM.md`](../docs/DEPLOYMENT_MINIPROGRAM.md).
 
 ## Structure
@@ -27,20 +29,23 @@ miniprogram/
 ├── utils/
 │   ├── request.js                    # JWT-aware wx.request + upload, 401 refresh
 │   ├── auth.js                       # wx.login seamless login + first-launch bind
-│   ├── db.js                         # offline cache (inspections, checklist)
+│   ├── db.js                         # offline cache (inspections, checklist, download meta)
 │   ├── queue.js                      # persistent mutation queue (idempotent)
-│   └── sync.js                       # flush engine (retry/backoff, offline-safe)
+│   ├── sync.js                       # flush engine + single-flight autoSync (offline-safe)
+│   ├── i18n.wxs                      # Simplified-Chinese display maps (category/usage/status/queue)
+│   ├── labels.js                     # field labels + picker display labels
+│   └── image.js                      # photo picker + compression
+├── components/
+│   ├── home-button/                  # floating home button
+│   └── sync-modal/                   # home sync queue modal (progress + result)
 └── pages/
     ├── login/                        # bind staff account -> JWT
-    ├── inspections/                  # assigned store inspections
-    ├── inspection-detail/            # progress, scan, search, offline download, devices
-    ├── device-verify/                # readings + photos -> queue (incl. new device)
+    ├── inspections/                  # assigned store inspections + sync modal
+    ├── inspection-detail/            # progress, scan + 类别/型号/SN picker, offline download, devices
+    ├── device-verify/                # readings + photos -> queue (auto-sync after save)
     ├── rack-network/                 # rack/router/switch/patch-panel + speedtest photos
     ├── issues/                       # issue list (fixed / to-be-followed)
-    ├── confirmation/                 # device counts, WiFi, IT-support rating
-    ├── signoff/                      # store + engineer signature canvas
-    ├── report/                       # generate / download / share report
-    └── sync/                         # queue status + manual/auto flush
+    └── signoff/                      # store + engineer signature canvas (submits)
 ```
 
 ## Backend contract
@@ -53,6 +58,7 @@ Base URL: `<API_BASE>` (see `config/env.js`), all under `/api/v1/`.
 - `GET /inspections/` → assigned inspections
 - `GET /inspections/{id}/` → detail incl. `devices` + `issues`
 - `GET /inspections/checklist/` → Kering checklist + per-category capture fields
+  + picker options (`field_options`, `category_options`, `usage_options`)
 - `POST /inspections/{id}/devices/` → idempotent device upsert (multipart w/ photos)
 - `POST /inspections/{id}/photos/` → rack/network/issue photos
 - `GET|POST /inspections/{id}/issues/`
@@ -62,13 +68,17 @@ Base URL: `<API_BASE>` (see `config/env.js`), all under `/api/v1/`.
 
 ## Offline-first + idempotency
 
-- The client caches an inspection (`utils/db.js`) and enqueues every change with a
-  stable `dedupeKey` (`utils/queue.js`).
+- The client caches an inspection + checklist (`utils/db.js`); 下载离线数据 shows a
+  progress bar and stores a download timestamp shown as the 已下载 indicator.
+- Every change is enqueued with a stable `dedupeKey` (`utils/queue.js`) and
+  auto-synced right after save (`utils/sync.js` `autoSync`, single-flight); only a
+  network failure leaves items pending for the next save or the home-page sync
+  modal.
 - Device writes carry a `client_device_uid`; photos carry a `client_photo_uid`.
   The server upserts on these, so re-syncing never duplicates rows
   (`uniq_inspection_device_uid` / `uniq_inspection_photo_uid`).
 - On a network error the sync stops and leaves the remainder pending; it retries on
-  the next connectivity change or manual sync.
+  the next connectivity change, the next save, or the home-page 同步 modal.
 
 ## Setup
 

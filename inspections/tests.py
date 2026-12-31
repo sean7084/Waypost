@@ -2,6 +2,7 @@
 Tests for the Kering store-inspection domain: models, report transforms, and the
 report/photo generation service.
 """
+import io
 import os
 import posixpath
 import tempfile
@@ -19,13 +20,17 @@ from openpyxl import load_workbook
 from assets.models import Asset
 from companies.models import Company, Location
 from inspections.constants import (
+    CATEGORY_CAPTURE_FIELDS,
+    CATEGORY_OPTIONS,
     COVER_PAGE_DEVICE_LABELS,
     COVER_PAGE_SUMMARY_LABELS,
     STATUS_IN_STORE,
     STATUS_NOT_IN_STORE,
+    USAGE_OPTIONS,
 )
 from inspections.models import InspectionDevice, InspectionPhoto, StoreInspection
 from inspections.services import transforms
+from inspections.services.model_aliases import USAGE_ALIASES, canonical_usage
 from inspections.services.photo_naming import assign_photo_display_names
 from inspections.services.report_generator import generate_inspection_report
 from tests.storage import IsolatedMediaTestCase, png_bytes
@@ -86,6 +91,60 @@ class ModelTests(InspectionFixtureMixin, IsolatedMediaTestCase):
         inspection = self.make_inspection()
         device = self.make_device(inspection, category='iPhone', brand_model='iPhone SE', sn='IP1')
         self.assertEqual(device.category, 'IOS_Device')
+
+
+class ConstantsOptionsTests(SimpleTestCase):
+    def test_usage_options_match_alias_canonical_values(self):
+        self.assertEqual(USAGE_OPTIONS, list(dict.fromkeys(USAGE_ALIASES.values())))
+
+    def test_usage_vocabulary_is_the_authoritative_list(self):
+        self.assertEqual(USAGE_OPTIONS, [
+            'Xstore', 'Public', 'SM/VM/TM', 'SK/AD', 'Tax',
+            'AIO', 'A4', 'Label', 'AR/S2S/PI', 'Music', 'Network',
+        ])
+
+    def test_canonical_usage_remaps_legacy_and_chinese_aliases(self):
+        self.assertEqual(canonical_usage('public'), 'Public')
+        self.assertEqual(canonical_usage('pulic'), 'Public')
+        self.assertEqual(canonical_usage('Black/White'), 'A4')
+        self.assertEqual(canonical_usage('bw'), 'A4')
+        self.assertEqual(canonical_usage('S2S'), 'AR/S2S/PI')
+        self.assertEqual(canonical_usage('sk/ad'), 'SK/AD')
+        self.assertEqual(canonical_usage('Network'), 'Network')
+        self.assertEqual(canonical_usage('收银'), 'Xstore')
+        self.assertEqual(canonical_usage('库管/AD'), 'SK/AD')
+        self.assertEqual(canonical_usage('KPI'), 'KPI')
+
+    def test_category_options_match_capture_fields(self):
+        self.assertEqual(CATEGORY_OPTIONS, list(CATEGORY_CAPTURE_FIELDS))
+
+
+class NormalizeUsageCommandTests(InspectionFixtureMixin, TestCase):
+    def test_dry_run_leaves_rows_and_apply_normalizes(self):
+        inspection = self.make_inspection()
+        a = self.make_device(inspection, uid='u1', usage='public')
+        b = self.make_device(inspection, uid='u2', usage='Black/White')
+        c = self.make_device(inspection, uid='u3', usage='SK/AD/KPI')
+
+        out = io.StringIO()
+        call_command('normalize_device_usage', stdout=out)
+        a.refresh_from_db()
+        b.refresh_from_db()
+        c.refresh_from_db()
+        self.assertEqual(a.usage, 'public')
+        self.assertEqual(b.usage, 'Black/White')
+        self.assertIn("'public' -> 'Public'", out.getvalue())
+        self.assertIn("'SK/AD/KPI'", out.getvalue())
+
+        out2 = io.StringIO()
+        call_command('normalize_device_usage', '--apply', stdout=out2)
+        a.refresh_from_db()
+        b.refresh_from_db()
+        c.refresh_from_db()
+        self.assertEqual(a.usage, 'Public')
+        self.assertEqual(b.usage, 'A4')
+        self.assertEqual(c.usage, 'SK/AD/KPI')
+        self.assertIn('APPLIED', out2.getvalue())
 
 
 class TransformTests(InspectionFixtureMixin, TestCase):

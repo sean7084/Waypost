@@ -5,7 +5,10 @@ const queue = require('../../utils/queue');
 const auth = require('../../utils/auth');
 
 Page({
-  data: { inspections: [], loading: false, offline: false, pendingCount: 0, meName: '', meCities: '' },
+  data: {
+    inspections: [], loading: false, offline: false, pendingCount: 0,
+    meName: '', meCities: '', showSyncModal: false,
+  },
 
   onShow() {
     const app = getApp();
@@ -45,7 +48,11 @@ Page({
     try {
       const data = await request.request('/inspections/');
       const list = (data && data.results) || data || [];
-      list.forEach((item) => db.setInspection(item.id, item));
+      list.forEach((item) => {
+        // Merge headers into the cached detail so its offline devices survive.
+        const existing = db.getInspection(item.id) || {};
+        db.setInspection(item.id, { ...existing, ...item });
+      });
       this.setData({ inspections: list, offline: false });
     } catch (err) {
       // Offline (or error): show cached headers so the engineer can still work.
@@ -64,7 +71,18 @@ Page({
     wx.navigateTo({ url: `/pages/inspection-detail/inspection-detail?id=${id}` });
   },
 
-  goSync() {
-    wx.navigateTo({ url: '/pages/sync/sync' });
+  openSyncModal() {
+    this.setData({ showSyncModal: true });
+  },
+
+  onSyncModalClose() {
+    this.setData({ showSyncModal: false });
+    this.refreshPending();
+    this.loadList();
+  },
+
+  onSynced() {
+    this.refreshPending();
+    this.loadList();
   },
 });
