@@ -282,6 +282,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 
 | Version | Date | Focus |
 |---------|------|-------|
+| v0.16.0 | December 2026 | Batch print IT Helpdesk 400 labels (70×15 mm silver polyester: black panel + reversed white text + QR, slow preset, 1–400 copies; nav → 打印机配置); forced-update gate for both mini programs (`wx.getUpdateManager` + backend `min_version`); both mini programs aligned with the web design system |
 | v0.15.0 | December 2026 | Hongwen chat latency: KB vector column + HNSW index (~0.03s vs ~0.87s), shared query embedding, moderation overlap, playbook re-embed command, typing-dots loading hints on console and mini program |
 | v0.14.0 | December 2026 | Sectioned asset detail (Overview / Parameters / Financial) with inspection-derived specs and a photo viewer; legacy `barcode` / `condition` / `current_location` asset fields removed and scan resolves by asset number; design-system CI gates for page-header buttons and single-row nav |
 | v0.13.5 | December 2026 | Print agent exe rebuilt on Python 3.12.16; start_agent.bat removed (the agent ships only as the downloaded exe); agent-missing hint points to the download |
@@ -309,7 +310,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 | v0.4.0 | November 2026 | Hongwen (泓问) customer helpdesk merged into Waypost — native WeChat mini program, RAG chat with SSE, guided triage, staff admin; ams→waypost domain cutover |
 | v0.3.0 | November 2026 | Quotation Excel import with per-line review and rollback, RFQ LLM spend metering/cap, gated OSS media backend, deploy checkpoint + runner-drift hardening, debug-only security guards |
 
-### Current Status (v0.15.0)
+### Current Status (v0.16.0)
 
 #### Fully Operational Features
 

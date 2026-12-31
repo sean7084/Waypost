@@ -16,6 +16,7 @@ MODEL_SPECS = {
 MEDIA_SIZES_MM = {
     '70x30': (70, 30),
     '40x15': (40, 15),
+    '70x15': (70, 15),
 }
 
 
@@ -25,6 +26,7 @@ class PrinterConfig(models.Model):
     class Purpose(models.TextChoices):
         RECIPIENT = 'recipient', _('Recipient Label')
         ASSET = 'asset', _('Asset Label')
+        HELPDESK = 'helpdesk', _('Helpdesk Label')
 
     class Model(models.TextChoices):
         ZD421_203 = 'zd421_203', _('Zebra ZD421 (203 dpi, ZPL)')
@@ -34,6 +36,7 @@ class PrinterConfig(models.Model):
     class Media(models.TextChoices):
         SIZE_70X30 = '70x30', _('70 x 30 mm')
         SIZE_40X15 = '40x15', _('40 x 15 mm')
+        SIZE_70X15 = '70x15', _('70 x 15 mm')
 
     class MediaMaterial(models.TextChoices):
         SILVER_POLYESTER = 'silver_polyester', _('Silver polyester')

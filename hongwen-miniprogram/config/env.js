@@ -10,6 +10,11 @@
 // than to production by accident (same convention as miniprogram/config/env.js).
 const ENV = 'dev'; // 'dev' | 'prod'
 
+// Client version reported to the backend update gate. Must match
+// package.json's "version" (the number uploaded to the WeChat MP console);
+// utils/version.test.js guards the two against drifting apart.
+const VERSION = '1.0.5';
+
 const CONFIGS = {
   dev: {
     API_BASE: 'http://127.0.0.1:8000/api/v1/hongwen',
@@ -61,7 +66,7 @@ function effectiveBase() {
 
 const originOf = (base) => base.replace(/^(https?:\/\/[^/]+)[\s\S]*$/i, '$1');
 
-module.exports = { ENV };
+module.exports = { ENV, VERSION };
 Object.defineProperties(module.exports, {
   API_BASE: { enumerable: true, get: () => effectiveBase() },
   API_ORIGIN: { enumerable: true, get: () => originOf(effectiveBase()) },

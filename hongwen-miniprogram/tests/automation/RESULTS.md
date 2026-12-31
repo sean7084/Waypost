@@ -1,10 +1,10 @@
 # 泓问小程序 DevTools Automator 运行时测试报告
 
-- 生成时间：2026-12-28T08:32:57.096Z
+- 生成时间：2026-12-29T08:15:31.880Z
 - AppID：wxd152caad9f9c76ef（品牌「泓问」）
 - 自动化端口：ws://localhost:9420（WeChat DevTools，platform=devtools）
 - 后端：harness 自有 Django 服务 http://127.0.0.1:8001（共享 dev SQLite 与 SECRET_KEY）
-- 汇总：PASS 12 / FAIL 0 / MANUAL 1（共 13 项）
+- 汇总：PASS 13 / FAIL 0 / MANUAL 1（共 14 项）
 
 ## 环境与 provider 实测说明
 
@@ -31,13 +31,14 @@
 | 11 | 刘海屏自定义导航栏 / 胶囊对齐 / 抽屉顶部 | mock | **PASS** |
 | 12 | 审核合规：内部范围说明 + 先浏览后登录 + AI 生成显著标识 | auto | **PASS** |
 | 13 | 视频直发（pending 视频无文字直接发送 + 历史恢复） | mock | **PASS** |
+| 14 | 强制更新（client-config + 阻断弹窗） | devtools | **PASS** |
 
 ### 1. 首页可浏览 + 自愿手机号登录 — PASS
 
-- 方式：auto 耗时：20505ms
+- 方式：auto 耗时：22740ms
 - 断言/证据：
   - guest: stays on pages/index/index, notice "仅限内部员工可使用", button "手机号登录", no token stored
-  - doLogin: wx.login -> /auth/wx_login -> chat, session_id=pc_sess_3f43768c1a40, getUserProfile calls=0
+  - doLogin: wx.login -> /auth/wx_login -> chat, session_id=pc_sess_fe1b16ea1447, getUserProfile calls=0
   - returning user (stored token): homepage enters chat without any popup
   - loggedOut=1: stays on the browseable homepage, no auto re-login
 - 截图：
@@ -47,19 +48,19 @@
 
 ### 2. 头像昵称授权已移除 (无 getUserProfile) — PASS
 
-- 方式：auto 耗时：11541ms
+- 方式：auto 耗时：15562ms
 - 断言/证据：
   - source scan clean: pages/index/index.js, pages/index/index.wxml, pages/chat/chat.wxml, utils/api.js, utils/auth.js
   - login path issues no profile authorization and stores no nickname/avatar
-  - chat bootstrap session_id=pc_sess_88e4c2c70909
+  - chat bootstrap session_id=pc_sess_478218722b1e
 - 截图：
   - ![02-no-profile-auth.png](screenshots/02-no-profile-auth.png)
 
 ### 3. 侧边栏可选手机号授权 (getPhoneNumber -> get-phone) — PASS
 
-- 方式：mock 耗时：8945ms
+- 方式：mock 耗时：9624ms
 - 断言/证据：
-  - chat surface has no phone banner; row lives in the drawer and is 270.75px wide like its siblings; refusing keeps hasPhone=false
+  - chat surface has no phone banner; row lives in the drawer and is 268.5px wide like its siblings; refusing keeps hasPhone=false
   - real backend branch: /auth/get-phone fake code -> HTTP 400 "获取手机号失败"
   - mock success branch: getPhoneNumber:ok -> get-phone 200 -> hasPhone=true, has_phone stored, row hidden
   - MANUAL(真机): 原生手机号授权弹窗不可驱动，需真机扫码在抽屉内点击该行验证真实 code 换取手机号与拒绝路径。
@@ -71,12 +72,12 @@
 
 ### 4. 会话抽屉 CRUD（新建/切换/重命名/删除当前自动 bootstrap） — PASS
 
-- 方式：auto 耗时：7521ms
+- 方式：auto 耗时：7803ms
 - 断言/证据：
-  - new: force_new created session pc_sess_ef5c86c54b57 (previous pc_sess_88e4c2c70909)
-  - select: tapped .session-item-main -> currentSessionId=pc_sess_88e4c2c70909
+  - new: force_new created session pc_sess_f957fd2dc2b0 (previous pc_sess_478218722b1e)
+  - select: tapped .session-item-main -> currentSessionId=pc_sess_478218722b1e
   - rename: editable modal -> PATCH title="自动化重命名会话" reflected in drawer
-  - delete-current: deleted pc_sess_88e4c2c70909 -> auto bootstrap currentSessionId=pc_sess_ef5c86c54b57, removed from list
+  - delete-current: deleted pc_sess_478218722b1e -> auto bootstrap currentSessionId=pc_sess_f957fd2dc2b0, removed from list
 - 截图：
   - ![04-drawer-list.png](screenshots/04-drawer-list.png)
   - ![04-drawer-renamed.png](screenshots/04-drawer-renamed.png)
@@ -84,9 +85,9 @@
 
 ### 5. 流式回复 / quick_replies / 附件预览 — PASS
 
-- 方式：auto 耗时：26347ms
+- 方式：auto 耗时：28148ms
 - 断言/证据：
-  - typewriter: reply 95 chars, 5 incremental growth samples over 97 polls (real SSE deltas)
+  - typewriter: reply 98 chars, 3 incremental growth samples over 71 polls (real SSE deltas)
   - KB empty (no documents ingested) -> used_knowledge_base=false; typewriter still works on pure provider stream
   - quick_replies: triage intake chips [iPad / iPhone | Windows 电脑 | 收银打印机 / AIO | 其他设备]
   - quick_reply tap advanced flow: attachment image + 2 next-step chips
@@ -99,7 +100,7 @@
 
 ### 6. 语音录制（电平/取消/发送/转写/自动朗读） — MANUAL
 
-- 方式：manual 耗时：4588ms
+- 方式：manual 耗时：4825ms
 - 断言/证据：
   - composer mounted (input-wrap present, meterBars=null); recording requires a real microphone (simulator has none)
   - 电平算法 estimateVoiceLevel 是 input-bar 组件方法（非导出纯函数），未纳入 vitest；真机验证电平条随音量起伏。
@@ -113,11 +114,11 @@
 
 ### 7. TTS 两路径（speak/stream 与 speak 回退）/ 停止 — PASS
 
-- 方式：mock 耗时：13640ms
+- 方式：mock 耗时：13826ms
 - 断言/证据：
   - speak fallback: /speak -> download -> persisted cache http://usr/tts_tts-automator-msg.mp3 (exists=true); Qwen primary arrears -> Volcengine seed-tts-2.0
   - stop: re-invoking playAssistantSpeech on the active message clears assistantActionState.activeMessageId
-  - speak/stream: POST -> http://127.0.0.1:8001/api/v1/hongwen/speak/stream/35830acb209d491183b86844a1e86c50 (model dashscope/cosyvoice-v3-flash); GET 200, 41851 bytes, audio/mpeg
+  - speak/stream: POST -> http://127.0.0.1:8001/api/v1/hongwen/speak/stream/2a86a81fb4de4b148ed514dc4ce86fcf (model dashscope/cosyvoice-v3-flash); GET 200, 41851 bytes, audio/mpeg
   - MANUAL(真机): 模拟器无声卡输出，需真机扫码确认两条路径实际可听、再次点击停止。
 - 截图：
   - ![07-tts-cached.png](screenshots/07-tts-cached.png)
@@ -127,10 +128,10 @@
 
 ### 8. 重答 regenerate（仅最新可用 / 失败回滚） — PASS
 
-- 方式：auto 耗时：44301ms
+- 方式：auto 耗时：40390ms
 - 断言/证据：
   - eligibility: regenerateAssistantMessage(older id) -> false, "仅支持重答最新回复", content unchanged
-  - chip tap regenerate: latest 1798446664920_73407484236b48 re-answered (73 -> 69 chars, real SSE)
+  - chip tap regenerate: latest 1798532013181_8b4adb84d8c8b8 re-answered (76 -> 77 chars, real SSE)
   - rollback: mocked wx.request failure -> returns false, content restored to original
 - 截图：
   - ![08-regenerated.png](screenshots/08-regenerated.png)
@@ -138,12 +139,12 @@
 
 ### 9. 图片上传（压缩 <=15MB / pending / 随文字 mixed 提交） — PASS
 
-- 方式：mock 耗时：34953ms
+- 方式：mock 耗时：41392ms
 - 断言/证据：
-  - pickMedia(raw) + real compressImage/saveFile -> http://store/azWrt2UCpPVd6a08b807772d47a6952a970f5b138ba0.jpg (21280 bytes <=15MB)
+  - pickMedia(raw) + real compressImage/saveFile -> http://store/MoPzfdo5Aupe6a08b807772d47a6952a970f5b138ba0.jpg (21280 bytes <=15MB)
   - instant chip: pendingMediaPreviewPath set while pendingMediaFileId is still empty
-  - upload: real wx.uploadFile /files/upload -> file_id=6f41cd59eef84654a5c9c9095c5f235e, type=image
-  - mixed submit: text + image_file_ids=[6f41cd59eef84654a5c9c9095c5f235e] -> type mixed SSE reply (279 chars), pending cleared
+  - upload: real wx.uploadFile /files/upload -> file_id=3887b1b76f7f44e2ba62da2563c8834b, type=image
+  - mixed submit: text + image_file_ids=[3887b1b76f7f44e2ba62da2563c8834b] -> type mixed SSE reply (302 chars), pending cleared
   - pending strip cleared while playAssistantSpeech never resolved (TTS no longer gates the clear)
   - MANUAL(真机): 「拍照/拍摄视频」「从相册选择照片/视频」两条真实入口与系统压缩需真机扫码验证。
 - 截图：
@@ -155,7 +156,7 @@
 
 ### 10. 401 刷新（有效 refresh 重试 / 无效 refresh 回登录页） — PASS
 
-- 方式：auto 耗时：9406ms
+- 方式：auto 耗时：9202ms
 - 断言/证据：
   - valid refresh: 401 -> /api/v1/auth/token/refresh/ 200 -> new access stored, request retried OK, stayed on chat
   - invalid refresh: 401 -> refresh fails -> clearTokens + reLaunch '?loggedOut=1', prompt="已退出登录。可重新登录，或继续浏览本页介绍与示例。"
@@ -167,7 +168,7 @@
 
 ### 11. 刘海屏自定义导航栏 / 胶囊对齐 / 抽屉顶部 — PASS
 
-- 方式：mock 耗时：8543ms
+- 方式：mock 耗时：8997ms
 - 断言/证据：
   - notch metrics: statusBar=47, capsule 48..80 -> inset=47, height=34, panelTop=81; centres hamburger=64, title=64, capsule=64
   - drawer alignment: drawer style="top:81px", mask style="top:81px", drawer top=81
@@ -183,7 +184,7 @@
 
 ### 12. 审核合规：内部范围说明 + 先浏览后登录 + AI 生成显著标识 — PASS
 
-- 方式：auto 耗时：13964ms
+- 方式：auto 耗时：15040ms
 - 断言/证据：
   - guest homepage: notice "仅限内部员工可使用", AI notice "本服务内容由 AI 生成，仅供参考", 2 sample AI labels, 0 dialogs
   - chat page: no standing banner + 1 per-bubble AI labels
@@ -193,10 +194,10 @@
 
 ### 13. 视频直发（pending 视频无文字直接发送 + 历史恢复） — PASS
 
-- 方式：mock 耗时：14790ms
+- 方式：mock 耗时：16045ms
 - 断言/证据：
-  - upload: real wx.uploadFile /files/upload -> file_id=2cbf5f4154264a91855489a965ef227c, type=video, no text draft
-  - direct send: no text, video_file_ids=[2cbf5f4154264a91855489a965ef227c] -> mixed SSE reply (140 chars), pending cleared
+  - upload: real wx.uploadFile /files/upload -> file_id=247d5103008646368ceec9748e83e81a, type=video, no text draft
+  - direct send: no text, video_file_ids=[247d5103008646368ceec9748e83e81a] -> mixed SSE reply (102 chars), pending cleared
   - history restore: type video row -> normalized type=video with filePath (no [object Object])
   - MANUAL(真机): 「拍照/拍摄视频」「从相册选择照片/视频」两条真实入口与系统缩略图需真机扫码验证。
 - 截图：
@@ -205,9 +206,19 @@
 - 真机手测：
   - [ ] 真机「拍照/拍摄视频」「从相册选择照片/视频」入口 + 系统缩略图
 
+### 14. 强制更新（client-config + 阻断弹窗） — PASS
+
+- 方式：devtools 耗时：4819ms
+- 断言/证据：
+  - client-config anonymous: {"min_version":"","force_update":false,"latest_version":""}; updateManager wired; not blocked
+  - blocked modal: [{"title":"版本过低","content":"当前版本过低，请更新到最新版本后使用。","showCancel":false},{"title":"版本过低","content":"请删除当前小程序后重新搜索打开，获取最新版本。","showCancel":false}]
+  - page pages/index/index onShow blocked -> modal calls=2
+- 截图：
+  - ![14-update-gate.png](screenshots/14-update-gate.png)
+
 ## 真机手测清单（preview QR）
 
-- preview QR：未生成 — skipped (HARNESS_SKIP_PREVIEW)
+- preview QR：`hongwen-miniprogram/preview-qr.jpg`（已生成，微信扫码）
 - 生成命令：`npm run preview` 走 miniprogram-ci，会被本 appid 的上传 IP 白名单挡下（errCode -10008）；改用 DevTools HTTP `/v2/preview`（详见 README 发布章节）。
 - 需真机配合的项：
   - [ ] 项 2：登录全程无头像/昵称授权弹窗（该流程已移除）。
@@ -223,7 +234,7 @@
 
 ```bash
 cd hongwen-miniprogram
-node tests/automation/run-all.js          # 全部 13 项
+node tests/automation/run-all.js          # 全部 14 项
 node tests/automation/run-all.js 05 08    # 子集
 npm test                                  # vitest 纯逻辑仍须绿
 ```

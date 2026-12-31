@@ -21,11 +21,11 @@ from .hongwen_auth_views import (
 from .hongwen_views import (
     HongwenChatbotView, HongwenChatRegenerateStreamView, HongwenChatRegenerateView,
     HongwenChatSessionDetailView, HongwenChatSessionListView, HongwenChatStreamView,
-    HongwenChatView, HongwenFileUploadView, HongwenSpeakStreamDownloadView,
+    HongwenChatView, HongwenClientConfigView, HongwenFileUploadView, HongwenSpeakStreamDownloadView,
     HongwenSpeakStreamView, HongwenSpeakView, HongwenTranscribeView,
     HongwenUploadDownloadView,
 )
-from .inspection_views import StoreInspectionViewSet
+from .inspection_views import InspectionClientConfigView, StoreInspectionViewSet
 
 # Create router and register viewsets
 router = DefaultRouter()
@@ -62,6 +62,8 @@ urlpatterns = [
     # answers at the canonical /api/uploads/<path> (waypost/urls.py) because
     # that is what hongwen.services.utils.file_store URLs point at.
     path('hongwen/chatbot', HongwenChatbotView.as_view(), name='hongwen-chatbot'),
+    # Anonymous minimum-version policy for the two mini-programs (checked before login).
+    path('hongwen/client-config', HongwenClientConfigView.as_view(), name='hongwen-client-config'),
     path('hongwen/chat/sessions', HongwenChatSessionListView.as_view(), name='hongwen-chat-sessions'),
     path('hongwen/chat/sessions/<str:session_id>', HongwenChatSessionDetailView.as_view(), name='hongwen-chat-session-detail'),
     path('hongwen/chat', HongwenChatView.as_view(), name='hongwen-chat'),
@@ -76,6 +78,8 @@ urlpatterns = [
     # Namespaced alias of the canonical /api/uploads/<path> download (waypost/urls.py);
     # both serve the same protected blobs.
     path('hongwen/uploads/<path:relative_path>', HongwenUploadDownloadView.as_view(), name='hongwen-upload-download'),
+
+    path('inspections/client-config', InspectionClientConfigView.as_view(), name='inspection-client-config'),
 
     path('', include(router.urls)),
 ]

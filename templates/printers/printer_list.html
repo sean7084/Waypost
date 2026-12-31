@@ -97,6 +97,56 @@
         </div>
     </div>
 
+    <!-- Batch print IT Helpdesk 400 labels -->
+    <div class="card mt-4" id="helpdeskLabelsCard">
+        <div class="card-header">
+            <h5 class="card-title mb-0">
+                <i class="fas fa-headset me-1"></i>{% trans "Batch print helpdesk labels" %}
+            </h5>
+        </div>
+        <div class="card-body">
+            <p class="text-muted small mb-3">
+                {% trans "70 x 15 mm silver polyester labels: a black panel with white text and a QR code. The two variants differ only by the hotline number." %}
+            </p>
+            <form id="helpdeskPrintForm" class="row g-3 align-items-end"
+                  data-url="{% url 'printers:helpdesk_label_jobs' %}">
+                <div class="col-md-4">
+                    <label class="form-label" for="helpdeskVariant">{% trans "Variant" %}</label>
+                    <select id="helpdeskVariant" name="variant" class="form-select">
+                        {% for key, phone in helpdesk_variants %}
+                        <option value="{{ key }}">{% if key == 'office' %}{% trans "Office" %}{% else %}{% trans "Store" %}{% endif %} ({{ phone }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="helpdeskCopies">{% trans "Quantity" %}</label>
+                    <input type="number" id="helpdeskCopies" name="copies" class="form-control"
+                           min="1" max="{{ helpdesk_max_copies }}" value="1">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="helpdeskPrinter">{% trans "Printer" %}</label>
+                    <select id="helpdeskPrinter" name="printer" class="form-select">
+                        {% for printer in helpdesk_printers %}
+                        <option value="{{ printer.pk }}">{{ printer.name }} ({{ printer.ip_address }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 d-grid">
+                    <button type="submit" id="helpdeskPrintBtn" class="btn btn-primary"
+                            {% if not helpdesk_printers %}disabled{% endif %}>
+                        <i class="fas fa-print me-1"></i>{% trans "Print" %}
+                    </button>
+                </div>
+            </form>
+            {% if not helpdesk_printers %}
+            <div class="alert alert-info mt-3 mb-0 small">
+                {% trans "No active helpdesk printer is configured. Add a printer with the Helpdesk Label purpose first." %}
+            </div>
+            {% endif %}
+            <div id="helpdeskPrintResult" class="mt-3 small"></div>
+        </div>
+    </div>
+
     {% if is_paginated %}
     <nav aria-label="{% trans 'Printers pagination' %}" class="mt-4">
         <ul class="pagination justify-content-center">
@@ -173,6 +223,68 @@
                 })
                 .finally(function () { btn.disabled = false; });
         });
+    });
+})();
+
+(function () {
+    var AGENT_BASE = 'http://127.0.0.1:18100';
+    var form = document.getElementById('helpdeskPrintForm');
+    if (!form) return;
+    var btn = document.getElementById('helpdeskPrintBtn');
+    var out = document.getElementById('helpdeskPrintResult');
+
+    function show(cssClass, text) {
+        if (!out) return;
+        out.innerHTML = '';
+        var div = document.createElement('div');
+        div.className = cssClass;
+        div.textContent = text;
+        out.appendChild(div);
+    }
+
+    form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var printer = document.getElementById('helpdeskPrinter').value;
+        var variant = document.getElementById('helpdeskVariant').value;
+        var copies = document.getElementById('helpdeskCopies').value;
+        if (!printer) {
+            show('text-danger', '{% trans "Select a printer." %}');
+            return;
+        }
+        btn.disabled = true;
+        show('text-muted', '...');
+        var params = new URLSearchParams({ printer: printer, variant: variant, copies: copies });
+        fetch(form.dataset.url + '?' + params.toString(), { credentials: 'same-origin' })
+            .then(function (r) {
+                return r.json().then(function (data) { return { ok: r.ok, data: data }; });
+            })
+            .then(function (res) {
+                if (!res.ok || !res.data.jobs) {
+                    var appErr = new Error((res.data && res.data.error) || '{% trans "Could not build the label jobs." %}');
+                    appErr.isAppError = true;
+                    throw appErr;
+                }
+                return fetch(AGENT_BASE + '/print', {
+                    method: 'POST',
+                    mode: 'cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ jobs: res.data.jobs }),
+                });
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                var result = (data.results || [])[0] || {};
+                if (result.ok) {
+                    show('text-success', '{% trans "Printed" %}');
+                } else {
+                    show('text-danger', result.error || '{% trans "Failed" %}');
+                }
+            })
+            .catch(function (err) {
+                show('text-danger',
+                    err && err.isAppError ? err.message : '{% trans "Agent not reachable" %}');
+            })
+            .finally(function () { btn.disabled = false; });
     });
 })();
 </script>

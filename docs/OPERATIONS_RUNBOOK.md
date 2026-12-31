@@ -416,6 +416,35 @@ to the built-in default sections in `hongwen/services/llm/prompts.py` and
    incompatible until re-embedded; rollback means restoring the old model +
    re-running `reembed_hongwen_kb` again.)
 
+### 11c. Forcing mini-program updates (`set_mp_client_config`)
+
+Both mini-programs check an anonymous version policy on cold launch:
+`GET /api/v1/hongwen/client-config` (泓问) and `GET /api/v1/inspections/client-config`
+(staff inspection). When `force_update` is true and the client's built-in `VERSION`
+(`config/env.js`, kept in sync with `package.json`) is below `min_version`, the app
+shows a non-cancellable 「版本过低」 modal and pages skip business loading. The policy
+lives in the `HongwenClientConfig` singleton (migration `hongwen/0014`), so it can be
+changed without a deploy.
+
+After uploading a new mini-program build (and setting `min_version` to that build),
+run inside the app container:
+
+```bash
+# 泓问 (hongwen-miniprogram)
+docker compose exec -T app python manage.py set_mp_client_config \
+  --client hongwen --min-version 1.0.5 --latest-version 1.0.5 --force-update
+# 巡检 (miniprogram)
+docker compose exec -T app python manage.py set_mp_client_config \
+  --client staff --min-version 1.0.1 --latest-version 1.0.1 --force-update
+# Inspect current policy
+docker compose exec -T app python manage.py set_mp_client_config --show
+```
+
+Release order: deploy backend first (endpoints + command) → upload both MPs → set
+`min_version` + `force_update` → old clients are blocked on next cold launch and
+WeChat downloads the new package. To stop blocking without clearing the version,
+pass `--no-force-update`; `--min-version ''` disables the gate entirely.
+
 ## Related
 
 - [`DEPLOYMENT.md`](DEPLOYMENT.md) — install, configuration, the detailed failure sections
