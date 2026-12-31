@@ -1,5 +1,50 @@
 # Waypost - Changelog
 
+## Release Notes v0.17.0
+
+**Version:** 0.17.0
+**Release Date:** December 31, 2026
+**Focus:** inspection capture and review overhaul: a faster, fully translated staff mini program (offline download progress, category/model/SN device picker, auto-sync after save, home sync modal) and an inline-editable web inspection detail page with device photo upload, plus the 11-value canonical usage vocabulary with batch-import normalization. MINOR because it is a delivered feature iteration (no migrations).
+
+---
+
+### Highlights
+
+1. **Staff mini-program capture flow.** 下载离线数据 shows a progress bar and a persisted 已下载 indicator; expected devices can be picked by 类别 → 型号 → SN as well as scanned; saving auto-syncs (network failures stay queued); 完成并提交 refreshes and only reports success when the server marks the inspection submitted; the home sync button opens an in-page modal with progress and result (the separate sync page is gone). Device status is no longer captured — field-engineer entries are always in store.
+2. **Inspection detail page editable like a spreadsheet.** Summary and device fields save inline on blur with Ctrl+Z undo; field engineer assignment and 1–5 rating are editable; overall/serial photos upload by click, drag-drop or paste; issue counts + details live in an Issue List card below the field engineer; 已采集 sits under the header; uncollected devices default to a blank status.
+3. **One usage vocabulary.** Eleven canonical usage values (Xstore, Public, SM/VM/TM, SK/AD, Tax, AIO, A4, Label, AR/S2S/PI, Music, Network) with legacy/Chinese aliases; the mini program shows the supplied Chinese labels while the web backend stays English; `import_kering_master` normalizes on import and `manage.py normalize_device_usage --dry-run/--apply` cleans existing rows and reports unmapped values.
+
+### Delivered Scope
+
+#### Staff mini program (miniprogram/)
+- Offline download progress + `cache:download_meta`; cascading 类别/型号/SN device picker from the offline cache; device-verify identity pickers (类别/型号/用途) and 资产标签完整 是/否 control; SN placeholder removed; status field removed (server forces `in_store` on every MP upsert).
+- `sync.autoSync` single-flight auto-sync after every save with `createdAt`-guarded `markDone`; result-aware 完成并提交; submitted-state guards; `components/sync-modal` on the home page; `pages/sync/` deleted.
+- Chinese status/slot/queue maps in `utils/i18n.wxs`; unified 46px `.tag-btn` / `.tag-group` controls on the same row as their labels.
+- Offline detail payload (`InspectionDeviceCacheSerializer`) now carries collected readings; home list cache merges instead of overwriting cached devices; devices missing from cache re-fetch before editing.
+
+#### Web inspection detail (/inspections/<uuid>/)
+- `inline-edit/` JSON endpoint (allowlisted inspection/device/engineer fields) + Excel-like inline auto-save with Ctrl+Z undo on the detail page.
+- `devices/<uid>/photo/` upload endpoint (overall/serial, 5MB cap, thumbnails) with click / drag-drop / paste zones.
+- Issue List card (counts + details) below the Field Engineer card; 已采集 under the header actions; uncollected device status blank; asset links kept beside editable SN / Asset ID cells.
+
+#### Usage vocabulary + import
+- `USAGE_ALIASES` rewritten to the 11-value canonical vocabulary with legacy remaps (`Black/White→A4`, `S2S→AR/S2S/PI`, `SM/VM/TM` variants, `Stock Keeper→SK/AD`) and Chinese-label aliases; `USAGE_OPTIONS` / `CATEGORY_OPTIONS` served by the checklist.
+- `kering_import` normalizes usage on import; new `normalize_device_usage --dry-run/--apply` with unmapped report (real data: 108 normalized, 34 reported unmapped for manual review).
+- Mini-program usage labels (`utils/i18n.wxs` / `utils/labels.js`) updated to the authoritative Chinese list; web stays English.
+
+### Migration Files Added
+
+None.
+
+### Validation
+
+- PR #239: `api.tests_miniprogram + inspections + tests.test_design_system + tests.test_repo_hygiene` — 301 tests OK (6 skipped), post-merge; `npm run lint` clean.
+- Live DevTools run (staff MP, real store 22201 Gucci TSYH + local backend): download progress, cascading picker, usage labels, auto-sync, submit flow, home sync modal.
+- Live web run (Chrome DevTools, local backend): inline auto-save + Ctrl+Z undo, rating edit, drag-drop photo upload, Issue List / 已采集 placement, blank uncollected status.
+- Release PR CI: Django checks + tests, ruff, Docker build, both mini-program lint jobs.
+
+---
+
 ## Release Notes v0.16.0
 
 **Version:** 0.16.0

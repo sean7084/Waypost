@@ -282,6 +282,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 
 | Version | Date | Focus |
 |---------|------|-------|
+| v0.17.0 | December 2026 | Inspection capture and review overhaul: staff mini-program offline download progress, 类别/型号/SN device picker, auto-sync after save, home sync modal and unified tag buttons; inline-editable web inspection detail with Ctrl+Z undo and device photo upload; 11-value usage vocabulary with batch-import normalization |
 | v0.16.0 | December 2026 | Batch print IT Helpdesk 400 labels (70×15 mm silver polyester: black panel + reversed white text + QR, slow preset, 1–400 copies; nav → 打印机配置); forced-update gate for both mini programs (`wx.getUpdateManager` + backend `min_version`); both mini programs aligned with the web design system |
 | v0.15.0 | December 2026 | Hongwen chat latency: KB vector column + HNSW index (~0.03s vs ~0.87s), shared query embedding, moderation overlap, playbook re-embed command, typing-dots loading hints on console and mini program |
 | v0.14.0 | December 2026 | Sectioned asset detail (Overview / Parameters / Financial) with inspection-derived specs and a photo viewer; legacy `barcode` / `condition` / `current_location` asset fields removed and scan resolves by asset number; design-system CI gates for page-header buttons and single-row nav |
@@ -310,7 +311,7 @@ Configure `asset_prefix` on each `Company` model to control asset number generat
 | v0.4.0 | November 2026 | Hongwen (泓问) customer helpdesk merged into Waypost — native WeChat mini program, RAG chat with SSE, guided triage, staff admin; ams→waypost domain cutover |
 | v0.3.0 | November 2026 | Quotation Excel import with per-line review and rollback, RFQ LLM spend metering/cap, gated OSS media backend, deploy checkpoint + runner-drift hardening, debug-only security guards |
 
-### Current Status (v0.16.0)
+### Current Status (v0.17.0)
 
 #### Fully Operational Features
 
